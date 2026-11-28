@@ -19,8 +19,20 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-AR" className="h-full antialiased">
+    // suppressHydrationWarning: los scripts de arriba marcan <html> (cargada, bloqueado) antes de que React lo tome.
+    <html lang="es-AR" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full bg-slate-100 text-slate-900">
+        {/* Pantalla de inicio: el logo mientras carga la app instalada (solo a pantalla completa). Se va
+            sola cuando termina de cargar; si algo falla, el CSS la esconde igual a los 4 segundos. */}
+        <div id="pantalla-inicio" aria-hidden="true">
+          <div className="flex h-24 w-24 items-center justify-center rounded-[1.75rem] bg-white text-5xl font-bold text-sky-700 shadow-lg">T</div>
+          <p className="text-2xl font-bold text-white">TrakRoad</p>
+        </div>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `addEventListener("DOMContentLoaded",function(){document.documentElement.dataset.cargada="1"})`,
+          }}
+        />
         {children}
         <RegistrarApp />
       </body>

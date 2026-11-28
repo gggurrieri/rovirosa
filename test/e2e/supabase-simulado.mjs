@@ -18,8 +18,9 @@ const claves = new Map(); // email → contraseña de los usuarios que se regist
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const leerB64 = (t) => JSON.parse(Buffer.from(t, "base64url").toString());
 function token(user) {
-  const exp = Math.floor(Date.now() / 1000) + 3600;
-  return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, role: "authenticated", aud: "authenticated", exp, iat: exp - 3600, session_id: "s1" })}.${Buffer.from("firma-simulada").toString("base64url")}`;
+  // 24 horas: la prueba de Face ID adelanta el reloj del navegador y la sesión no tiene que vencerse.
+  const exp = Math.floor(Date.now() / 1000) + 86400;
+  return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, role: "authenticated", aud: "authenticated", exp, iat: exp - 86400, session_id: "s1" })}.${Buffer.from("firma-simulada").toString("base64url")}`;
 }
 function leerToken(req) {
   const t = (req.headers.authorization ?? "").replace("Bearer ", "");
@@ -132,10 +133,97 @@ async function storage(req, url, enviar) {
 
 const consultasORS = {};
 
+// Llaves de acceso (passkeys) simuladas. El navegador de la prueba usa un autenticador virtual
+// de Chromium (un Face ID de mentira): acá se revisa el desafío y el origen, y se guarda qué
+// llave es de qué usuario. No se verifica la firma criptográfica (eso lo hace Supabase de verdad).
+const desafios = new Map(); // challenge_id → { challenge, tipo, sub }
+const llaves = new Map(); // id de la credencial → { id, sub, friendly_name, created_at, last_used_at }
+const b64u = (buf) => Buffer.from(buf).toString("base64url");
+function revisarCliente(credencial, desafio, tipo) {
+  const cliente = JSON.parse(Buffer.from(credencial.response.clientDataJSON, "base64url").toString());
+  return cliente.type === tipo && cliente.challenge === desafio.challenge && /^http:\/\/localhost:\d+$/.test(cliente.origin);
+}
+async function passkeys(req, url, enviar) {
+  const sub = leerToken(req)?.sub;
+  const nuevoDesafio = (tipo) => {
+    const challenge_id = crypto.randomUUID();
+    const challenge = b64u(crypto.getRandomValues(new Uint8Array(32)));
+    desafios.set(challenge_id, { challenge, tipo, sub });
+    return { challenge_id, challenge, expires_at: Math.floor(Date.now() / 1000) + 300 };
+  };
+  const desafioUsado = (id, tipo) => {
+    const d = desafios.get(id);
+    desafios.delete(id);
+    return d && d.tipo === tipo ? d : null;
+  };
+  if (url.pathname === "/auth/v1/passkeys/registration/options") {
+    if (!sub) return enviar(401, { code: "no_authorization", msg: "Sin sesión" });
+    const { rows: [u] } = await pool.query("select id, email from auth.users where id = $1", [sub]);
+    const d = nuevoDesafio("crear");
+    return enviar(200, {
+      challenge_id: d.challenge_id,
+      expires_at: d.expires_at,
+      options: {
+        challenge: d.challenge,
+        rp: { id: "localhost", name: "TrakRoad" },
+        user: { id: b64u(Buffer.from(u.id)), name: u.email, displayName: u.email },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        excludeCredentials: [...llaves.values()].filter((l) => l.sub === sub).map((l) => ({ id: l.credencial, type: "public-key" })),
+        timeout: 60000,
+      },
+    });
+  }
+  if (url.pathname === "/auth/v1/passkeys/registration/verify") {
+    const { challenge_id, credential } = await cuerpo(req);
+    const d = desafioUsado(challenge_id, "crear");
+    if (!sub || !d || d.sub !== sub || !revisarCliente(credential, d, "webauthn.create")) return enviar(400, { code: "webauthn_verification_failed", msg: "No se pudo verificar" });
+    const llave = { id: crypto.randomUUID(), credencial: credential.id, sub, friendly_name: null, created_at: new Date().toISOString(), last_used_at: null };
+    llaves.set(credential.id, llave);
+    console.log(`LLAVE NUEVA sub=${sub.slice(-4)}`);
+    return enviar(200, { id: llave.id, created_at: llave.created_at });
+  }
+  if (url.pathname === "/auth/v1/passkeys/authentication/options") {
+    await cuerpo(req);
+    const d = nuevoDesafio("usar");
+    return enviar(200, { challenge_id: d.challenge_id, expires_at: d.expires_at, options: { challenge: d.challenge, rpId: "localhost", userVerification: "required", timeout: 60000 } });
+  }
+  if (url.pathname === "/auth/v1/passkeys/authentication/verify") {
+    const { challenge_id, credential } = await cuerpo(req);
+    const d = desafioUsado(challenge_id, "usar");
+    const llave = llaves.get(credential?.id);
+    if (!d || !llave || !revisarCliente(credential, d, "webauthn.get")) return enviar(400, { code: "webauthn_verification_failed", msg: "No se pudo verificar la llave" });
+    llave.last_used_at = new Date().toISOString();
+    const { rows: [u] } = await pool.query("select id, email from auth.users where id = $1", [llave.sub]);
+    console.log(`ENTRÓ CON LLAVE sub=${u.id.slice(-4)}`);
+    return enviar(200, { access_token: token(u), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "r1", user: usuario(u) });
+  }
+  const una = /^\/auth\/v1\/passkeys\/([0-9a-f-]+)$/.exec(url.pathname);
+  if (!sub) return enviar(401, { code: "no_authorization", msg: "Sin sesión" });
+  if (url.pathname === "/auth/v1/passkeys" || url.pathname === "/auth/v1/passkeys/") {
+    return enviar(200, [...llaves.values()].filter((l) => l.sub === sub).map(({ id, friendly_name, created_at, last_used_at }) => ({ id, friendly_name, created_at, last_used_at })));
+  }
+  const llave = una && [...llaves.values()].find((l) => l.id === una[1] && l.sub === sub);
+  if (!llave) return enviar(404, { code: "not_found", msg: "No existe" });
+  if (req.method === "PATCH") {
+    llave.friendly_name = (await cuerpo(req)).friendly_name ?? null;
+    return enviar(200, { id: llave.id, friendly_name: llave.friendly_name, created_at: llave.created_at });
+  }
+  if (req.method === "DELETE") {
+    llaves.delete(llave.credencial);
+    return enviar(204);
+  }
+  return enviar(405, {});
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
+  // El navegador llama directo a Auth para las llaves de acceso (otro origen): CORS como Supabase.
+  const cors = req.headers.origin
+    ? { "access-control-allow-origin": req.headers.origin, "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS", "access-control-allow-credentials": "true" }
+    : {};
   const enviar = (status, data, headers = {}, crudo = false) => {
-    res.writeHead(status, { "content-type": "application/json", ...headers });
+    res.writeHead(status, { "content-type": "application/json", ...cors, ...headers });
     res.end(data === undefined ? "" : crudo ? data : JSON.stringify(data));
   };
   try {
@@ -179,7 +267,7 @@ http.createServer(async (req, res) => {
       if (!rows[0] || password !== (claves.get(email) ?? PASSWORD)) return enviar(400, { code: "invalid_credentials", error_code: "invalid_credentials", msg: "Invalid login credentials" });
       if (!rows[0].email_confirmed_at) return enviar(400, { code: "email_not_confirmed", error_code: "email_not_confirmed", msg: "Email not confirmed" });
       const access_token = token(rows[0]);
-      return enviar(200, { access_token, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r1", user: usuario(rows[0]) });
+      return enviar(200, { access_token, token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "r1", user: usuario(rows[0]) });
     }
     if (url.pathname === "/auth/v1/user") {
       const c = leerToken(req);
@@ -187,6 +275,8 @@ http.createServer(async (req, res) => {
       return enviar(200, usuario({ id: c.sub, email: c.email }));
     }
     if (url.pathname === "/auth/v1/logout") return enviar(204);
+    if (req.method === "OPTIONS") return enviar(204);
+    if (url.pathname.startsWith("/auth/v1/passkeys")) return await passkeys(req, url, enviar);
     if (url.pathname.startsWith("/storage/v1/")) return await storage(req, url, enviar);
 
     const rpc = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(url.pathname);

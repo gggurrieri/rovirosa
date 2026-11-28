@@ -1,0 +1,128 @@
+// Face ID: activar la llave, entrar sin contraseña, bloqueo por inactividad y "Mis llaves".
+// El "Face ID" es el autenticador virtual de Chromium (como un celular que siempre reconoce a su dueño).
+const c = require("./comun.cjs");
+
+
+async function conFaceID(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+}
+
+(async () => {
+  const navegador = await c.abrirNavegador();
+  const cel = await c.nuevaPagina(navegador);
+  await conFaceID(cel);
+
+  // 1. Sin llave en el equipo, el login es el de siempre
+  await cel.goto(`${c.APP}/login`);
+  await cel.waitForLoadState("networkidle");
+  c.ok((await cel.locator("button:has-text('Entrar con')").count()) === 0, "Equipo sin llave: el login no muestra \"Entrar con Face ID\"");
+
+  // 2. Después de entrar con contraseña, Inicio ofrece activar Face ID; un toque y queda
+  await c.entrar(cel, "dueno@demo.com");
+  const oferta = cel.locator("section[aria-label='Activar Face ID']");
+  await oferta.waitFor();
+  c.ok((await oferta.innerText()).includes("no guarda tu cara ni tu huella"), "Inicio ofrece activar Face ID y aclara que no se guardan datos de la cara");
+  await cel.screenshot({ path: `${c.CAPTURAS}/faceid-1-oferta.png` });
+  await oferta.locator("button:has-text('Activar')").click();
+  await cel.waitForSelector("[role=status]:has-text('Listo')");
+  c.ok(true, "Activar: un toque y el equipo queda con su llave");
+
+  // 3. Mis llaves: la de este equipo, con nombre
+  await cel.goto(`${c.APP}/mas`);
+  await Promise.all([cel.waitForURL(/mas\/seguridad/), cel.click("a:has-text('Face ID y bloqueo')")]);
+  const lista = cel.locator("section[aria-label='Mis llaves de acceso']");
+  await lista.locator("li").first().waitFor();
+  c.ok((await lista.locator("li").count()) === 1 && (await lista.innerText()).includes("(este equipo)"), "Más → Face ID y bloqueo lista la llave de este equipo");
+
+  // 4. Cerrar sesión y volver a entrar con Face ID, sin contraseña
+  await cel.goto(`${c.APP}/mas`);
+  await Promise.all([cel.waitForURL(/login/), cel.click("button:has-text('Cerrar sesión')")]);
+  const boton = cel.locator("button:has-text('Entrar con')");
+  await boton.waitFor();
+  await cel.screenshot({ path: `${c.CAPTURAS}/faceid-2-login.png` });
+  const antes = Date.now();
+  await Promise.all([cel.waitForURL((u) => u.pathname === "/"), boton.click()]);
+  await c.texto(cel);
+  c.ok((await c.texto(cel)).includes("Por cobrar"), `Entrar con Face ID: un toque y está en Inicio (${Date.now() - antes} ms)`);
+  c.ok((await cel.locator("section[aria-label='Activar Face ID']").count()) === 0, "Con la llave activada, ya no ofrece activarla");
+
+  // 5. Bloqueo: con la app abierta y sin tocarla 5 minutos, pide Face ID y no muestra montos.
+  //    (El reloj del navegador se adelanta: la prueba no espera 5 minutos de verdad.)
+  await cel.clock.install();
+  await cel.reload();
+  await c.texto(cel);
+  const bloqueo = cel.locator("[role=dialog][aria-label='TrakRoad bloqueado']");
+  await cel.clock.fastForward("04:30");
+  c.ok((await bloqueo.count()) === 0, "Con 4 minutos y medio sin uso, no se bloquea");
+  await cel.clock.fastForward("01:00");
+  await bloqueo.waitFor();
+  const oculto = async () => (await cel.evaluate(() => getComputedStyle(document.querySelector("main")).visibility)) === "hidden";
+  c.ok(await oculto(), "Pasados 5 minutos sin uso se bloquea: la pantalla tapa todo y los montos quedan ocultos");
+  await cel.screenshot({ path: `${c.CAPTURAS}/faceid-3-bloqueo.png` });
+
+  // Si la vuelve a abrir bloqueada, sigue bloqueada desde el primer instante
+  await cel.reload();
+  c.ok(await oculto(), "Al volver a abrirla, los montos están ocultos antes de cargar nada");
+  await bloqueo.waitFor();
+  await bloqueo.locator("button:has-text('Desbloquear')").click();
+  await bloqueo.waitFor({ state: "detached" });
+  c.ok(!(await oculto()), "Desbloquear con Face ID: un toque y vuelve a Inicio");
+
+  // 6. El dueño pone "Nunca": ya no se bloquea
+  await cel.goto(`${c.APP}/mas/seguridad`);
+  await cel.selectOption("select[name=dueno]", "0");
+  await Promise.all([cel.waitForURL(/guardado=1/), cel.click("form button:has-text('Guardar')")]);
+  c.ok(c.sql("select bloqueo_minutos_dueno from public.empresas where id = '00000000-0000-4000-8000-000000000001'") === "0", "El dueño cambia el bloqueo a \"Nunca\"");
+  await cel.goto(`${c.APP}/`);
+  await c.texto(cel);
+  await cel.clock.fastForward("01:00:00");
+  c.ok((await bloqueo.count()) === 0, "Con \"Nunca\", una hora sin uso no bloquea");
+  c.sql("update public.empresas set bloqueo_minutos_dueno = 5 where id = '00000000-0000-4000-8000-000000000001'");
+
+  // 7. Desde el bloqueo se puede entrar con la contraseña (por ejemplo, si el Face ID falla)
+  await cel.goto(`${c.APP}/`);
+  await c.texto(cel);
+  await cel.clock.fastForward("06:00");
+  await bloqueo.waitFor();
+  await Promise.all([cel.waitForURL(/login/), bloqueo.locator("button:has-text('Entrar con email y contraseña')").click()]);
+  await c.entrar(cel, "dueno@demo.com");
+  await c.texto(cel);
+  c.ok((await bloqueo.count()) === 0 && !(await oculto()), "Entrar con la contraseña desde el bloqueo deja usar la app (no se vuelve a bloquear al toque)");
+
+  // 9. Quitar la llave (por ejemplo, la de un celular perdido)
+  await cel.goto(`${c.APP}/mas/seguridad`);
+  await cel.locator("section[aria-label='Mis llaves de acceso']").locator("li").first().waitFor();
+  cel.once("dialog", (d) => d.accept());
+  await cel.locator("section[aria-label='Mis llaves de acceso']").locator("button:has-text('Quitar')").click();
+  await cel.waitForSelector("[role=status]:has-text('Llave quitada')");
+  c.ok((await cel.locator("section[aria-label='Mis llaves de acceso']").locator("li").count()) === 0, "Quitar la llave la saca de la lista");
+  await cel.goto(`${c.APP}/mas`);
+  await Promise.all([cel.waitForURL(/login/), cel.click("button:has-text('Cerrar sesión')")]);
+  await cel.waitForLoadState("networkidle");
+  c.ok((await cel.locator("button:has-text('Entrar con')").count()) === 0 && (await cel.evaluate(() => localStorage.getItem("trakroad_equipo_con_llave"))) === null,
+    "Sin llave, el login vuelve a ser con email y contraseña");
+
+  // 10. "Ahora no": la oferta no vuelve a aparecer
+  const otro = await c.nuevaPagina(navegador, { ancho: 1280 });
+  await conFaceID(otro);
+  await c.entrar(otro, "dueno@demo.com");
+  await otro.locator("section[aria-label='Activar Face ID'] button:has-text('Ahora no')").click();
+  await otro.reload();
+  await c.texto(otro);
+  c.ok((await otro.locator("section[aria-label='Activar Face ID']").count()) === 0, "\"Ahora no\" esconde la oferta");
+
+  // 11. Un equipo sin Face ID (sin autenticador) no ofrece nada ni se bloquea
+  const sinFace = await c.nuevaPagina(navegador, { ancho: 1280 });
+  await c.entrar(sinFace, "dueno@demo.com");
+  await c.texto(sinFace);
+  await sinFace.waitForTimeout(500);
+  c.ok((await sinFace.locator("section[aria-label='Activar Face ID']").count()) === 0, "Un equipo sin Face ID ni huella no muestra la oferta");
+
+  for (const p of [cel, otro, sinFace]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" ")}`);
+  await navegador.close();
+  c.terminar();
+})();

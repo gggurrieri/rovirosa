@@ -44,7 +44,7 @@ Todo lo que se construye tiene que servir a los dos objetivos.
 ## Stack
 
 - **Next.js** (App Router) + **TypeScript** + **Tailwind CSS**. Una sola app web, instalable como PWA más adelante.
-- **Supabase**: Postgres, Auth (email y contraseña), Storage. Cliente con `@supabase/ssr`.
+- **Supabase**: Postgres, Auth (email y contraseña, y llaves de acceso con Face ID o huella), Storage. Cliente con `@supabase/ssr`; en el navegador solo para las llaves (`lib/supabase/navegador.ts`, anon key).
 - **Hosting: Netlify** (su plan gratis permite uso comercial; el plan gratis de Vercel no).
 - **Validación**: Zod. **Tests**: Vitest para la lógica de plata.
 - **Presupuesto cero**: solo planes gratis. No agregar servicios pagos (mapas, SMS, WhatsApp API, IA) sin preguntar.
