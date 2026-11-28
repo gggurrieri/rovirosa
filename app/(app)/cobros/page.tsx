@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotonRecordar } from "@/components/BotonRecordar";
+import { ChipEtapa } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
+import { agruparPendientes } from "@/lib/cobranza";
+import { obtenerCobranza } from "@/lib/datos-cobranza";
 import {
   obtenerSaldosClientes,
   obtenerUltimosPagos,
@@ -16,10 +19,13 @@ const tieneMonto = (m: Record<string, number | undefined>) =>
 
 export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
   const { registrado, anulado, comprobante, usado } = await searchParams;
-  const [clientes, pagos] = await Promise.all([
+  const [clientes, pagos, cobranza] = await Promise.all([
     obtenerSaldosClientes(),
     obtenerUltimosPagos(),
+    obtenerCobranza(),
   ]);
+  const { recordar, llamar } = agruparPendientes(cobranza);
+  const etapaPendiente = new Map([...recordar, ...llamar].map((f) => [f.cliente_id, f.etapa]));
 
   return (
     <div className="flex flex-col gap-6">
@@ -66,9 +72,11 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
                           <Montos montos={c.deuda} />
                         </p>
                       </div>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {c.autos}{" "}
-                        {c.autos === 1 ? "auto pendiente" : "autos pendientes"}
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                        <span>
+                          {c.autos} {c.autos === 1 ? "auto pendiente" : "autos pendientes"}
+                        </span>
+                        {etapaPendiente.has(c.cliente_id) && <ChipEtapa etapa={etapaPendiente.get(c.cliente_id)!} />}
                       </p>
                       {conVencido && (
                         <p className="mt-1 text-sm font-medium text-red-700">

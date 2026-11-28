@@ -32,7 +32,7 @@ async function cuerpo(req) { const b = await bytes(req); return b.length ? JSON.
 
 function traducir(tabla, params) {
   const cols = [];
-  for (const parte of (params.get("select") ?? "*").match(/[a-z_]+\([^)]*\)|[a-z_*]+/g)) {
+  for (const parte of (params.get("select") ?? "*").match(/[a-z_]+\([^)]*\)|[a-z0-9_*]+/g)) {
     const emb = /^([a-z_]+)\(([^)]*)\)$/.exec(parte);
     if (emb) {
       const [, rel, sub] = emb;

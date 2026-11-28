@@ -1,7 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { validarPlazos } from "@/lib/cobranza";
 import { mensajeDeBase } from "@/lib/errores";
 import { type AutoAdeudado, armarMensaje, linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -25,15 +27,27 @@ export async function recordar(_anterior: EstadoAccion, formData: FormData): Pro
 
   const { data, error } = await supabase.rpc("registrar_recordatorio", { p_cliente_id: id.data });
   if (error) return { error: mensajeDeBase(error), clienteId: id.data };
-  const d = data as { cliente: string; empresa: string; datos_cobro: string | null; mensaje: string | null; autos: (AutoAdeudado & { saldo: unknown })[] };
+  const d = data as { cliente: string; empresa: string; etapa: number; datos_cobro: string | null; mensaje: string | null; autos: (AutoAdeudado & { saldo: unknown })[] };
   const texto = armarMensaje({
     cliente: d.cliente,
     empresa: d.empresa,
     datosCobro: d.datos_cobro,
     plantilla: d.mensaje,
+    etapa: Number(d.etapa) === 2 ? 2 : 1,
     autos: d.autos.map((a) => ({ ...a, saldo: Number(a.saldo) })),
   });
   redirect(linkWhatsAppA(numero, texto));
+}
+
+/** "Ya lo llamé": el dueño deja constancia de la llamada y el cliente sale de "Para que llames vos". */
+export async function yaLlame(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const id = z.guid().safeParse(formData.get("cliente_id"));
+  if (!id.success) return { error: "No se encontró el cliente." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("registrar_llamada", { p_cliente_id: id.data });
+  if (error) return { error: mensajeDeBase(error), clienteId: id.data };
+  revalidatePath("/", "layout");
+  return { error: null, clienteId: id.data };
 }
 
 const datosCliente = z.object({
@@ -78,19 +92,38 @@ export async function guardarCliente(_anterior: EstadoAccion, formData: FormData
   redirect(`/clientes/${d.id}?guardado=1`);
 }
 
+const dias = z.coerce.number({ error: "Escribí los días de cada plazo." }).int({ error: "Los plazos van en días enteros." });
 const datosCobro = z.object({
   datos_cobro: z.string().trim().max(500, { error: "Los datos para cobrar son muy largos (hasta 500 letras)." }),
   mensaje: z.string().trim().max(1000, { error: "El mensaje es muy largo (hasta 1000 letras)." }),
+  mensaje_2: z.string().trim().max(1000, { error: "El mensaje del 2.º recordatorio es muy largo (hasta 1000 letras)." }),
+  dias1: dias,
+  dias2: dias,
+  dias3: dias,
 });
 
 export async function guardarDatosCobro(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
   const validacion = datosCobro.safeParse({
     datos_cobro: String(formData.get("datos_cobro") ?? ""),
     mensaje: String(formData.get("mensaje") ?? ""),
+    mensaje_2: String(formData.get("mensaje_2") ?? ""),
+    dias1: formData.get("dias1"),
+    dias2: formData.get("dias2"),
+    dias3: formData.get("dias3"),
   });
   if (!validacion.success) return { error: validacion.error.issues[0].message };
+  const v = validacion.data;
+  const errorPlazos = validarPlazos({ dias1: v.dias1, dias2: v.dias2, dias3: v.dias3 });
+  if (errorPlazos) return { error: errorPlazos };
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.rpc("guardar_datos_cobro", { p_datos: validacion.data.datos_cobro, p_mensaje: validacion.data.mensaje });
+  const { error } = await supabase.rpc("guardar_cobranza", {
+    p_datos: v.datos_cobro,
+    p_mensaje: v.mensaje,
+    p_mensaje_2: v.mensaje_2,
+    p_dias_1: v.dias1,
+    p_dias_2: v.dias2,
+    p_dias_3: v.dias3,
+  });
   if (error) return { error: mensajeDeBase(error) };
   redirect("/mas/datos-cobro?guardado=1");
 }

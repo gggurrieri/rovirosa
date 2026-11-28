@@ -1,5 +1,6 @@
 // Clientes con sus saldos (v_clientes) y todo lo de la ficha. RLS filtra por empresa.
 
+import { type Plazos, PLAZOS_POR_DEFECTO } from "./cobranza";
 import { aCentavos, fallo } from "./datos";
 import type { Moneda } from "./formato";
 import { crearClienteServidor } from "./supabase/server";
@@ -81,7 +82,7 @@ export type AutoDelCliente = {
 };
 
 export type PagoDelCliente = { id: string; fecha: string; monto_centavos: number; moneda: Moneda; anulado_en: string | null; a_favor_centavos: number };
-export type Recordatorio = { id: string; enviado_en: string; saldo_ars: number; saldo_usd: number; autos: number };
+export type Recordatorio = { id: string; enviado_en: string; saldo_ars: number; saldo_usd: number; autos: number; etapa: 1 | 2 | 3; canal: "whatsapp" | "llamada" };
 
 export async function obtenerFichaCliente(id: string) {
   const supabase = await crearClienteServidor();
@@ -93,7 +94,7 @@ export async function obtenerFichaCliente(id: string) {
       .eq("cliente_id", id)
       .order("fecha_salida", { ascending: false }),
     supabase.from("v_pagos").select("id, fecha, monto_centavos, moneda, anulado_en, a_favor_centavos").eq("cliente_id", id).order("fecha", { ascending: false }),
-    supabase.from("recordatorios").select("id, enviado_en, saldo_ars, saldo_usd, autos").eq("cliente_id", id).order("enviado_en", { ascending: false }).limit(5),
+    supabase.from("recordatorios").select("id, enviado_en, saldo_ars, saldo_usd, autos, etapa, canal").eq("cliente_id", id).order("enviado_en", { ascending: false }).limit(5),
   ]);
   for (const [que, r] of [
     ["el cliente", cliente],
@@ -134,9 +135,26 @@ export async function obtenerFichaCliente(id: string) {
   };
 }
 
-export async function obtenerDatosCobro(): Promise<{ datos_cobro: string | null; mensaje_recordatorio: string | null }> {
+export type DatosCobro = {
+  datos_cobro: string | null;
+  mensaje_recordatorio: string | null;
+  mensaje_recordatorio_2: string | null;
+  plazos: Plazos;
+};
+
+export async function obtenerDatosCobro(): Promise<DatosCobro> {
   const supabase = await crearClienteServidor();
-  const { data, error } = await supabase.from("empresas").select("datos_cobro, mensaje_recordatorio").maybeSingle();
+  const { data, error } = await supabase
+    .from("empresas")
+    .select("datos_cobro, mensaje_recordatorio, mensaje_recordatorio_2, recordatorio_1_dias, recordatorio_2_dias, aviso_dueno_dias")
+    .maybeSingle();
   if (error) fallo("los datos para cobrar", error);
-  return { datos_cobro: data?.datos_cobro ?? null, mensaje_recordatorio: data?.mensaje_recordatorio ?? null };
+  return {
+    datos_cobro: data?.datos_cobro ?? null,
+    mensaje_recordatorio: data?.mensaje_recordatorio ?? null,
+    mensaje_recordatorio_2: data?.mensaje_recordatorio_2 ?? null,
+    plazos: data
+      ? { dias1: Number(data.recordatorio_1_dias), dias2: Number(data.recordatorio_2_dias), dias3: Number(data.aviso_dueno_dias) }
+      : PLAZOS_POR_DEFECTO,
+  };
 }
