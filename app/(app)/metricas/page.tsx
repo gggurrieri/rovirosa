@@ -7,7 +7,7 @@ import { obtenerMetricas } from "@/lib/datos-metricas";
 import { formatearPlata } from "@/lib/formato";
 import { formatearPlataCorta, NOMBRE_TRAMO, nombreMes } from "@/lib/metricas";
 
-export const metadata: Metadata = { title: "Métricas · Tracker" };
+export const metadata: Metadata = { title: "Métricas · TrakRoad" };
 
 // Paleta validada (ver la skill de visualización): azul y naranja se distinguen
 // también con daltonismo. El naranja tiene poco contraste sobre blanco: por eso

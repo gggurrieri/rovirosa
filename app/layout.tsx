@@ -3,11 +3,11 @@ import { RegistrarApp } from "@/components/RegistrarApp";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Tracker",
+  title: "TrakRoad",
   description: "Viajes y cobros de transporte de autos",
-  applicationName: "Tracker",
+  applicationName: "TrakRoad",
   // En el iPhone, "Agregar a inicio" la abre a pantalla completa con este nombre.
-  appleWebApp: { capable: true, title: "Tracker", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "TrakRoad", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

@@ -5,7 +5,7 @@ import { EnlaceInstalar } from "@/components/EnlaceInstalar";
 import { obtenerSesion } from "@/lib/datos";
 import { NOMBRE_ROL } from "@/lib/usuarios";
 
-export const metadata: Metadata = { title: "Más · Tracker" };
+export const metadata: Metadata = { title: "Más · TrakRoad" };
 
 export default async function Mas() {
   const { email, perfil } = await obtenerSesion();

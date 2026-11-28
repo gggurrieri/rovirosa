@@ -5,7 +5,7 @@ import { hayCalculoAutomatico } from "@/lib/ors";
 import { Encabezado } from "../../componentes";
 import { FormularioTarifa } from "./FormularioTarifa";
 
-export const metadata: Metadata = { title: "Tarifa · Tracker" };
+export const metadata: Metadata = { title: "Tarifa · TrakRoad" };
 
 export default async function Tarifa({ params }: PageProps<"/configuracion/tarifas/[id]">) {
   const { id } = await params;

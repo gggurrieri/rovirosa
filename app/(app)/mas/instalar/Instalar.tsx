@@ -32,7 +32,7 @@ export function Instalar() {
   }
 
   if (plataforma === "instalada" || instalada) {
-    return <Caja>✅ Ya la tenés instalada. Abrila desde el ícono de Tracker.</Caja>;
+    return <Caja>✅ Ya la tenés instalada. Abrila desde el ícono de TrakRoad.</Caja>;
   }
   if (disponible) {
     return (
@@ -42,7 +42,7 @@ export function Instalar() {
           onClick={instalar}
           className="flex h-14 w-full items-center justify-center rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 lg:w-auto lg:px-8"
         >
-          📲 Instalar Tracker
+          📲 Instalar TrakRoad
         </button>
       </Caja>
     );

@@ -4,7 +4,7 @@ import { hoyEnArgentina } from "@/lib/formato";
 import { hayCalculoAutomatico } from "@/lib/ors";
 import { FormularioViaje } from "./FormularioViaje";
 
-export const metadata: Metadata = { title: "Nuevo viaje · Tracker" };
+export const metadata: Metadata = { title: "Nuevo viaje · TrakRoad" };
 
 export default async function NuevoViaje({ searchParams }: PageProps<"/viajes/nuevo">) {
   const { unidad, fecha } = await searchParams;

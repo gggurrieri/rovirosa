@@ -1,4 +1,4 @@
-// Service worker de Tracker. Hace UNA sola cosa: si no hay señal, mostrar la página
+// Service worker de TrakRoad. Hace UNA sola cosa: si no hay señal, mostrar la página
 // "Sin conexión" en vez del error del navegador. No guarda viajes, cobros ni nada con
 // datos: con plata de por medio, mostrar números viejos como si fueran de hoy es peor.
 const CACHE = "tracker-v1";

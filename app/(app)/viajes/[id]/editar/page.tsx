@@ -6,7 +6,7 @@ import { obtenerOpcionesViaje, obtenerVersionViaje, obtenerViaje, viajeOriginal 
 import { hayCalculoAutomatico } from "@/lib/ors";
 import { FormularioEdicion } from "./FormularioEdicion";
 
-export const metadata: Metadata = { title: "Editar viaje · Tracker" };
+export const metadata: Metadata = { title: "Editar viaje · TrakRoad" };
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

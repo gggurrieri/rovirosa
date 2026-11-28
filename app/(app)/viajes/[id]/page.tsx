@@ -16,7 +16,7 @@ import { AccionesEstado } from "./AccionesEstado";
 import { CancelarViaje } from "./CancelarViaje";
 import { EntregaAuto } from "./EntregaAuto";
 
-export const metadata: Metadata = { title: "Viaje · Tracker" };
+export const metadata: Metadata = { title: "Viaje · TrakRoad" };
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

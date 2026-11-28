@@ -20,7 +20,7 @@ export async function proxy(request: NextRequest) {
 function paginaDeError(mensaje: string) {
   const seguro = mensaje.replace(/[<>&"]/g, "");
   return `<!doctype html><html lang="es-AR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Tracker · Error</title></head>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>TrakRoad · Error</title></head>
 <body style="font-family:system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;color:#0f172a">
 <h1 style="font-size:1.4rem">La app no está bien configurada</h1>
 <p style="font-size:1.05rem;line-height:1.5">${seguro}</p>

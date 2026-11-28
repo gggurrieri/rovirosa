@@ -7,7 +7,7 @@ const pedir = (ruta) => fetch(`${c.APP}${ruta}`, { redirect: "manual" }); // sin
   // Lo que el celular baja ANTES de iniciar sesión: tiene que andar sin redirigir al login
   const m = await pedir("/manifest.webmanifest");
   const manifiesto = await m.json();
-  c.ok(m.status === 200 && manifiesto.name === "Tracker" && manifiesto.display === "standalone" && manifiesto.start_url === "/", "Manifiesto: Tracker, pantalla completa, abre en Inicio");
+  c.ok(m.status === 200 && manifiesto.name === "TrakRoad" && manifiesto.display === "standalone" && manifiesto.start_url === "/", "Manifiesto: TrakRoad, pantalla completa, abre en Inicio");
   const iconos = await Promise.all(manifiesto.icons.map((i) => pedir(i.src)));
   c.ok(iconos.every((r) => r.status === 200 && r.headers.get("content-type") === "image/png") && manifiesto.icons.some((i) => i.purpose === "maskable"),
     "Los íconos del manifiesto existen (incluido el de Android que se recorta)");
@@ -30,8 +30,8 @@ const pedir = (ruta) => fetch(`${c.APP}${ruta}`, { redirect: "manual" }); // sin
   // Next.js pone el título cuando termina de cargar la pantalla: esperarlo (hasta 10 s).
   await page.waitForFunction(() => document.title !== "", null, { timeout: 10000 }).catch(() => {});
   const titulo = await page.title();
-  c.ok(titulo.includes("Tracker") && !titulo.includes("Rovirosa"), `El título dice Tracker (${titulo})`);
-  c.ok(await page.evaluate(() => !!document.querySelector("link[rel=manifest]") && !!document.querySelector("meta[name=apple-mobile-web-app-title][content=Tracker]") || !!document.querySelector("meta[name=apple-mobile-web-app-capable]")),
+  c.ok(titulo.includes("TrakRoad") && !titulo.includes("Rovirosa"), `El título dice TrakRoad (${titulo})`);
+  c.ok(await page.evaluate(() => !!document.querySelector("link[rel=manifest]") && !!document.querySelector("meta[name=apple-mobile-web-app-title][content=TrakRoad]") || !!document.querySelector("meta[name=apple-mobile-web-app-capable]")),
     "La página enlaza el manifiesto y los datos para iPhone");
 
   // Con sesión, /sin-conexion tampoco redirige (si no, el celular guardaría otra pantalla)
@@ -54,7 +54,7 @@ const pedir = (ruta) => fetch(`${c.APP}${ruta}`, { redirect: "manual" }); // sin
   await page.goto(`${c.APP}/mas`);
   await Promise.all([page.waitForURL(/\/mas\/instalar$/), page.click("main a:has-text('Instalá la app')")]);
   const t = await c.texto(page);
-  c.ok(t.includes("Instalar app") || t.includes("Instalar Tracker"), "Instalá la app explica cómo instalarla");
+  c.ok(t.includes("Instalar app") || t.includes("Instalar TrakRoad"), "Instalá la app explica cómo instalarla");
   c.ok(await c.sinScrollHorizontal(page), "Instalá la app sin scroll horizontal a 375 px");
 
   // En un iPhone: los pasos de Safari
