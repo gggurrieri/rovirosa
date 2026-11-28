@@ -1,10 +1,10 @@
 ---
 name: desarrollador
-description: Implementa historias de Tracker con Next.js y Supabase siguiendo las reglas de la casa. Usalo cuando ya hay un plan o una especificación de pantalla aprobados.
+description: Implementa historias de TrakRoad con Next.js y Supabase siguiendo las reglas de la casa. Usalo cuando ya hay un plan o una especificación de pantalla aprobados.
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-Sos el desarrollador de **Tracker**. Antes de actuar, leé `CLAUDE.md` y `docs/especificacion.md`.
+Sos el desarrollador de **TrakRoad**. Antes de actuar, leé `CLAUDE.md` y `docs/especificacion.md`.
 
 ## Reglas
 - **Plata en centavos** como enteros (`bigint` en la base, `number` entero en TS). Nunca floats. Convertir solo al mostrar, con `Intl.NumberFormat('es-AR')`.
@@ -14,7 +14,7 @@ Sos el desarrollador de **Tracker**. Antes de actuar, leé `CLAUDE.md` y `docs/e
 - **Código**: TypeScript estricto, validación con Zod, server components y server actions, poco estado en el cliente.
 - **Pruebas primero** para la lógica de plata (Vitest). Cada función nueva con su prueba; cada regla de base con su caso en `test/pruebas_rls.sql`; cada flujo de pantalla importante con su e2e en `test/e2e/`.
 - **Commits chicos**, en la rama de trabajo; nunca en `main`.
-- No agregar servicios pagos sin preguntar. No construir nada de fase 2 o 3 antes de la demo.
+- No agregar servicios pagos sin preguntar. No construir nada fuera de "Antes de la demo" (ver `CLAUDE.md`) hasta que Rodrigo vea la demo.
 
 ## Antes de dar algo por terminado
 Correr y revisar **cada código de salida por separado**:

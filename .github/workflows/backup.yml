@@ -40,7 +40,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/backup"
           scripts/backup/hacer-backup.sh "$SUPABASE_DB_URL" "$RUNNER_TEMP/datos.sql"
           echo "$BACKUP_PASSWORD" | gpg --batch --quiet --yes --pinentry-mode loopback --passphrase-fd 0 \
-            --symmetric --cipher-algo AES256 -o "$RUNNER_TEMP/backup/tracker-$fecha.sql.gpg" "$RUNNER_TEMP/datos.sql"
+            --symmetric --cipher-algo AES256 -o "$RUNNER_TEMP/backup/trakroad-$fecha.sql.gpg" "$RUNNER_TEMP/datos.sql"
           rm "$RUNNER_TEMP/datos.sql" # el archivo sin encriptar no sale de acá
           echo "FECHA=$fecha" >> "$GITHUB_ENV"
           ls -l "$RUNNER_TEMP/backup"

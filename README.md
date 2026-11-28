@@ -1,4 +1,4 @@
-# Tracker · Sistema de gestión para transportistas de autos
+# TrakRoad · Sistema de gestión para transportistas de autos
 
 Primer cliente: Rovirosa (José C. Paz). El repositorio y el sitio de Netlify conservan el nombre `rovirosa`.
 
@@ -94,7 +94,7 @@ En **Configuración → Tarifas**, el botón **📍 Calcular km** busca el orige
 
 Mientras escribís Origen o Destino aparecen **sugerencias**: primero los lugares ya usados en tus tarifas (al instante) y después los de OpenRouteService (desde la tercera letra, medio segundo después de dejar de tipear, sin repetir búsquedas). Elegir una sugerencia guarda su ubicación, así "Calcular km" no la vuelve a buscar. El autocompletado tiene su propio cupo diario (más chico que el de rutas): si se agota, simplemente no aparecen sugerencias.
 
-Sin la clave, el botón no aparece y queda el link **Ver en Google Maps** para cargar los km a mano. Antes de vender Tracker a otras transportistas, confirmá con OpenRouteService que el plan gratis admite uso comercial.
+Sin la clave, el botón no aparece y queda el link **Ver en Google Maps** para cargar los km a mano. Antes de vender TrakRoad a otras transportistas, confirmá con OpenRouteService que el plan gratis admite uso comercial.
 
 ## App instalable
 
@@ -146,7 +146,7 @@ El dueño invita desde **Más → Usuarios** (nombre, email y rol) y le manda el
 Para que funcione, una sola vez en Supabase:
 
 1. **Authentication → Sign In / Providers → Email**: activar **Allow new users to sign up** y dejar **Confirm email** activado.
-2. **Authentication → URL Configuration**: en **Site URL** poner la dirección de la app (por ejemplo `https://rovirosa-demo.netlify.app`) y agregar `https://rovirosa-demo.netlify.app/**` en **Redirect URLs**.
+2. **Authentication → URL Configuration**: en **Site URL** poner la dirección de la app (por ejemplo `https://trakroad.netlify.app`) y agregar `https://trakroad.netlify.app/**` en **Redirect URLs**.
 
 El envío de mails del plan gratis de Supabase tiene un límite bajo (unos pocos por hora): alcanza para sumar de a una persona.
 

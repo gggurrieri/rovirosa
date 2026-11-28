@@ -31,7 +31,7 @@ Para un desastre (se borró algo, se dañó el proyecto). Se restaura en un **pr
 2. Bajá el backup desde GitHub (Actions → Backup semanal → la fecha que quieras → *Artifacts*) y descomprimí el zip.
 3. Desencriptalo (pide la contraseña del paso 1):
    ```bash
-   gpg --decrypt tracker-AAAA-MM-DD.sql.gpg > datos.sql
+   gpg --decrypt trakroad-AAAA-MM-DD.sql.gpg > datos.sql
    ```
 4. Cargalo con la conexión *Session pooler* del proyecto nuevo:
    ```bash

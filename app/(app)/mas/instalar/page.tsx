@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Instalar } from "./Instalar";
 
-export const metadata: Metadata = { title: "Instalá la app · Tracker" };
+export const metadata: Metadata = { title: "Instalá la app · TrakRoad" };
 
 export default function PaginaInstalar() {
   return (
@@ -12,7 +12,7 @@ export default function PaginaInstalar() {
       </Link>
       <div>
         <h1 className="text-2xl font-bold">Instalá la app</h1>
-        <p className="mt-1 text-base text-slate-600">Queda el ícono de Tracker en la pantalla del celular y se abre de un toque, sin buscar el link.</p>
+        <p className="mt-1 text-base text-slate-600">Queda el ícono de TrakRoad en la pantalla del celular y se abre de un toque, sin buscar el link.</p>
       </div>
       <Instalar />
     </div>

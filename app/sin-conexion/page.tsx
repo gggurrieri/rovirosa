@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Sin conexión · Tracker" };
+export const metadata: Metadata = { title: "Sin conexión · TrakRoad" };
 export const dynamic = "force-static";
 
 // Se guarda en el celular y se muestra cuando no hay señal. No lleva datos de nadie.

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Lo que el celular necesita para instalar la app con su ícono y abrirla a pantalla completa.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Tracker",
-    short_name: "Tracker",
+    name: "TrakRoad",
+    short_name: "TrakRoad",
     description: "Viajes y cobros de transporte de autos",
     lang: "es-AR",
     start_url: "/",

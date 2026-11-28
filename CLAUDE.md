@@ -1,15 +1,15 @@
-# Tracker · Sistema de gestión para transportistas de autos
+# TrakRoad · Sistema de gestión para transportistas de autos
 
 Este archivo le da contexto a Claude Code. Leelo completo antes de cada tarea.
 La especificación funcional completa está en `docs/especificacion.md`.
 
 ## Qué es
 
-**Tracker** es el nombre del producto (en la interfaz, títulos, íconos y mensajes). Rovirosa es el primer cliente: su nombre aparece solo como nombre de empresa (dato), nunca como nombre de la herramienta.
+**TrakRoad** es el nombre del producto (en la interfaz, títulos, íconos y mensajes). Rovirosa es el primer cliente: su nombre aparece solo como nombre de empresa (dato), nunca como nombre de la herramienta.
 
-Sistema para Rovirosa, una transportista de autos de alto valor (carrera, 0 km, colección; hasta USD 250.000) de José C. Paz, Buenos Aires. Tiene 2 camiones mosquito, 1 camioneta con carro, 2 choferes empleados, y el dueño (Rodrigo) maneja la camioneta. Hace unos 15 viajes por mes por Argentina y países limítrofes.
+Sistema para Rovirosa, una transportista de autos de alto valor (carrera, 0 km, colección; hasta USD 250.000) de José C. Paz, Buenos Aires. Tiene 2 camiones mosquito (8 a 9 autos cada uno), 1 Volkswagen Amarok con carro (1 auto), 2 choferes empleados, y el dueño (Rodrigo) maneja la camioneta. Hace unos 15 viajes por mes por Argentina y países limítrofes.
 
-Rovirosa es el primer cliente (design partner). El objetivo final es venderlo a otras transportistas, por eso es **multi-empresa desde el día 1**.
+Rovirosa es el primer cliente (design partner). Dirección de producción: `https://trakroad.netlify.app` (subdominio gratis; las passkeys quedan atadas a ese dominio, así que no se cambia sin planificar). La marca TrakRoad está pendiente de verificación en el INPI. El objetivo final es venderlo a otras transportistas, por eso es **multi-empresa desde el día 1**.
 
 ## Objetivos de negocio
 
@@ -23,23 +23,23 @@ Todo lo que se construye tiene que servir a los dos objetivos.
 
 **2. Para el cliente: gestionar simple, bajar costos y subir ganancias.**
 - **Que no se escape plata**: cobros, vencidos, recordatorios. Mostrar cuánto se **recuperó** (métrica norte).
-- **Bajar costos**: gastos y consumo (fase 2).
+- **Bajar costos**: gastos y consumo (después del piloto).
 - **Ganancia real**: márgenes recién cuando haya gastos cargados; nunca mostrar un número engañoso.
 - **Simple**: cada pantalla se mide en toques y segundos.
 
 ## Problema que resuelve, en orden de prioridad
 
 1. **Viajes que no se cobran**: hoy los pagos no se registran (un cliente avisó solo que debía un viaje de hace mes y medio).
-2. **Gastos de choferes sin control**: combustible, peajes y viáticos (fase 2).
+2. **Gastos de choferes sin control**: combustible, peajes y viáticos (después del piloto).
 3. **Pedidos y cambios desordenados** por WhatsApp.
-4. **Sin pruebas del estado del auto** al retirar y entregar (fase 2).
+4. **Sin pruebas del estado del auto** al retirar y entregar (constancia con firma antes de la demo; fotos guiadas después del piloto).
 
 ## Usuarios
 
 - **Rodrigo (dueño)**: poco amigo de la tecnología. Usa el **celular** para consultar resultados y viajes, y para acciones rápidas (comienzo y fin de viaje). La carga la hace el administrativo. Si algo le lleva más de 30 segundos, deja de usarlo. **La adopción es el riesgo número uno del proyecto.**
 - **Administrativo**: gestiona desde la **computadora**: carga y edita viajes, registra cobros con su comprobante, controla con grillas y filtros.
-- **Choferes** (fase 2): solo ven sus viajes, nunca precios ni cobros.
-- **Clientes** (fase 3): link de seguimiento sin login.
+- **Choferes**: antes de la demo no tienen usuario. Para la constancia con firma reciben un **link de entrega sin login**, válido solo para ese viaje, que no muestra precios ni cobros. La app completa del chofer viene después del piloto.
+- **Clientes** (con los primeros ingresos): link de seguimiento sin login.
 
 ## Stack
 
@@ -73,13 +73,22 @@ Tablas de la fase 1: `empresas`, `perfiles` (usuario → empresa y rol), `client
 Estados de viaje: `programado → en_retiro → en_viaje → entregado → cerrado`, más `reprogramado` y `cancelado`.
 Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y `vencido` si pasaron más de `empresas.dias_vencimiento` días desde la entrega sin cobrar todo.
 
-## Fases
+## Prioridades (reemplazan las fases)
 
-- **Fase 1 (ahora): viajes y cobros, solo para Rodrigo.** Clientes, autos, unidades, tarifas, viajes, calendario por unidad, pagos, saldos, tablero de inicio y alertas de vencidos.
-- Fase 2: app del chofer (gastos con foto, custodia con fotos y firma, constancia PDF), mapa, retornos vacíos, métricas, mantenimiento.
-- Fase 3: planificador, seguimiento para clientes, bolsa de cargas entre transportistas.
+Lógica: primero recuperar plata, después controlar gastos, después automatizar y al final diferenciarse para vender.
 
-**No construir nada de la fase 2 hasta que Rodrigo vea la demo de la fase 1** (mediados de febrero de 2027).
+1. **Antes de la demo (15/02/2027) — ahora:** viajes, clientes, cobros con conciliación, cobranza con un toque por WhatsApp (recordatorios escalonados a los 7 y 15 días y aviso al dueño a los 30), calendario, tablero, inicio de sesión con Face ID (passkeys, bloqueo por inactividad configurable por empresa y rol) y constancia de entrega con firma (link sin login para el chofer).
+2. **Justo después del piloto:** fotos guiadas, mantenimiento con avisos de service y control de combustible por chofer.
+3. **Con los primeros ingresos:** asistente por WhatsApp con IA, link de seguimiento para el dueño del auto, mapa y retornos vacíos.
+4. **Para escalar:** pasaporte del auto, reseñas de clientes, detección de daños con IA y bolsa de cargas.
+
+**No construir nada fuera del punto 1 hasta que Rodrigo vea la demo.**
+
+Modelo comercial (para tenerlo en cuenta en el diseño, no se construye antes de la demo): prueba gratis de 30 días o 10 viajes, lo que pase después; luego suscripción mensual por unidad (camión USD 25 a 30; camioneta con carro, la mitad). Si no paga, la cuenta queda en solo lectura, aplicado en la base (RLS), y nunca se borran datos.
+
+## Equipo de agentes
+
+Subagentes en `.claude/agents/`: `arquitecto`, `disenador`, `desarrollador`, `qa`, `seguridad`. Flujo de cada historia: Arquitecto (si toca la base) → Diseño → Desarrollo → QA → Seguridad → revisión de Gabi y publicación. Arquitecto, Diseño, QA y Seguridad no modifican código. Un hallazgo crítico de Seguridad frena la publicación.
 
 ## Cómo trabajar
 

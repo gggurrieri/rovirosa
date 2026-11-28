@@ -65,7 +65,7 @@ export function generarICS(d: { empresa: string; viajes: ViajeICS[]; bloqueos: B
   const renglones = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Tracker//Calendario de viajes//ES",
+    "PRODID:-//TrakRoad//Calendario de viajes//ES",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escaparICS(`${d.empresa} · Viajes`)}`,
