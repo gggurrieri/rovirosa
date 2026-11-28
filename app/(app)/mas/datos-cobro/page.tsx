@@ -15,6 +15,7 @@ export default async function DatosCobro({ searchParams }: PageProps<"/mas/datos
         ← Más
       </Link>
       <h1 className="text-2xl font-bold">Datos para cobrar</h1>
+      <p className="-mt-2 text-base text-slate-600">Qué dicen los recordatorios por WhatsApp y cuándo toca cada uno.</p>
       {perfil?.rol !== "dueno" ? (
         <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">Solo el dueño de la empresa carga los datos para cobrar.</p>
       ) : (
@@ -32,6 +33,14 @@ export default async function DatosCobro({ searchParams }: PageProps<"/mas/datos
 }
 
 async function Formulario({ empresa }: { empresa: string }) {
-  const { datos_cobro, mensaje_recordatorio } = await obtenerDatosCobro();
-  return <FormularioDatosCobro empresa={empresa} datos={datos_cobro ?? ""} mensaje={mensaje_recordatorio ?? ""} />;
+  const d = await obtenerDatosCobro();
+  return (
+    <FormularioDatosCobro
+      empresa={empresa}
+      datos={d.datos_cobro ?? ""}
+      mensaje={d.mensaje_recordatorio ?? ""}
+      mensaje2={d.mensaje_recordatorio_2 ?? ""}
+      plazos={d.plazos}
+    />
+  );
 }

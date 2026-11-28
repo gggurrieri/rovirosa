@@ -4,6 +4,8 @@ const c = require("./comun.cjs");
 const NORTE = c.sql("select id from public.clientes where nombre like 'Concesionaria Norte%'");
 const JUAN = c.sql("select id from public.clientes where nombre like 'Juan Pérez%'");
 c.sql(`update public.clientes set whatsapp = null where id = '${JUAN}'`);
+// Esta prueba revisa el 1.er recordatorio (el amable): el 2.º y la llamada quedan lejos (ver 19-cobranza-escalonada)
+c.sql("update public.empresas set recordatorio_2_dias = 300, aviso_dueno_dias = 365");
 // Un auto del viaje #12 (en viaje) ya entregado, para la grilla
 c.sql(`update public.items_viaje set fecha_entrega = public.hoy_ar() where id = (select id from public.items_viaje where viaje_id = (select id from public.viajes where numero = 12) order by id limit 1)`);
 
@@ -50,7 +52,7 @@ async function capturarWhatsApp(page) {
 
   // Cliente sin WhatsApp: no se registra nada y se ofrece cargarlo
   await cel.goto(`${c.APP}/cobros`);
-  await cel.locator(`li:has(a[href='/clientes/${JUAN}']) button:has-text('Recordar por WhatsApp')`).click();
+  await cel.locator(`li:has(a[href='/clientes/${JUAN}']) button:has-text('Recordar por WhatsApp')`).first().click();
   await cel.waitForSelector("form [role=alert]");
   c.ok((await cel.locator("form [role=alert]").first().innerText()).includes("Falta el WhatsApp del cliente") &&
     c.sql(`select count(*) from public.recordatorios where cliente_id = '${JUAN}'`) === "0", "Sin WhatsApp: avisa, ofrece cargarlo y no registra nada");

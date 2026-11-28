@@ -15,6 +15,10 @@ export type AutoAdeudado = {
 export const MENSAJE_POR_DEFECTO =
   "Hola {cliente}, te escribo de {empresa}. Te recuerdo el saldo de {total} por {detalle}.\n\n{datos}¡Gracias!";
 
+/** 2.º recordatorio: más firme, sin dejar de ser cordial. */
+export const MENSAJE_FIRME_POR_DEFECTO =
+  "Hola {cliente}, te escribo de nuevo de {empresa}. Todavía figura pendiente el saldo de {total} por {detalle}. ¿Me confirmás cuándo lo podés transferir?\n\n{datos}¡Gracias!";
+
 /** "Concesionaria Norte (ficticia)" → "Concesionaria Norte": las aclaraciones no van en el saludo. */
 const sinAclaracion = (nombre: string) => nombre.replace(/\s*\([^)]*\)\s*$/, "").trim();
 
@@ -27,6 +31,8 @@ export function armarMensaje(d: {
   autos: AutoAdeudado[];
   datosCobro: string | null;
   plantilla?: string | null;
+  /** 1 = amable (por defecto), 2 = firme. Solo cambia el texto si la empresa no cargó el suyo. */
+  etapa?: 1 | 2;
 }): string {
   const total = (["ARS", "USD"] as const)
     .map((m) => [m, d.autos.filter((a) => a.moneda === m).reduce((s, a) => s + a.saldo, 0)] as const)
@@ -38,7 +44,7 @@ export function armarMensaje(d: {
       ? `el traslado de tu ${recorrido(d.autos[0])}`
       : `estos traslados:\n${d.autos.map((a) => `• ${recorrido(a)}: ${formatearPlata(a.saldo, a.moneda)}`).join("\n")}`;
   // Con varios autos el detalle termina en una lista: sin punto después del último renglón.
-  const base = d.plantilla?.trim() || MENSAJE_POR_DEFECTO;
+  const base = d.plantilla?.trim() || (d.etapa === 2 ? MENSAJE_FIRME_POR_DEFECTO : MENSAJE_POR_DEFECTO);
   const plantilla = d.autos.length > 1 ? base.replaceAll("{detalle}.", "{detalle}") : base;
   const datos = d.datosCobro?.trim() ? (d.plantilla?.trim() ? d.datosCobro.trim() : `Podés transferir a:\n${d.datosCobro.trim()}\n\n`) : "";
   return plantilla

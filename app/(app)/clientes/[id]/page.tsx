@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotonRecordar } from "@/components/BotonRecordar";
+import { BotonYaLlame } from "@/components/BotonYaLlame";
+import { ChipEtapa } from "@/components/Cobranza";
 import { ChipEstado } from "@/components/ChipEstado";
 import { Montos } from "@/components/Montos";
+import { textoHecho } from "@/lib/cobranza";
 import { obtenerFichaCliente } from "@/lib/datos-clientes";
+import { obtenerCobranzaCliente } from "@/lib/datos-cobranza";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { haceCuanto } from "@/lib/recordatorio";
 import { tieneMonto } from "@/lib/tablero";
@@ -19,7 +23,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
   const { id } = await params;
   const { guardado } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
-  const ficha = await obtenerFichaCliente(id);
+  const [ficha, cobranza] = await Promise.all([obtenerFichaCliente(id), obtenerCobranzaCliente(id)]);
   if (!ficha) notFound();
   const { cliente: c, autos, pagos, recordatorios } = ficha;
   const vehiculos = [...new Set(autos.map((a) => a.vehiculo).filter(Boolean))];
@@ -60,7 +64,22 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
             </dd>
           </div>
         </dl>
-        {c.ultimoRecordatorio && <p className="mt-3 text-sm text-slate-600">Último recordatorio: {haceCuanto(c.ultimoRecordatorio)}</p>}
+        {cobranza?.pendiente && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700">
+            <span>Toca:</span>
+            <ChipEtapa etapa={cobranza.etapa} />
+            <span className="text-slate-500">(debe desde hace {cobranza.dias} días)</span>
+            {cobranza.etapa === 3 && <BotonYaLlame clienteId={c.id} />}
+          </div>
+        )}
+        {cobranza && cobranza.etapa_hecha > 0 && cobranza.ultimo_en && (
+          <p className="mt-2 text-sm text-slate-600">
+            {textoHecho(cobranza.etapa_hecha)} {haceCuanto(cobranza.ultimo_en)}.
+          </p>
+        )}
+        {!(cobranza && cobranza.etapa_hecha > 0) && c.ultimoRecordatorio && (
+          <p className="mt-3 text-sm text-slate-600">Último recordatorio: {haceCuanto(c.ultimoRecordatorio)}</p>
+        )}
         <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:items-center">
           {tieneMonto(c.saldo) && (
             <>
@@ -135,7 +154,9 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
               <ul className="flex flex-col divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
                 {recordatorios.map((r) => (
                   <li key={r.id} className="flex items-baseline justify-between gap-3 py-3 text-sm">
-                    <span>{haceCuanto(r.enviado_en)}</span>
+                    <span>
+                      {haceCuanto(r.enviado_en)} · {r.canal === "llamada" ? "📞 llamada" : r.etapa === 2 ? "2.º recordatorio" : "1.er recordatorio"}
+                    </span>
                     <span className="text-slate-600 tabular-nums">
                       debía <Montos montos={{ ...(r.saldo_ars ? { ARS: r.saldo_ars } : {}), ...(r.saldo_usd ? { USD: r.saldo_usd } : {}) }} />
                     </span>
