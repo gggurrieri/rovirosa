@@ -1,0 +1,113 @@
+// Constancia de entrega con firma: link del chofer (sin usuario), firma en el celular, PDF,
+// mandar al cliente, anular el link y entregar desde la app.
+const c = require("./comun.cjs");
+
+const V12 = c.sql("select id from public.viajes where numero = 12");
+
+/** Firma con el dedo (o el mouse) en el recuadro: unos trazos en zigzag. */
+async function firmar(page, grupo) {
+  const lienzo = grupo.locator("canvas[aria-label='Recuadro para firmar']");
+  await lienzo.scrollIntoViewIfNeeded();
+  const r = await lienzo.boundingBox();
+  await page.mouse.move(r.x + 20, r.y + r.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(r.x + 20 + i * 20, r.y + r.height / 2 + (i % 2 ? -30 : 30), { steps: 3 });
+  await page.mouse.up();
+}
+
+(async () => {
+  const navegador = await c.abrirNavegador();
+
+  // 1. Administración (computadora) arma el link del chofer desde el viaje
+  const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
+  await c.entrar(pc, "dueno@demo.com");
+  await pc.goto(`${c.APP}/viajes/${V12}`);
+  const seccion = pc.locator("section[aria-label='Entregas con firma']");
+  c.ok((await seccion.innerText()).includes("Todavía no hay constancias"), "El viaje muestra \"Entregas con firma\", todavía sin constancias");
+  await seccion.locator("button:has-text('Link de entrega para el chofer')").click();
+  const wa = seccion.locator("a:has-text('Mandar por WhatsApp')");
+  await wa.waitFor();
+  const textoWa = decodeURIComponent(new URL(await wa.getAttribute("href")).searchParams.get("text") ?? "");
+  const link = (/https?:\/\/\S+\/entrega\/[0-9a-f]{64}/.exec(textoWa) ?? [])[0];
+  c.ok(!!link && textoWa.includes("viaje #12"), `El link del chofer sale listo para WhatsApp, con el viaje (${link?.slice(-12)})`);
+
+  // 2. El chofer abre el link en su celular, sin usuario: autos y lugares, sin precios
+  const chofer = await c.nuevaPagina(navegador);
+  await chofer.goto(link);
+  const tChofer = await chofer.locator("main").innerText();
+  c.ok(tChofer.includes("Viaje #12") && (await chofer.locator("section[aria-label^='Entrega a']").count()) === 2, "El chofer ve el viaje #12 con sus 2 clientes, sin iniciar sesión");
+  c.ok(!/\$|precio|saldo|cobr/i.test(tChofer), "El chofer no ve precios, saldos ni cobros");
+  c.ok(await c.sinScrollHorizontal(chofer), "Link del chofer sin scroll horizontal a 375 px");
+
+  // 3. Entrega al primer cliente: sin firma no se guarda; con nombre, DNI y firma, sí
+  const grupo = chofer.locator("section[aria-label^='Entrega a']").first();
+  const cliente1 = (await grupo.locator("h2").innerText()).trim();
+  const inicio = Date.now();
+  await grupo.locator("button:has-text('Entregar con firma')").click();
+  await grupo.locator("input").nth(1).fill("Juan Pérez"); // [0] es el checkbox del auto
+  await grupo.locator("input[inputmode=numeric]").fill("30.123.456");
+  await grupo.locator("button:has-text('Guardar entrega')").click();
+  c.ok((await grupo.locator("[role=alert]").innerText()).includes("Falta la firma"), "Sin firma: avisa y no guarda");
+  await firmar(chofer, grupo);
+  await chofer.screenshot({ path: `${c.CAPTURAS}/constancia-1-firma.png`, fullPage: true });
+  await grupo.locator("button:has-text('Guardar entrega')").click();
+  const hecho = chofer.locator("[role=status]:has-text('Constancia N°')");
+  await hecho.waitFor();
+  const segundos = Math.round((Date.now() - inicio) / 1000);
+  c.ok(true, `El chofer entrega con nombre, DNI y firma (${segundos} s de prueba automática)`);
+  const pdfHref = await hecho.locator("a:has-text('Ver la constancia')").getAttribute("href");
+  c.ok(c.sql(`select count(*) from public.items_viaje where viaje_id = '${V12}' and fecha_entrega is not null`) === "1", "El auto queda entregado (desde hoy cuenta la cobranza)");
+  c.ok(c.sql(`select receptor_dni from public.constancias where viaje_id = '${V12}'`) === "30123456", "Se guarda el DNI limpio, sin foto del documento");
+  await chofer.screenshot({ path: `${c.CAPTURAS}/constancia-2-hecha.png` });
+
+  // 4. El PDF de la constancia (lo que se le manda al cliente)
+  const pdf = await chofer.request.get(`${c.APP}${pdfHref}`);
+  const cuerpo = await pdf.body();
+  require("node:fs").writeFileSync(`${c.CAPTURAS}/constancia.pdf`, cuerpo);
+  c.ok(pdf.status() === 200 && pdf.headers()["content-type"] === "application/pdf" && cuerpo.subarray(0, 5).toString() === "%PDF-", "La constancia se descarga en PDF");
+  const falso = await chofer.request.get(`${c.APP}/constancia/${"0".repeat(64)}`);
+  c.ok(falso.status() === 404, "Un link de constancia inventado no abre nada");
+
+  // 5. En el viaje aparece la constancia, lista para mandar al cliente
+  await pc.reload();
+  const tSeccion = await seccion.innerText();
+  c.ok(tSeccion.includes("N° ") && tSeccion.includes("Juan Pérez (DNI 30.123.456)") && tSeccion.includes(cliente1), "El viaje lista la constancia con quién recibió y su DNI");
+  const alCliente = decodeURIComponent(await seccion.locator("a:has-text('Mandar al cliente')").first().getAttribute("href"));
+  c.ok(alCliente.includes("constancia de entrega") && alCliente.includes("/constancia/"), "\"Mandar al cliente\" abre WhatsApp con el link de la constancia");
+
+  // 6. Anular el link (por ejemplo, cambió el chofer): deja de servir
+  await seccion.locator("button:has-text('Link de entrega para el chofer')").click();
+  await seccion.locator("button:has-text('Anular link')").click();
+  await pc.waitForSelector("[role=status]:has-text('Link anulado')");
+  await chofer.goto(link);
+  c.ok((await chofer.locator("main").innerText()).includes("Este link de entrega no sirve"), "Con el link anulado, el chofer ve que no sirve y a quién pedirle otro");
+
+  // 7. Rodrigo entrega el otro auto desde la app (como con la Amarok): el viaje queda entregado
+  const cel = await c.nuevaPagina(navegador);
+  await c.entrar(cel, "dueno@demo.com");
+  await cel.goto(`${c.APP}/viajes/${V12}`);
+  await Promise.all([cel.waitForURL(/entregar$/), cel.click("a:has-text('Entregar con firma')")]);
+  const conBoton = cel.locator("section[aria-label^='Entrega a']:has(button:has-text('Entregar con firma'))");
+  c.ok((await conBoton.count()) === 1, "Desde la app quedan solo los autos sin entregar");
+  const pendiente = cel.locator(`section[aria-label="${await conBoton.getAttribute("aria-label")}"]`);
+  await pendiente.locator("button:has-text('Entregar con firma')").click();
+  await pendiente.locator("input").nth(1).fill("Ana Gómez");
+  await pendiente.locator("input[inputmode=numeric]").fill("27888999");
+  await firmar(cel, pendiente);
+  await pendiente.locator("button:has-text('Guardar entrega')").click();
+  await cel.waitForSelector("text=Todos los autos de este viaje están entregados");
+  c.ok(c.sql(`select estado from public.viajes where id = '${V12}'`) === "entregado", "Con todos los autos entregados, el viaje pasa solo a \"Entregado\"");
+  c.ok(c.sql(`select count(*) from public.constancias where viaje_id = '${V12}' and registrado_por is not null`) === "1", "La entrega desde la app queda a nombre de quien la hizo");
+  c.ok(await c.sinScrollHorizontal(cel), "Entregar con firma sin scroll horizontal a 375 px");
+
+  // 8. Una constancia mal cargada se anula con motivo: el auto vuelve a quedar sin entregar
+  await pc.goto(`${c.APP}/viajes/${V12}`);
+  pc.once("dialog", (d) => d.accept("Firmó otra persona por error"));
+  await seccion.locator("button:has-text('Anular constancia')").last().click();
+  await pc.waitForFunction(() => document.body.innerText.includes("Anulada: Firmó otra persona por error"));
+  c.ok(c.sql(`select estado from public.viajes where id = '${V12}'`) === "en_viaje", "Anular una constancia libera el auto y el viaje vuelve a \"En viaje\"");
+
+  for (const p of [pc, chofer, cel]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" ")}`);
+  await navegador.close();
+  c.terminar();
+})();

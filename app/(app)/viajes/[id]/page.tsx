@@ -14,6 +14,7 @@ import { progresoEntrega, totalCobrado } from "@/lib/entregas";
 import { puedeCancelar } from "@/lib/viajes";
 import { AccionesEstado } from "./AccionesEstado";
 import { CancelarViaje } from "./CancelarViaje";
+import { Constancias } from "./Constancias";
 import { EntregaAuto } from "./EntregaAuto";
 
 export const metadata: Metadata = { title: "Viaje · TrakRoad" };
@@ -110,6 +111,14 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
       {puedeCancelar(viaje.estado) && (
         <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
       )}
+
+      <Constancias
+        viajeId={viaje.id}
+        estado={viaje.estado}
+        empresa={perfil?.empresa ?? ""}
+        hayPendientes={viaje.autos.some((a) => a.estado_cobro !== "cancelado" && !a.fecha_entrega)}
+        vehiculos={new Map(viaje.autos.map((a) => [a.item_id, a.vehiculo ?? "auto"]))}
+      />
 
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
