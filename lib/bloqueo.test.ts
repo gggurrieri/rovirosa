@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { debeBloquear, minutosBloqueo, scriptBloqueo, debeOfrecerLlave, mensajeErrorLlave, nombreDesbloqueo, nombreEquipo, sistemaDe } from "./bloqueo";
+
+const MIN = 60_000;
+
+describe("debeBloquear", () => {
+  it("bloquea pasado el tiempo, no justo en el límite", () => {
+    expect(debeBloquear(0, 5 * MIN, 5)).toBe(false);
+    expect(debeBloquear(0, 5 * MIN + 1, 5)).toBe(true);
+  });
+  it("0 minutos = nunca; sin registro de uso, no bloquea", () => {
+    expect(debeBloquear(0, 999 * MIN, 0)).toBe(false);
+    expect(debeBloquear(null, 999 * MIN, 5)).toBe(false);
+    expect(debeBloquear(Number.NaN, 999 * MIN, 5)).toBe(false);
+  });
+});
+
+describe("minutosBloqueo", () => {
+  it("toma el valor del rol", () => {
+    expect(minutosBloqueo("dueno", { dueno: 5, administrativo: 30 })).toBe(5);
+    expect(minutosBloqueo("administrativo", { dueno: 5, administrativo: 30 })).toBe(30);
+    expect(minutosBloqueo("chofer", { dueno: 5, administrativo: 30 })).toBe(5);
+  });
+});
+
+describe("debeOfrecerLlave", () => {
+  it("se ofrece si nunca dijo que no, y otra vez a los 30 días", () => {
+    expect(debeOfrecerLlave(null, 0)).toBe(true);
+    expect(debeOfrecerLlave(0, 29 * 86_400_000)).toBe(false);
+    expect(debeOfrecerLlave(0, 31 * 86_400_000)).toBe(true);
+  });
+});
+
+describe("equipos", () => {
+  const ua = {
+    iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
+    android: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile",
+    mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15",
+    windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131",
+  };
+  it("reconoce el sistema y nombra el desbloqueo como lo conoce el usuario", () => {
+    expect(nombreDesbloqueo(sistemaDe(ua.iphone))).toBe("Face ID");
+    expect(nombreDesbloqueo(sistemaDe(ua.android))).toBe("huella");
+    expect(nombreDesbloqueo(sistemaDe(ua.mac))).toBe("Touch ID");
+    expect(nombreDesbloqueo(sistemaDe(ua.windows))).toBe("Windows Hello");
+    expect(nombreDesbloqueo(sistemaDe("curl/8"))).toBe("llave de acceso");
+    expect(nombreEquipo(sistemaDe(ua.iphone))).toBe("iPhone");
+  });
+});
+
+describe("mensajeErrorLlave", () => {
+  it("si el usuario canceló, no muestra nada", () => {
+    expect(mensajeErrorLlave({ name: "NotAllowedError" })).toBeNull();
+    expect(mensajeErrorLlave({ code: "ERROR_CEREMONY_ABORTED" })).toBeNull();
+    expect(mensajeErrorLlave(null)).toBeNull();
+  });
+  it("explica en español los casos comunes", () => {
+    expect(mensajeErrorLlave({ name: "InvalidStateError" })).toMatch(/ya tiene una llave/);
+    expect(mensajeErrorLlave({ code: "webauthn_challenge_expired" })).toMatch(/Tardó demasiado/);
+    expect(mensajeErrorLlave({ code: "webauthn_verification_failed" })).toMatch(/No reconocimos la llave/);
+    expect(mensajeErrorLlave({ message: "Browser does not support WebAuthn" })).toMatch(/no permite/);
+    expect(mensajeErrorLlave({ message: "algo raro" })).toMatch(/Probá de nuevo/);
+  });
+});
+
+describe("scriptBloqueo", () => {
+  const U = "aaaaaaaa-0000-4000-8000-000000000001";
+  // Corre el script con un localStorage y un <html> de mentira.
+  const correr = (minutos: number, datos: Record<string, string>, ahora: number) => {
+    const dataset: Record<string, string> = {};
+    const fn = new Function("localStorage", "document", "Date", scriptBloqueo(U, minutos));
+    fn({ getItem: (k: string) => datos[k] ?? null }, { documentElement: { dataset } }, { now: () => ahora });
+    return dataset.bloqueado === "1";
+  };
+  const conLlave = (uso: number) => ({ [`trakroad_llave:${U}`]: "x", [`trakroad_uso:${U}`]: String(uso) });
+
+  it("oculta la página si pasó el tiempo y el equipo tiene llave", () => {
+    const t = 1_700_000_000_000;
+    expect(correr(5, conLlave(t), t + 6 * MIN)).toBe(true);
+    expect(correr(5, conLlave(t), t + 4 * MIN)).toBe(false);
+  });
+  it("sin llave en el equipo, o con 0 minutos, no bloquea", () => {
+    expect(correr(5, { [`trakroad_uso:${U}`]: "1" }, 60 * MIN)).toBe(false);
+    expect(correr(0, conLlave(1), 60 * MIN)).toBe(false);
+  });
+  it("solo acepta un UUID como id: no se puede inyectar código", () => {
+    expect(scriptBloqueo('x");alert(1);("', 5)).toBe("");
+    expect(scriptBloqueo(U, 5)).toContain(`"${U}"`);
+  });
+});

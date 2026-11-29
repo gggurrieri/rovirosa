@@ -1,0 +1,128 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { cerrarSesion } from "@/app/login/actions";
+import { almacen, useEquipo } from "@/components/useLlaves";
+import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
+import { crearClienteNavegador } from "@/lib/supabase/navegador";
+
+// El estado "bloqueado" vive en <html data-bloqueado>: lo pone el script de arriba antes de
+// mostrar la página, y este componente lo lee y lo cambia.
+const estaBloqueado = () => document.documentElement.dataset.bloqueado === "1";
+function escucharBloqueo(avisar: () => void) {
+  const observador = new MutationObserver(avisar);
+  observador.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bloqueado"] });
+  return () => observador.disconnect();
+}
+const bloquear = () => {
+  document.documentElement.dataset.bloqueado = "1";
+};
+const desbloquearPagina = () => {
+  delete document.documentElement.dataset.bloqueado;
+};
+
+const CADA = 10_000; // guarda el último uso como mucho cada 10 segundos
+
+/** Pantalla de bloqueo por inactividad: tapa todo y pide Face ID (o volver a entrar con la contraseña). */
+export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }) {
+  const router = useRouter();
+  const { desbloqueo } = useEquipo();
+  const bloqueado = useSyncExternalStore(escucharBloqueo, estaBloqueado, () => false);
+  const [estado, setEstado] = useState<{ esperando: boolean; error: string | null }>({ esperando: false, error: null });
+  const ultimoGuardado = useRef(0);
+
+  const conLlave = useCallback(() => !!almacen.leer(claveLlave(userId)), [userId]);
+  const marcarUso = useCallback(
+    (forzar = false) => {
+      const ahora = Date.now();
+      if (!forzar && ahora - ultimoGuardado.current < CADA) return;
+      ultimoGuardado.current = ahora;
+      almacen.guardar(claveUltimoUso(userId), String(ahora));
+    },
+    [userId],
+  );
+  const revisar = useCallback(() => {
+    const t = almacen.leer(claveUltimoUso(userId));
+    if (conLlave() && debeBloquear(t ? Number(t) : null, Date.now(), minutos)) bloquear();
+  }, [userId, minutos, conLlave]);
+
+  useEffect(() => {
+    // Al abrir: si el script de arriba ya ocultó la página, queda bloqueada; si no, cuenta como uso.
+    if (!estaBloqueado()) marcarUso(true);
+
+    const alUsar = () => {
+      if (!estaBloqueado()) marcarUso();
+    };
+    const alCambiarVisibilidad = () => {
+      // Al pasar a segundo plano se tapa el contenido: la vista de apps abiertas no muestra montos.
+      if (document.visibilityState === "hidden") {
+        if (!estaBloqueado()) marcarUso(true);
+        document.documentElement.dataset.oculta = "1";
+      } else {
+        revisar();
+        delete document.documentElement.dataset.oculta;
+      }
+    };
+    const eventos = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    eventos.forEach((e) => window.addEventListener(e, alUsar, { passive: true }));
+    document.addEventListener("visibilitychange", alCambiarVisibilidad);
+    const reloj = window.setInterval(revisar, 15_000);
+    return () => {
+      eventos.forEach((e) => window.removeEventListener(e, alUsar));
+      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
+      window.clearInterval(reloj);
+    };
+  }, [revisar, marcarUso]);
+
+  if (!bloqueado) return null;
+
+  async function desbloquear() {
+    setEstado({ esperando: true, error: null });
+    const supabase = crearClienteNavegador();
+    const { data, error } = await supabase.auth.signInWithPasskey();
+    if (error || !data?.user) {
+      setEstado({ esperando: false, error: mensajeErrorLlave(error) });
+      return;
+    }
+    if (data.user.id !== userId) {
+      // Llave de otra persona (equipo compartido): no se cambia de usuario sin avisar.
+      // Se cierra esa sesión y se vuelve a entrar.
+      await supabase.auth.signOut();
+      setEstado({ esperando: false, error: "Esa llave es de otra persona. Entrá de nuevo con la tuya o con tu email y contraseña." });
+      window.setTimeout(() => router.replace("/login"), 2500);
+      return;
+    }
+    marcarUso(true);
+    setEstado({ esperando: false, error: null });
+    desbloquearPagina();
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="TrakRoad bloqueado" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-sky-700 px-6 text-white">
+      <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-4xl font-bold text-sky-700">T</div>
+      <div className="text-center">
+        <p className="text-2xl font-bold">TrakRoad</p>
+        <p className="mt-2 text-base text-sky-100">Se bloqueó porque no la usaste por un rato.</p>
+      </div>
+      <button
+        type="button"
+        onClick={desbloquear}
+        disabled={estado.esperando}
+        className="flex h-16 w-full max-w-sm items-center justify-center rounded-xl bg-white text-lg font-semibold text-sky-800 active:bg-sky-50 disabled:opacity-60"
+      >
+        {estado.esperando ? "Esperando…" : `🔐 Desbloquear con ${desbloqueo}`}
+      </button>
+      {estado.error && (
+        <p role="alert" className="max-w-sm rounded-xl bg-white/15 px-4 py-3 text-center text-base">
+          {estado.error}
+        </p>
+      )}
+      <form action={cerrarSesion}>
+        <button type="submit" className="min-h-11 px-3 text-base font-medium text-sky-100 underline">
+          Entrar con email y contraseña
+        </button>
+      </form>
+    </div>
+  );
+}

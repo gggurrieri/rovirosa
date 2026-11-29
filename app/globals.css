@@ -8,3 +8,43 @@ body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Bloqueo por inactividad (components/Bloqueo.tsx): mientras está bloqueada no se ve nada de la app. */
+html[data-bloqueado] [data-contenido-app],
+html[data-oculta] [data-contenido-app] {
+  visibility: hidden;
+}
+
+/* Pantalla de inicio (app/layout.tsx): solo en la app instalada. */
+#pantalla-inicio {
+  display: none;
+}
+@media (display-mode: standalone) {
+  #pantalla-inicio {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    background: #0369a1;
+    transition: opacity 0.3s;
+    animation: ocultar-inicio 0.3s 4s forwards;
+  }
+  html[data-cargada] #pantalla-inicio {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.3s,
+      visibility 0s 0.3s;
+  }
+}
+@keyframes ocultar-inicio {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

@@ -64,6 +64,15 @@ export default async function Mas() {
           <span className="text-sm font-normal text-slate-500">Invitar y desactivar →</span>
         </Link>
       )}
+      {perfil && (
+        <Link
+          href="/mas/seguridad"
+          className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50"
+        >
+          <span>🔐 Face ID y bloqueo</span>
+          <span className="text-sm font-normal text-slate-500">Llaves de acceso →</span>
+        </Link>
+      )}
       <BotonCerrarSesion />
     </div>
   );

@@ -3,6 +3,7 @@
 
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { minutosBloqueo } from "./bloqueo";
 import { hoyEnArgentina } from "./formato";
 import { crearClienteServidor } from "./supabase/server";
 import { type ItemSaldo, ventanaProximosDias } from "./tablero";
@@ -15,6 +16,8 @@ export type Perfil = {
   empresa: string;
   /** Solo para armar rutas de Storage; los datos los filtra RLS, nunca este id. */
   empresa_id: string;
+  /** Minutos sin uso antes de volver a pedir Face ID (0 = nunca), según el rol. */
+  bloqueo_minutos: number;
 };
 
 import type { EstadoViaje } from "./viajes";
@@ -42,6 +45,9 @@ export function aCentavos(valor: unknown): number {
   return numero;
 }
 
+type EmpresaDelPerfil = { nombre: string; bloqueo_minutos_dueno: number; bloqueo_minutos_administrativo: number };
+const empresaDe = (e: unknown) => e as EmpresaDelPerfil | null;
+
 export type Acceso = "activo" | "desactivado" | "sin_invitacion" | "sin_confirmar";
 
 /**
@@ -60,15 +66,19 @@ export const obtenerSesion = cache(async () => {
   // una consulta idéntica dentro de la misma carga de página, y después de aceptar la
   // invitación hay que leer el perfil recién creado, no el "sin perfil" de antes.
   const leerPerfil = async (otraVez = false): Promise<Perfil | null> => {
-    const consulta = supabase.from("perfiles").select("nombre, rol, empresa_id, empresas(nombre)").eq("user_id", userId);
+    const consulta = supabase.from("perfiles").select("nombre, rol, empresa_id, empresas(nombre, bloqueo_minutos_dueno, bloqueo_minutos_administrativo)").eq("user_id", userId);
     const { data: fila, error } = await (otraVez ? consulta.eq("activo", true) : consulta).maybeSingle();
     if (error) fallo("tu perfil", error);
     return fila
       ? {
           nombre: fila.nombre,
           rol: fila.rol,
-          empresa: (fila.empresas as unknown as { nombre: string } | null)?.nombre ?? "",
+          empresa: empresaDe(fila.empresas)?.nombre ?? "",
           empresa_id: fila.empresa_id,
+          bloqueo_minutos: minutosBloqueo(fila.rol, {
+            dueno: Number(empresaDe(fila.empresas)?.bloqueo_minutos_dueno ?? 5),
+            administrativo: Number(empresaDe(fila.empresas)?.bloqueo_minutos_administrativo ?? 30),
+          }),
         }
       : null;
   };
