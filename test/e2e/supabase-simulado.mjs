@@ -10,7 +10,7 @@ pg.types.setTypeParser(1082, (v) => v); // date como texto, igual que PostgREST
 const pool = new pg.Pool({ database: process.env.PGDATABASE ?? "rovirosa_e2e", max: 20 });
 const PUERTO = Number(process.env.SIMULADO_PUERTO ?? 54321);
 const PASSWORD = "demo1234";
-const RELACIONES = { empresas: "empresa_id", unidades: "unidad_id", choferes: "chofer_id" };
+const RELACIONES = { empresas: "empresa_id", unidades: "unidad_id", choferes: "chofer_id", clientes: "cliente_id" };
 const OPS = { eq: "=", neq: "<>", gte: ">=", lte: "<=", gt: ">", lt: "<" };
 const archivos = new Map(); // "bucket/ruta" → { tipo, datos }
 const claves = new Map(); // email → contraseña de los usuarios que se registran en la prueba
@@ -284,7 +284,12 @@ http.createServer(async (req, res) => {
       const sub = leerToken(req)?.sub;
       const args = await cuerpo(req);
       const claves = Object.keys(args);
-      const valores = claves.map((k) => (args[k] !== null && typeof args[k] === "object" ? JSON.stringify(args[k]) : args[k]));
+      // Listas de textos (por ejemplo, uuid[]) van como arreglo de Postgres; el resto de los objetos, como jsonb.
+      const valores = claves.map((k) => {
+        const v = args[k];
+        if (Array.isArray(v) && v.every((x) => typeof x === "string")) return v;
+        return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
+      });
       const sql = `select public.${rpc[1]}(${claves.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`;
       const filas = await comoUsuario(sub, async (c) => (await c.query(sql, valores)).rows);
       return enviar(200, filas[0].r);

@@ -14,10 +14,12 @@ const RUTAS_PUBLICAS = ["/login", "/registro", "/auth/confirmar"];
  * cookies nuevas) y redirige a /login si no hay usuario.
  */
 export async function actualizarSesion(request: NextRequest) {
-  // Sin login ni cookies: el link del calendario (lo piden Google, el iPhone u Outlook) y la
-  // página "Sin conexión" (la guarda el service worker y no puede ser una redirección).
+  // Sin login ni cookies: el link del calendario (lo piden Google, el iPhone u Outlook), la
+  // página "Sin conexión" (la guarda el service worker y no puede ser una redirección), el link
+  // de entrega del chofer y la constancia para el cliente (los dos abren con su token secreto).
   const ruta = request.nextUrl.pathname;
-  if (ruta.startsWith("/ics/") || ruta === "/sin-conexion") return NextResponse.next();
+  if (ruta.startsWith("/ics/") || ruta === "/sin-conexion" || ruta.startsWith("/entrega/") || ruta.startsWith("/constancia/"))
+    return NextResponse.next();
   const { url, anonKey } = configSupabase();
   let respuesta = NextResponse.next({ request });
 

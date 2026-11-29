@@ -133,6 +133,7 @@ Cada cambio de base viene en un archivo nuevo dentro de `supabase/migrations/`, 
 | `20261207000000_accesos.sql` | Adopción: un registro por persona y por día en que usó la app (solo lo ve el dueño, en Más → Usuarios). No se puede inventar ni borrar |
 | `20261208000000_cobranza_escalonada.sql` | Cobranza escalonada: plazos por empresa (1.º y 2.º recordatorio y aviso para llamar, por defecto 7, 15 y 30 días), mensaje firme para el 2.º, etapa de cada recordatorio y "Ya lo llamé" |
 | `20261209000000_bloqueo_inactividad.sql` | Face ID: minutos sin uso antes de volver a pedir Face ID, por empresa y por rol (por defecto 5 el dueño y 30 administración; 0 = nunca). Las llaves las guarda Supabase Auth |
+| `20261210000000_constancias.sql` | Constancia de entrega con firma: link secreto para el chofer (vence 3 días después de la llegada, se puede anular), constancias por parada y cliente con nombre, DNI y firma, y link secreto del PDF para el cliente. Sin precios |
 
 Para aplicar una (sirve desde el celular):
 
