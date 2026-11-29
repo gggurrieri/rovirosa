@@ -1,15 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-const nada = () => () => {};
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { CLAVE_EQUIPO_CON_LLAVE, claveUltimoUso, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
 
+const nada = () => () => {};
+
 /** "Entrar con Face ID": el celular reconoce a la persona y Supabase abre la sesión. */
-export function BotonLlave() {
+export function BotonLlave({ automatico }: { automatico: boolean }) {
   const router = useRouter();
   const { soporta, desbloqueo } = useEquipo();
   const conLlave = useSyncExternalStore(nada, () => almacen.leer(CLAVE_EQUIPO_CON_LLAVE) === "1", () => false);
@@ -23,10 +24,7 @@ export function BotonLlave() {
         .forEach((k) => localStorage.removeItem(k));
     } catch {}
   }, []);
-  // Solo en equipos donde ya se activó Face ID: en los demás, el email y la contraseña de siempre.
-  if (!soporta || !conLlave) return null;
-
-  async function entrar() {
+  const entrar = useCallback(async () => {
     setEstado({ entrando: true, error: null });
     const supabase = crearClienteNavegador();
     const { data, error } = await supabase.auth.signInWithPasskey();
@@ -38,7 +36,19 @@ export function BotonLlave() {
     // La sesión nueva ya está en las cookies: el servidor la lee al pedir Inicio.
     router.replace("/");
     router.refresh();
-  }
+  }, [router]);
+
+  // Al abrir el login en un equipo con Face ID, se pide solo (salvo que recién haya cerrado sesión).
+  // Si el iPhone exige un toque antes, falla en silencio y queda el botón.
+  const intentado = useRef(false);
+  useEffect(() => {
+    if (!automatico || !soporta || !conLlave || intentado.current) return;
+    intentado.current = true;
+    void entrar();
+  }, [automatico, soporta, conLlave, entrar]);
+
+  // Solo en equipos donde ya se activó Face ID: en los demás, el email y la contraseña de siempre.
+  if (!soporta || !conLlave) return null;
 
   return (
     <div className="mb-8 flex flex-col gap-3">

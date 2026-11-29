@@ -29,7 +29,8 @@ export async function iniciarSesion(_anterior: EstadoLogin, formData: FormData):
 export async function cerrarSesion() {
   const supabase = await crearClienteServidor();
   await supabase.auth.signOut();
-  redirect("/login");
+  // "salida": quien cierra sesión no quiere que el login le pida Face ID solo.
+  redirect("/login?salida=1");
 }
 
 function mensajeDeError(codigo: string | undefined): string {

@@ -6,15 +6,17 @@ const c = require("./comun.cjs");
 async function conFaceID(page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
+  // false = el Face ID no reconoce a la persona (o el iPhone frena el pedido automático)
+  return (reconoce) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: reconoce });
 }
 
 (async () => {
   const navegador = await c.abrirNavegador();
   const cel = await c.nuevaPagina(navegador);
-  await conFaceID(cel);
+  const reconoce = await conFaceID(cel);
 
   // 1. Sin llave en el equipo, el login es el de siempre
   await cel.goto(`${c.APP}/login`);
@@ -50,6 +52,12 @@ async function conFaceID(page) {
   c.ok((await c.texto(cel)).includes("Por cobrar"), `Entrar con Face ID: un toque y está en Inicio (${Date.now() - antes} ms)`);
   c.ok((await cel.locator("section[aria-label='Activar Face ID']").count()) === 0, "Con la llave activada, ya no ofrece activarla");
 
+  // 4b. Al abrir el login (sin venir de "Cerrar sesión"), Face ID se pide solo: cero toques
+  await cel.goto(`${c.APP}/mas`);
+  await Promise.all([cel.waitForURL(/login/), cel.click("button:has-text('Cerrar sesión')")]);
+  await Promise.all([cel.waitForURL((u) => u.pathname === "/", { timeout: 15000 }), cel.goto(`${c.APP}/login`)]);
+  c.ok((await c.texto(cel)).includes("Por cobrar"), "Abrir el login en un equipo con Face ID entra solo, sin tocar nada");
+
   // 5. Bloqueo: con la app abierta y sin tocarla 5 minutos, pide Face ID y no muestra montos.
   //    (El reloj del navegador se adelanta: la prueba no espera 5 minutos de verdad.)
   await cel.clock.install();
@@ -58,6 +66,7 @@ async function conFaceID(page) {
   const bloqueo = cel.locator("[role=dialog][aria-label='TrakRoad bloqueado']");
   await cel.clock.fastForward("04:30");
   c.ok((await bloqueo.count()) === 0, "Con 4 minutos y medio sin uso, no se bloquea");
+  await reconoce(false); // el pedido automático falla: queda la pantalla de bloqueo con su botón
   await cel.clock.fastForward("01:00");
   await bloqueo.waitFor();
   const oculto = async () => (await cel.evaluate(() => getComputedStyle(document.querySelector("main")).visibility)) === "hidden";
@@ -68,9 +77,21 @@ async function conFaceID(page) {
   await cel.reload();
   c.ok(await oculto(), "Al volver a abrirla, los montos están ocultos antes de cargar nada");
   await bloqueo.waitFor();
+  await reconoce(true);
   await bloqueo.locator("button:has-text('Desbloquear')").click();
   await bloqueo.waitFor({ state: "detached" });
-  c.ok(!(await oculto()), "Desbloquear con Face ID: un toque y vuelve a Inicio");
+  c.ok(!(await oculto()), "Si el pedido automático no anduvo: un toque en \"Desbloquear\" y vuelve a Inicio");
+
+  // 5b. Con Face ID disponible, el bloqueo pide Face ID solo y se desbloquea sin tocar nada
+  await cel.evaluate(() => {
+    window.__seBloqueo = false;
+    new MutationObserver(() => {
+      if (document.documentElement.dataset.bloqueado) window.__seBloqueo = true;
+    }).observe(document.documentElement, { attributes: true });
+  });
+  await cel.clock.fastForward("06:00");
+  await cel.waitForFunction(() => window.__seBloqueo && !document.documentElement.dataset.bloqueado);
+  c.ok(!(await oculto()), "Pasados 5 minutos se bloquea y Face ID la desbloquea solo, sin tocar nada");
 
   // 6. El dueño pone "Nunca": ya no se bloquea
   await cel.goto(`${c.APP}/mas/seguridad`);
@@ -86,11 +107,13 @@ async function conFaceID(page) {
   // 7. Desde el bloqueo se puede entrar con la contraseña (por ejemplo, si el Face ID falla)
   await cel.goto(`${c.APP}/`);
   await c.texto(cel);
+  await reconoce(false);
   await cel.clock.fastForward("06:00");
   await bloqueo.waitFor();
   await Promise.all([cel.waitForURL(/login/), bloqueo.locator("button:has-text('Entrar con email y contraseña')").click()]);
-  await c.entrar(cel, "dueno@demo.com");
+  await c.entrar(cel, "dueno@demo.com"); // el Face ID sigue sin reconocer: entra con la contraseña
   await c.texto(cel);
+  await reconoce(true);
   c.ok((await bloqueo.count()) === 0 && !(await oculto()), "Entrar con la contraseña desde el bloqueo deja usar la app (no se vuelve a bloquear al toque)");
 
   // 9. Quitar la llave (por ejemplo, la de un celular perdido)

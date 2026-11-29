@@ -75,9 +75,7 @@ export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }
     };
   }, [revisar, marcarUso]);
 
-  if (!bloqueado) return null;
-
-  async function desbloquear() {
+  const desbloquear = useCallback(async () => {
     setEstado({ esperando: true, error: null });
     const supabase = crearClienteNavegador();
     const { data, error } = await supabase.auth.signInWithPasskey();
@@ -96,7 +94,22 @@ export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }
     marcarUso(true);
     setEstado({ esperando: false, error: null });
     desbloquearPagina();
-  }
+  }, [userId, marcarUso, router]);
+
+  // Apenas aparece el bloqueo (con la app a la vista), se pide Face ID solo, como en las apps de
+  // los bancos. Si el iPhone exige un toque antes, falla en silencio y queda el botón.
+  const intentado = useRef(false);
+  useEffect(() => {
+    if (!bloqueado) {
+      intentado.current = false;
+      return;
+    }
+    if (intentado.current || document.visibilityState !== "visible") return;
+    intentado.current = true;
+    void desbloquear();
+  }, [bloqueado, desbloquear]);
+
+  if (!bloqueado) return null;
 
   return (
     <div role="dialog" aria-modal="true" aria-label="TrakRoad bloqueado" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-sky-700 px-6 text-white">
