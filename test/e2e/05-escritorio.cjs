@@ -60,6 +60,11 @@ const c = require("./comun.cjs");
   const saldoCol = await caja("th:has-text('Saldo')");
   c.ok(saldoCol.x + saldoCol.width <= contenedor + 1 && recuadro.x + recuadro.width <= contenedor + 1,
     "A 1280 px se ven completas Facturado y Saldo, sin cortar la tabla");
+  // Lo mismo con una letra más ancha (DejaVu Sans, la de la CI; como un Windows con otra fuente)
+  await page.addStyleTag({ content: 'body, body * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+  const anchoTabla = await page.locator("main table").first().evaluate((t) => [t.getBoundingClientRect().right, t.parentElement.getBoundingClientRect().right]);
+  c.ok(anchoTabla[0] <= anchoTabla[1] + 1, `Con una letra ancha tampoco se corta la tabla (${Math.round(anchoTabla[0])} / ${Math.round(anchoTabla[1])} px)`);
+  await page.reload();
   c.ok(await c.sinScrollHorizontal(page), "Grilla sin scroll horizontal a 1280 px");
   await page.screenshot({ path: `${c.CAPTURAS}/e3-grilla.png`, fullPage: true });
 

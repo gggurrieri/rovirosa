@@ -190,7 +190,7 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
               <td className="min-w-52 px-3 py-3">
                 {v.origen} → {v.destino}
                 {/* Hasta 1536 px no entra la columna Clientes: van debajo de la ruta */}
-                {v.clientes && <span className="block max-w-52 truncate text-sm text-tinta-3 2xl:hidden" title={v.clientes}>{v.clientes}</span>}
+                {v.clientes && <span className="block w-0 min-w-full truncate text-sm text-tinta-3 2xl:hidden" title={v.clientes}>{v.clientes}</span>}
               </td>
               <td className="px-3 py-3 whitespace-nowrap">{v.unidad ?? "—"}</td>
               <td className="hidden px-3 py-3 whitespace-nowrap 2xl:table-cell">{v.chofer ?? "—"}</td>
