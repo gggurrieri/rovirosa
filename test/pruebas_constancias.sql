@@ -271,3 +271,23 @@ do $$ begin
   perform pg_temp.espera_error($q$ update public.links_entrega set vence = '2030-01-01' $q$, 'permission denied', '12c');
   raise notice 'OK 12: las constancias y los links no se cambian ni se borran por fuera de las funciones';
 end $$;
+
+-- 13. La firma no se lee por la API (ni el dueño); el PDF la sigue teniendo por su función
+do $$ begin
+  perform pg_temp.espera_error($q$ select firma from public.constancias $q$, 'permission denied', '13a');
+  perform pg_temp.espera_error($q$ select * from public.constancias $q$, 'permission denied', '13b');
+  if (select count(*) from (select id, numero, receptor_nombre, receptor_dni, token, token_vence from public.constancias) x) = 0 then
+    raise exception 'FALLA 13: el dueño dejó de ver sus constancias';
+  end if;
+  raise notice 'OK 13a: nadie lee la firma por la API, el resto de la constancia sí';
+end $$;
+reset role;
+insert into t select 'vigente', token from public.constancias
+where anulada_en is null and token_anulado_en is null and token_vence >= public.hoy_ar() limit 1;
+set role anon;
+set request.jwt.claim.sub = '';
+do $$ declare d jsonb; begin
+  d := public.constancia_publica((select token from t where cual = 'vigente'));
+  if coalesce(d ->> 'firma', '') not like 'data:image/png;base64,%' then raise exception 'FALLA 13: el PDF se quedó sin firma'; end if;
+  raise notice 'OK 13b: el PDF de la constancia sigue teniendo la firma';
+end $$;
