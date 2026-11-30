@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { ItemMenu } from "@/components/ui";
 
 const nada = () => () => {};
 
-/** Acceso a "Instalá la app" en Más. Si ya se abrió desde el ícono instalado, no aparece. */
+/** "Instalá la app" en Más. Si ya se abrió desde el ícono instalado, no aparece. */
 export function EnlaceInstalar() {
   const instalada = useSyncExternalStore(
     nada,
@@ -13,13 +13,5 @@ export function EnlaceInstalar() {
     () => false,
   );
   if (instalada) return null;
-  return (
-    <Link
-      href="/mas/instalar"
-      className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50"
-    >
-      <span>📲 Instalá la app</span>
-      <span className="text-sm font-normal text-slate-600">Ícono en el celular →</span>
-    </Link>
-  );
+  return <ItemMenu href="/mas/instalar" icono="📲" titulo="Instalá la app" detalle="Con su ícono en el celular" />;
 }

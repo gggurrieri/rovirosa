@@ -39,6 +39,7 @@ const chicos = (page) =>
     await cel.goto(`${c.APP}${ruta}`);
     await c.texto(cel);
     const problemas = await chicos(cel);
+    if (ruta === "/mas") await cel.screenshot({ path: `${c.CAPTURAS}/mas-celular.png`, fullPage: true });
     c.ok(problemas.length === 0, `${ruta}: todo lo tocable mide 44 px o más a 375 px ${problemas.join(", ")}`);
   }
   c.ok(cel.errores.length === 0, `Sin errores de JavaScript ${cel.errores.join(" ")}`);
