@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { cerrarSesion } from "@/app/login/actions";
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
@@ -23,14 +22,27 @@ const desbloquearPagina = () => {
 };
 
 const CADA = 10_000; // guarda el último uso como mucho cada 10 segundos
+const LATIDO = 60_000; // y le avisa al servidor que sigue usándola como mucho cada minuto
 
-/** Pantalla de bloqueo por inactividad: tapa todo y pide Face ID (o volver a entrar con la contraseña). */
-export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }) {
+/** El servidor lleva su propia cuenta del bloqueo (cookie httpOnly): se le avisa si este equipo tiene llave. */
+export const avisarLlaveAlServidor = (conLlave: boolean) =>
+  fetch("/desbloquear/armar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conLlave }) }).catch(() => {});
+/** Después de identificarse con la llave, el servidor también desbloquea (revisa que sea reciente). */
+export const confirmarDesbloqueo = () => fetch("/desbloquear/confirmar", { method: "POST" }).then((r) => r.ok).catch(() => false);
+
+/**
+ * Pantalla de bloqueo por inactividad: tapa todo y pide Face ID (o volver a entrar con la contraseña).
+ * Con `volver`, es la página /desbloquear (a donde manda el servidor): siempre bloqueada y, al
+ * desbloquear, vuelve a esa dirección.
+ */
+export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: number; volver?: string }) {
   const router = useRouter();
   const { desbloqueo } = useEquipo();
-  const bloqueado = useSyncExternalStore(escucharBloqueo, estaBloqueado, () => false);
+  const bloqueadoEnPagina = useSyncExternalStore(escucharBloqueo, estaBloqueado, () => false);
+  const bloqueado = volver !== undefined || bloqueadoEnPagina;
   const [estado, setEstado] = useState<{ esperando: boolean; error: string | null }>({ esperando: false, error: null });
   const ultimoGuardado = useRef(0);
+  const ultimoLatido = useRef(0);
 
   const conLlave = useCallback(() => !!almacen.leer(claveLlave(userId)), [userId]);
   const marcarUso = useCallback(
@@ -39,6 +51,11 @@ export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }
       if (!forzar && ahora - ultimoGuardado.current < CADA) return;
       ultimoGuardado.current = ahora;
       almacen.guardar(claveUltimoUso(userId), String(ahora));
+      // Leer o completar un formulario largo también es usarla: que el servidor no la dé por inactiva
+      if (ahora - ultimoLatido.current >= LATIDO) {
+        ultimoLatido.current = ahora;
+        void fetch("/desbloquear/latido", { method: "POST" }).catch(() => {});
+      }
     },
     [userId],
   );
@@ -47,7 +64,13 @@ export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }
     if (conLlave() && debeBloquear(t ? Number(t) : null, Date.now(), minutos)) bloquear();
   }, [userId, minutos, conLlave]);
 
+  // Le cuenta al servidor si este equipo tiene llave (con llave, el servidor también bloquea).
   useEffect(() => {
+    if (volver === undefined) void avisarLlaveAlServidor(conLlave());
+  }, [conLlave, volver]);
+
+  useEffect(() => {
+    if (volver !== undefined) return;
     // Al abrir: si el script de arriba ya ocultó la página, queda bloqueada; si no, cuenta como uso.
     if (!estaBloqueado()) marcarUso(true);
 
@@ -73,7 +96,7 @@ export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
       window.clearInterval(reloj);
     };
-  }, [revisar, marcarUso]);
+  }, [revisar, marcarUso, volver]);
 
   const desbloquear = useCallback(async () => {
     setEstado({ esperando: true, error: null });
@@ -91,10 +114,19 @@ export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }
       window.setTimeout(() => router.replace("/login"), 2500);
       return;
     }
+    if (!(await confirmarDesbloqueo())) {
+      setEstado({ esperando: false, error: "No se pudo desbloquear. Probá de nuevo o entrá con tu email y contraseña." });
+      return;
+    }
     marcarUso(true);
     setEstado({ esperando: false, error: null });
+    if (volver !== undefined) {
+      router.replace(volver);
+      router.refresh();
+      return;
+    }
     desbloquearPagina();
-  }, [userId, marcarUso, router]);
+  }, [userId, marcarUso, router, volver]);
 
   // Apenas aparece el bloqueo (con la app a la vista), se pide Face ID solo, como en las apps de
   // los bancos. Si el iPhone exige un toque antes, falla en silencio y queda el botón.
@@ -131,7 +163,8 @@ export function Bloqueo({ userId, minutos }: { userId: string; minutos: number }
           {estado.error}
         </p>
       )}
-      <form action={cerrarSesion}>
+      {/* Ruta propia (no una acción de esta página): con el bloqueo vencido, el servidor rechaza las acciones */}
+      <form action="/desbloquear/salir" method="post">
         <button type="submit" className="min-h-11 px-3 text-base font-medium text-sky-100 underline">
           Entrar con email y contraseña
         </button>

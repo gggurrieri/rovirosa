@@ -110,6 +110,8 @@ Desde el celular: **Más → Instalá la app** (Android: un botón; iPhone: Comp
 - En Supabase conviene: **Authentication → Providers → Email → contraseña mínima de 8** y "Confirm email" activado.
 - **Librerías**: la CI corta si alguna librería que se publica tiene una falla de seguridad alta o crítica conocida (`npm audit`). Dependabot (`.github/dependabot.yml`) abre cada lunes los PR con actualizaciones; las chicas llegan juntas en uno solo. Si la CI falla por `npm audit`, la solución es actualizar esa librería (normalmente unir el PR de Dependabot).
 - **Cuentas**: lo más importante es la verificación en dos pasos (2FA) en GitHub, Supabase, Netlify y el mail del dueño. Quien entra a esas cuentas controla todo.
+- **Face ID y bloqueo por inactividad**: las llaves las verifica Supabase. El bloqueo se aplica en la pantalla y también en el servidor (cookie httpOnly `tr_bloqueo` que revisa `lib/supabase/proxy.ts`; vencida, todo va a `/desbloquear`). Agregar una llave pide la contraseña si no te identificaste en los últimos 10 minutos.
+- **Riesgos aceptados** (revisados con el agente de Seguridad): el bloqueo es una protección de pantalla y **no reemplaza cerrar sesión**. Con las herramientas de desarrollador de una computadora desbloqueada se puede borrar la cookie del bloqueo (o leer las de la sesión). Además, Supabase no exige identificación reciente para registrar una llave por su API: el pedido de contraseña es de la app. Pendiente de probar contra Supabase real: que `/desbloquear/confirmar` rechace un token renovado sin identificarse de nuevo (el `amr` conserva la hora original).
 
 ## Aplicar una migración nueva en Supabase
 

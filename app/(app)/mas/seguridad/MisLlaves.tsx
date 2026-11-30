@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { activarLlave } from "@/components/activarLlave";
+import { avisarLlaveAlServidor } from "@/components/Bloqueo";
+import { estiloCampo } from "@/components/ui";
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { CLAVE_EQUIPO_CON_LLAVE, claveLlave } from "@/lib/bloqueo";
 import { formatearFecha } from "@/lib/formato";
@@ -10,7 +12,7 @@ import { crearClienteNavegador } from "@/lib/supabase/navegador";
 type Llave = { id: string; friendly_name?: string; created_at: string; last_used_at?: string };
 
 /** Llaves de acceso del usuario: ver, agregar la de este equipo y quitar (por ejemplo, la de un celular perdido). */
-export function MisLlaves({ userId }: { userId: string }) {
+export function MisLlaves({ userId, email, autenticadoEn }: { userId: string; email: string; autenticadoEn: number | null }) {
   const { soporta, desbloqueo } = useEquipo();
   const [llaves, setLlaves] = useState<Llave[] | null>(null);
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -34,9 +36,31 @@ export function MisLlaves({ userId }: { userId: string }) {
     void cargar();
   }, [cargar]);
 
+  // Agregar una llave deja entrar sin contraseña para siempre: si no se identificó hace poco,
+  // primero se pide la contraseña (así alguien con el celular abierto no puede sumar la suya).
+  const [pideClave, setPideClave] = useState(false);
+  const [clave, setClave] = useState("");
+
   async function agregar() {
     setOcupado(true);
     setMensaje(null);
+    // Se mira al tocar (no al abrir la pantalla): si quedó abierta horas, vuelve a pedir la contraseña
+    const reciente = autenticadoEn !== null && Date.now() / 1000 - autenticadoEn <= 600;
+    if (!reciente) {
+      if (!pideClave) {
+        setPideClave(true);
+        setOcupado(false);
+        return;
+      }
+      const { error } = await crearClienteNavegador().auth.signInWithPassword({ email, password: clave });
+      if (error) {
+        setOcupado(false);
+        setMensaje({ tipo: "error", texto: "La contraseña no es correcta." });
+        return;
+      }
+      setClave("");
+      setPideClave(false);
+    }
     const r = await activarLlave(userId);
     setOcupado(false);
     if (r.ok) setMensaje({ tipo: "ok", texto: `Listo. En este equipo ya entrás con ${desbloqueo}.` });
@@ -56,6 +80,7 @@ export function MisLlaves({ userId }: { userId: string }) {
     if (deEsteEquipo === llave.id) {
       almacen.borrar(claveLlave(userId));
       almacen.borrar(CLAVE_EQUIPO_CON_LLAVE);
+      await avisarLlaveAlServidor(false);
     }
     setMensaje({ tipo: "ok", texto: "Llave quitada." });
     await cargar();
@@ -102,6 +127,18 @@ export function MisLlaves({ userId }: { userId: string }) {
         <p role={mensaje.tipo === "error" ? "alert" : "status"} className={`rounded-xl px-4 py-3 text-base ${mensaje.tipo === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-900"}`}>
           {mensaje.texto}
         </p>
+      )}
+      {soporta && !esteEquipoTiene && pideClave && (
+        <label className="flex flex-col gap-1">
+          <span className="text-base font-medium text-tinta-2">Para agregar una llave, escribí tu contraseña</span>
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={clave}
+            onChange={(e) => setClave(e.target.value)}
+            className={estiloCampo}
+          />
+        </label>
       )}
       {soporta && !esteEquipoTiene && (
         <button type="button" onClick={agregar} disabled={ocupado} className="h-14 rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:opacity-60">

@@ -38,6 +38,8 @@ async function firmar(page, grupo) {
   c.ok(tChofer.includes("Viaje #12") && (await chofer.locator("section[aria-label^='Entrega a']").count()) === 2, "El chofer ve el viaje #12 con sus 2 clientes, sin iniciar sesión");
   c.ok(!/\$|precio|saldo|cobr/i.test(tChofer), "El chofer no ve precios, saldos ni cobros");
   c.ok(await c.sinScrollHorizontal(chofer), "Link del chofer sin scroll horizontal a 375 px");
+  const enorme = await chofer.request.post(link, { data: "x".repeat(600_000), headers: { "content-type": "text/plain" } });
+  c.ok(enorme.status() === 413, `El link del chofer rechaza envíos enormes antes de procesarlos (${enorme.status()})`);
 
   // 3. Entrega al primer cliente: sin firma no se guarda; con nombre, DNI y firma, sí
   const grupo = chofer.locator("section[aria-label^='Entrega a']").first();

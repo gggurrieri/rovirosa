@@ -116,6 +116,58 @@ async function conFaceID(page) {
   await reconoce(true);
   c.ok((await bloqueo.count()) === 0 && !(await oculto()), "Entrar con la contraseña desde el bloqueo deja usar la app (no se vuelve a bloquear al toque)");
 
+  // 8b. El bloqueo también lo aplica el servidor: con el tiempo vencido, escribir una dirección
+  //     (o pedir una descarga) no muestra nada: manda a desbloquear y después vuelve ahí.
+  // La app la arma apenas carga (pedido en segundo plano): se espera hasta 5 segundos
+  let tr;
+  for (let i = 0; i < 25 && !tr; i++) {
+    tr = (await cel.context().cookies()).find((k) => k.name === "tr_bloqueo");
+    if (!tr) await new Promise((r) => setTimeout(r, 200));
+  }
+  c.ok(!!tr && tr.httpOnly, "Con llave en el equipo, el servidor lleva la cuenta del bloqueo (cookie que la página no puede leer)");
+  if (tr) {
+    // Reemplaza la cookie (no agrega otra con el mismo nombre) con la última actividad hace N minutos
+    const ponerActividad = async (minutosAtras) => {
+      const actual = (await cel.context().cookies()).find((k) => k.name === "tr_bloqueo");
+      const [u, m] = actual.value.split(".");
+      await cel.context().clearCookies({ name: "tr_bloqueo" });
+      await cel.context().addCookies([{ name: "tr_bloqueo", value: `${u}.${m}.${Date.now() - minutosAtras * 60_000}`, url: c.APP, httpOnly: true, sameSite: "Lax" }]);
+    };
+    // Fuera de la app, así ningún pedido de fondo renueva la actividad mientras se prueba
+    await cel.goto("about:blank");
+    await ponerActividad(10);
+    const exportar = await cel.request.get(`${c.APP}/viajes/exportar`, { maxRedirects: 0 });
+    c.ok(exportar.status() === 307 && (exportar.headers().location ?? "").includes("/desbloquear"), "Bloqueado: exportar viajes no descarga nada (va a desbloquear)");
+    await cel.goto(`${c.APP}/cobros`);
+    c.ok(cel.url().includes("/desbloquear?volver=%2Fcobros"), "Bloqueado: escribir /cobros lleva a la pantalla de desbloqueo");
+    await cel.waitForURL((u) => u.pathname === "/cobros", { timeout: 15000 });
+    c.ok((await c.texto(cel)).includes("Quién me debe"), "Face ID desbloquea solo y vuelve a Cobros");
+    // Usándola sin pedir páginas (leyendo, completando un formulario): el aviso renueva la actividad
+    const vencer = ponerActividad;
+    // (desde fuera de la app: sin pedidos en curso que pisen la cookie que arma la prueba)
+    await cel.goto("about:blank");
+    await vencer(4.5);
+    const latido = (await cel.request.post(`${c.APP}/desbloquear/latido`)).status();
+    const ts = Number((await cel.context().cookies()).find((k) => k.name === "tr_bloqueo").value.split(".")[2]);
+    c.ok(latido === 200 && Date.now() - ts < 60_000, "Mientras se usa la app sin cambiar de página, el aviso de actividad la mantiene desbloqueada");
+    await vencer(10);
+    c.ok((await cel.request.post(`${c.APP}/desbloquear/latido`)).status() === 423, "Con el tiempo vencido, el aviso de actividad no la desbloquea");
+
+    // Bloqueada en el servidor y sin Face ID: "Entrar con email y contraseña" igual funciona
+    await reconoce(false);
+    await cel.goto(`${c.APP}/cobros`);
+    await cel.waitForURL(/desbloquear/);
+    await Promise.all([cel.waitForURL(/\/login/), cel.click("button:has-text('Entrar con email y contraseña')")]);
+    c.ok(cel.url().includes("/login?salida=1"), "Bloqueada y sin Face ID: \"Entrar con email y contraseña\" lleva al login");
+    await c.entrar(cel, "dueno@demo.com");
+    c.ok((await c.texto(cel)).includes("Por cobrar"), "Con la contraseña vuelve a entrar sin quedar bloqueada");
+    await reconoce(true);
+
+    const forzar = await cel.evaluate(() => fetch("/desbloquear/armar", { method: "POST", body: JSON.stringify({ conLlave: false }) }).then((r) => r.status));
+    c.ok(forzar === 200, "Desbloqueada, el equipo puede avisar que ya no tiene llave");
+    await cel.evaluate(() => fetch("/desbloquear/armar", { method: "POST", body: JSON.stringify({ conLlave: true }) }));
+  }
+
   // 9. Quitar la llave (por ejemplo, la de un celular perdido)
   await cel.goto(`${c.APP}/mas/seguridad`);
   await cel.locator("section[aria-label='Mis llaves de acceso']").locator("li").first().waitFor();

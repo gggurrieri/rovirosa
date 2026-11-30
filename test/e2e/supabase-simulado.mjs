@@ -17,10 +17,12 @@ const claves = new Map(); // email → contraseña de los usuarios que se regist
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const leerB64 = (t) => JSON.parse(Buffer.from(t, "base64url").toString());
-function token(user) {
+function token(user, metodo = "password") {
   // 24 horas: la prueba de Face ID adelanta el reloj del navegador y la sesión no tiene que vencerse.
   const exp = Math.floor(Date.now() / 1000) + 86400;
-  return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, role: "authenticated", aud: "authenticated", exp, iat: exp - 86400, session_id: "s1" })}.${Buffer.from("firma-simulada").toString("base64url")}`;
+  return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: user.id, email: user.email, role: "authenticated", aud: "authenticated", exp, iat: exp - 86400, session_id: "s1",
+    // Como Supabase: cuándo y cómo se identificó (para pedir la contraseña o la llave si pasó mucho)
+    amr: [{ method: metodo, timestamp: Math.floor(Date.now() / 1000) }] })}.${Buffer.from("firma-simulada").toString("base64url")}`;
 }
 function leerToken(req) {
   const t = (req.headers.authorization ?? "").replace("Bearer ", "");
@@ -196,7 +198,7 @@ async function passkeys(req, url, enviar) {
     llave.last_used_at = new Date().toISOString();
     const { rows: [u] } = await pool.query("select id, email from auth.users where id = $1", [llave.sub]);
     console.log(`ENTRÓ CON LLAVE sub=${u.id.slice(-4)}`);
-    return enviar(200, { access_token: token(u), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "r1", user: usuario(u) });
+    return enviar(200, { access_token: token(u, "passkey"), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "r1", user: usuario(u) });
   }
   const una = /^\/auth\/v1\/passkeys\/([0-9a-f-]+)$/.exec(url.pathname);
   if (!sub) return enviar(401, { code: "no_authorization", msg: "Sin sesión" });

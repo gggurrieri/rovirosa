@@ -1,5 +1,6 @@
 "use client";
 
+import { avisarLlaveAlServidor } from "@/components/Bloqueo";
 import { almacen } from "@/components/useLlaves";
 import { CLAVE_EQUIPO_CON_LLAVE, claveLlave, mensajeErrorLlave, nombreEquipo, sistemaDe } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
@@ -17,6 +18,7 @@ export async function activarLlave(userId: string): Promise<{ ok: boolean; error
     if (/InvalidStateError|PREVIOUSLY_REGISTERED/i.test(`${error?.name} ${(error as { code?: string })?.code} ${error?.message}`)) {
       almacen.guardar(CLAVE_EQUIPO_CON_LLAVE, "1");
       almacen.guardar(claveLlave(userId), "equipo");
+      await avisarLlaveAlServidor(true);
       return { ok: true, error: null };
     }
     return { ok: false, error: mensajeErrorLlave(error) };
@@ -24,5 +26,6 @@ export async function activarLlave(userId: string): Promise<{ ok: boolean; error
   await supabase.auth.passkey.update({ passkeyId: data.id, friendlyName: nombreEquipo(sistemaDe(navigator.userAgent)) });
   almacen.guardar(CLAVE_EQUIPO_CON_LLAVE, "1");
   almacen.guardar(claveLlave(userId), data.id);
+  await avisarLlaveAlServidor(true);
   return { ok: true, error: null };
 }
