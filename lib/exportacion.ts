@@ -51,6 +51,15 @@ function indice(filas: Fila[], clave: string, nombre: (f: Fila) => string): Map<
 }
 const buscar = (mapa: Map<string, string>, id: unknown): Valor => (id ? (mapa.get(String(id)) ?? "(no disponible)") : null);
 
+/** Nombres de la base → palabras del día a día, para el historial de cambios. */
+const NOMBRE_TABLA: Record<string, string> = {
+  viajes: "Viaje", items_viaje: "Auto del viaje", pagos: "Pago", aplicaciones_pago: "Aplicación de pago", tarifas: "Tarifa",
+  unidades: "Unidad", choferes: "Chofer", empresas: "Empresa", perfiles: "Usuario", invitaciones: "Invitación",
+  recordatorios: "Recordatorio", bloqueos_disponibilidad: "Bloqueo", calendario_tokens: "Calendario en Google",
+  links_entrega: "Link del chofer", constancias: "Constancia", exportacion: "Exportación de datos",
+};
+const NOMBRE_ACCION: Record<string, string> = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Baja", EXPORTAR: "Exportación" };
+
 // --- Archivos ----------------------------------------------------------------
 
 export function archivosExportacion(d: DatosExportacion, generadoEn: Date): ArchivoZip[] {
@@ -86,7 +95,7 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
       encabezado: ["Viaje", "Salida", "Origen", "Destino", "Cliente", "Auto", "Moneda", "Precio", "Cobrado", "Saldo", "Estado de cobro", "Vencido", "Entregado el", "Cancelado", "Retiro: dirección", "Retiro: contacto", "Se entrega en", "Entrega: contacto", "Fecha deseada", "Notas", "Id del auto en el viaje"],
       filas: d.items.map((i) => {
         const s = saldos.get(String(i.id)) ?? {};
-        return [texto(s.viaje_numero ? `#${s.viaje_numero}` : buscar(viajes, i.viaje_id)), fecha(s.fecha_salida), texto(s.origen), texto(s.destino), buscar(clientes, i.cliente_id), buscar(vehiculos, i.vehiculo_id), moneda(i.moneda), plata(i.precio_centavos), plata(s.cobrado_centavos), plata(s.saldo_centavos), NOMBRE_COBRO[s.estado_cobro as keyof typeof NOMBRE_COBRO] ?? texto(s.estado_cobro), texto(s.vencido), fecha(i.fecha_entrega), texto(i.cancelado), texto(i.retiro_direccion), texto(i.retiro_contacto), texto(i.entrega_direccion), texto(i.entrega_contacto), fecha(i.fecha_deseada), texto(i.notas), texto(i.id)];
+        return [texto(s.viaje_numero ? `#${s.viaje_numero}` : buscar(viajes, i.viaje_id)), fecha(s.fecha_salida), texto(s.origen), texto(s.destino), buscar(clientes, i.cliente_id), buscar(vehiculos, i.vehiculo_id), moneda(i.moneda), plata(i.precio_centavos), plata(s.cobrado_centavos), i.cancelado ? null : plata(s.saldo_centavos), NOMBRE_COBRO[s.estado_cobro as keyof typeof NOMBRE_COBRO] ?? texto(s.estado_cobro), texto(s.vencido), fecha(i.fecha_entrega), texto(i.cancelado), texto(i.retiro_direccion), texto(i.retiro_contacto), texto(i.entrega_direccion), texto(i.entrega_contacto), fecha(i.fecha_deseada), texto(i.notas), texto(i.id)];
       }),
     },
     {
@@ -160,7 +169,7 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
     {
       nombre: "historial_de_cambios.csv",
       encabezado: ["Fecha y hora", "Tabla", "Acción", "Usuario", "Motivo", "Antes", "Después", "Id del registro"],
-      filas: d.auditoria.map((a) => [fechaHora(a.en), texto(a.tabla), texto(a.accion), texto(a.usuario), texto(a.motivo), texto(a.antes), texto(a.despues), texto(a.registro_id)]),
+      filas: d.auditoria.map((a) => [fechaHora(a.en), NOMBRE_TABLA[String(a.tabla)] ?? texto(a.tabla), NOMBRE_ACCION[String(a.accion)] ?? texto(a.accion), texto(a.usuario), texto(a.motivo), texto(a.antes), texto(a.despues), texto(a.registro_id)]),
     },
   ];
 
@@ -174,7 +183,8 @@ function leeme(empresa: string, generadoEn: Date, csvs: { nombre: string; filas:
     `Generado el ${fechaHora(generadoEn.toISOString())} (hora de Buenos Aires).`,
     "",
     "Cada archivo .csv se abre con Excel o Google Sheets: separador \";\", montos con coma decimal y fechas dd/mm/aaaa.",
-    "Los montos están en la moneda de la columna \"Moneda\" ($ = pesos, US$ = dólares).",
+    "Los montos están en la moneda de la columna \"Moneda\" ($ = pesos, US$ = dólares). Un auto cancelado no tiene saldo.",
+    "Si Excel muestra un teléfono o un CUIT como 5,49E+12, abrí el archivo con Datos → Desde texto/CSV y marcá esa columna como Texto.",
     "",
     "Archivos (cantidad de filas):",
     ...csvs.map((c) => `- ${c.nombre}: ${c.filas}`),

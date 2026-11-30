@@ -8,28 +8,30 @@ import { crearClienteServidor } from "./supabase/server";
 
 const POR_PAGINA = 1000;
 
+// Se ordena por claves que nunca cambian (id): editar un nombre o una fecha durante la exportación
+// no mueve filas entre páginas.
 type Fuente = { tabla: string; columnas: string; orden: string[] };
 
 const FUENTES: Record<keyof DatosExportacion, Fuente> = {
   empresa: { tabla: "empresas", columnas: "*", orden: ["id"] },
   viajes: { tabla: "viajes", columnas: "*", orden: ["numero"] },
-  items: { tabla: "items_viaje", columnas: "*", orden: ["creado_en", "id"] },
+  items: { tabla: "items_viaje", columnas: "*", orden: ["id"] },
   saldos: { tabla: "v_items_saldo", columnas: "id,viaje_numero,fecha_salida,origen,destino,vehiculo,cobrado_centavos,saldo_centavos,estado_cobro,vencido", orden: ["id"] },
-  clientes: { tabla: "clientes", columnas: "*", orden: ["nombre", "id"] },
-  vehiculos: { tabla: "vehiculos", columnas: "*", orden: ["creado_en", "id"] },
-  pagos: { tabla: "pagos", columnas: "*", orden: ["fecha", "id"] },
-  aplicaciones: { tabla: "aplicaciones_pago", columnas: "*", orden: ["creado_en", "id"] },
-  recordatorios: { tabla: "recordatorios", columnas: "*", orden: ["enviado_en", "id"] },
+  clientes: { tabla: "clientes", columnas: "*", orden: ["id"] },
+  vehiculos: { tabla: "vehiculos", columnas: "*", orden: ["id"] },
+  pagos: { tabla: "pagos", columnas: "*", orden: ["id"] },
+  aplicaciones: { tabla: "aplicaciones_pago", columnas: "*", orden: ["id"] },
+  recordatorios: { tabla: "recordatorios", columnas: "*", orden: ["id"] },
   // Vista sin firma ni link (solo el dueño la ve).
   constancias: { tabla: "v_export_constancias", columnas: "*", orden: ["numero"] },
   constanciaItems: { tabla: "constancia_items", columnas: "constancia_id,item_id,anulado", orden: ["constancia_id", "item_id"] },
-  choferes: { tabla: "choferes", columnas: "id,nombre,telefono,activo,creado_en", orden: ["nombre", "id"] },
-  unidades: { tabla: "unidades", columnas: "*", orden: ["nombre", "id"] },
-  tarifas: { tabla: "tarifas", columnas: "*", orden: ["origen", "destino", "id"] },
+  choferes: { tabla: "choferes", columnas: "id,nombre,telefono,activo,creado_en", orden: ["id"] },
+  unidades: { tabla: "unidades", columnas: "*", orden: ["id"] },
+  tarifas: { tabla: "tarifas", columnas: "*", orden: ["id"] },
   tarifasConsumo: { tabla: "tarifas_consumo", columnas: "tarifa_id,unidad_id,litros_esperados", orden: ["tarifa_id", "unidad_id"] },
-  bloqueos: { tabla: "bloqueos_disponibilidad", columnas: "*", orden: ["desde", "id"] },
+  bloqueos: { tabla: "bloqueos_disponibilidad", columnas: "*", orden: ["id"] },
   // Sin email (minimización): el nombre alcanza para saber quién hizo qué.
-  usuarios: { tabla: "perfiles", columnas: "user_id,nombre,rol,activo,creado_en", orden: ["creado_en", "user_id"] },
+  usuarios: { tabla: "perfiles", columnas: "user_id,nombre,rol,activo,creado_en", orden: ["user_id"] },
   // Vista sin tokens ni firmas (solo el dueño la ve).
   auditoria: { tabla: "v_export_auditoria", columnas: "*", orden: ["id"] },
 };

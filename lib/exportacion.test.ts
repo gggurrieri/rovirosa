@@ -52,6 +52,12 @@ describe("archivosExportacion", () => {
     expect(csv("tarifas_consumo.csv")[1]).toBe("(no disponible);Mosquito 1;123,5");
   });
 
+  it("un auto cancelado no suma saldo (no infla la deuda en Excel)", () => {
+    const cancelado = { ...datos, items: [{ ...datos.items[0], cancelado: true }], saldos: [{ ...datos.saldos[0], estado_cobro: "cancelado" }] };
+    const fila = String(archivosExportacion(cancelado, new Date()).find((a) => a.nombre === "autos.csv")?.contenido).split("\r\n")[1].split(";");
+    expect(fila.slice(7, 11)).toEqual(["600000", "100000,50", "", "Cancelado"]);
+  });
+
   it("el cliente con nombre de fórmula y el teléfono con + no se ejecutan en Excel", () => {
     expect(csv("clientes.csv")[1].startsWith("'=Concesionaria Norte;;;'+5491100000000")).toBe(true);
   });
@@ -64,7 +70,7 @@ describe("archivosExportacion", () => {
 
   it("usuarios sin email y el historial con el cambio en texto", () => {
     expect(csv("usuarios.csv")).toEqual(["Nombre;Rol;Activo;Alta", "Rodrigo;Dueño;Sí;01/11/2026 09:00"]);
-    expect(csv("historial_de_cambios.csv")[1]).toBe('20/11/2026 00:30;viajes;INSERT;Rodrigo;;;"{""numero"":12}";');
+    expect(csv("historial_de_cambios.csv")[1]).toBe('20/11/2026 00:30;Viaje;Alta;Rodrigo;;;"{""numero"":12}";');
   });
 
   it("el LEEME cuenta las filas y avisa de los datos personales", () => {
