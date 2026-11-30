@@ -70,3 +70,46 @@ export function scriptBloqueo(userId: string, minutos: number): string {
   const u = JSON.stringify(userId);
   return `(function(){try{var m=${Number(minutos) || 0};if(!m||!localStorage.getItem("trakroad_llave:"+${u}))return;var t=Number(localStorage.getItem("trakroad_uso:"+${u}));if(t&&Date.now()-t>m*60000)document.documentElement.dataset.bloqueado="1"}catch(e){}})()`;
 }
+
+// ---------------------------------------------------------------------------
+// Bloqueo también en el servidor: una cookie httpOnly (el JavaScript de la página no la ve)
+// con quién, cuántos minutos y la última actividad. El proxy la revisa en cada pedido: si
+// pasó el tiempo, manda a /desbloquear (así no alcanza con escribir una dirección, ver el
+// código de la página o apagar JavaScript). Solo existe en equipos con llave de acceso.
+// ---------------------------------------------------------------------------
+export const COOKIE_BLOQUEO = "tr_bloqueo";
+
+export type CookieBloqueo = { uid: string; minutos: number; ts: number };
+
+export const armarCookieBloqueo = (c: CookieBloqueo) => `${c.uid}.${c.minutos}.${c.ts}`;
+
+export function leerCookieBloqueo(valor: string | undefined): CookieBloqueo | null {
+  const m = /^([0-9a-f-]{36})\.(\d{1,3})\.(\d{10,14})$/i.exec(valor ?? "");
+  return m ? { uid: m[1], minutos: Number(m[2]), ts: Number(m[3]) } : null;
+}
+
+/** "libre": seguir (y renovar la actividad); "bloqueado": pedir Face ID antes de mostrar nada. */
+export function estadoBloqueoServidor(c: CookieBloqueo | null, uid: string, ahora: number): "sin_bloqueo" | "libre" | "bloqueado" {
+  if (!c || c.uid !== uid || c.minutos <= 0) return "sin_bloqueo";
+  return debeBloquear(c.ts, ahora, c.minutos) ? "bloqueado" : "libre";
+}
+
+type Amr = { method?: string; timestamp?: number }[];
+
+/** Segundos desde que la persona se identificó (contraseña o llave), según el token. null si no se sabe. */
+export function segundosDesdeAutenticacion(claims: { amr?: unknown } | null | undefined, ahoraSeg: number): number | null {
+  const amr = Array.isArray(claims?.amr) ? (claims.amr as Amr) : [];
+  const ultimo = Math.max(0, ...amr.map((a) => (typeof a?.timestamp === "number" ? a.timestamp : 0)));
+  return ultimo > 0 ? Math.max(0, ahoraSeg - ultimo) : null;
+}
+
+/** ¿Se identificó hace poco? (para agregar una llave o desbloquear sin volver a preguntar) */
+export const autenticacionReciente = (claims: { amr?: unknown } | null | undefined, ahoraSeg: number, limiteSeg: number) => {
+  const s = segundosDesdeAutenticacion(claims, ahoraSeg);
+  return s !== null && s <= limiteSeg;
+};
+
+/** A dónde volver después de desbloquear: solo rutas propias (nunca otro sitio). */
+export function destinoSeguro(volver: string | null | undefined): string {
+  return volver && volver.startsWith("/") && !volver.startsWith("//") && !volver.startsWith("/\\") && !volver.startsWith("/desbloquear") ? volver : "/";
+}

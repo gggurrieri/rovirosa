@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { debeBloquear, minutosBloqueo, scriptBloqueo, debeOfrecerLlave, mensajeErrorLlave, nombreDesbloqueo, nombreEquipo, sistemaDe } from "./bloqueo";
+import { armarCookieBloqueo, autenticacionReciente, debeBloquear, destinoSeguro, estadoBloqueoServidor, leerCookieBloqueo, minutosBloqueo, scriptBloqueo, segundosDesdeAutenticacion, debeOfrecerLlave, mensajeErrorLlave, nombreDesbloqueo, nombreEquipo, sistemaDe } from "./bloqueo";
 
 const MIN = 60_000;
 
@@ -86,5 +86,40 @@ describe("scriptBloqueo", () => {
   it("solo acepta un UUID como id: no se puede inyectar código", () => {
     expect(scriptBloqueo('x");alert(1);("', 5)).toBe("");
     expect(scriptBloqueo(U, 5)).toContain(`"${U}"`);
+  });
+});
+
+describe("bloqueo en el servidor", () => {
+  const U = "aaaaaaaa-0000-4000-8000-000000000001";
+  it("lee y arma la cookie; rechaza valores raros", () => {
+    const c = { uid: U, minutos: 5, ts: 1_700_000_000_000 };
+    expect(leerCookieBloqueo(armarCookieBloqueo(c))).toEqual(c);
+    expect(leerCookieBloqueo("x.5.1")).toBeNull();
+    expect(leerCookieBloqueo(undefined)).toBeNull();
+    expect(leerCookieBloqueo(`${U}.5.abc`)).toBeNull();
+  });
+  it("bloquea pasado el tiempo, solo para el mismo usuario y con minutos", () => {
+    const c = { uid: U, minutos: 5, ts: 0 };
+    expect(estadoBloqueoServidor(c, U, 4 * MIN)).toBe("libre");
+    expect(estadoBloqueoServidor(c, U, 6 * MIN)).toBe("bloqueado");
+    expect(estadoBloqueoServidor(c, "otro", 6 * MIN)).toBe("sin_bloqueo");
+    expect(estadoBloqueoServidor({ ...c, minutos: 0 }, U, 60 * MIN)).toBe("sin_bloqueo");
+    expect(estadoBloqueoServidor(null, U, 60 * MIN)).toBe("sin_bloqueo");
+  });
+  it("sabe hace cuánto se identificó (amr del token)", () => {
+    const claims = { amr: [{ method: "password", timestamp: 1000 }, { method: "passkey", timestamp: 1500 }] };
+    expect(segundosDesdeAutenticacion(claims, 1600)).toBe(100);
+    expect(autenticacionReciente(claims, 1600, 120)).toBe(true);
+    expect(autenticacionReciente(claims, 2000, 120)).toBe(false);
+    expect(segundosDesdeAutenticacion({}, 1600)).toBeNull();
+    expect(autenticacionReciente(null, 1600, 120)).toBe(false);
+  });
+  it("después de desbloquear vuelve solo a rutas propias", () => {
+    expect(destinoSeguro("/viajes?q=1")).toBe("/viajes?q=1");
+    expect(destinoSeguro("https://malo.com")).toBe("/");
+    expect(destinoSeguro("//malo.com")).toBe("/");
+    expect(destinoSeguro("/\\malo.com")).toBe("/");
+    expect(destinoSeguro("/desbloquear")).toBe("/");
+    expect(destinoSeguro(null)).toBe("/");
   });
 });

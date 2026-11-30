@@ -3,7 +3,7 @@
 
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { minutosBloqueo } from "./bloqueo";
+import { minutosBloqueo, segundosDesdeAutenticacion } from "./bloqueo";
 import { hoyEnArgentina } from "./formato";
 import { crearClienteServidor } from "./supabase/server";
 import { type ItemSaldo, ventanaProximosDias } from "./tablero";
@@ -92,7 +92,9 @@ export const obtenerSesion = cache(async () => {
     else acceso = estado === "desactivado" || estado === "sin_confirmar" ? estado : "sin_invitacion";
   }
 
-  return { userId, email, perfil, acceso };
+  // Hace cuánto se identificó (contraseña o llave): para pedir la contraseña antes de agregar una llave.
+  const autenticadoHace = segundosDesdeAutenticacion(data?.claims, Math.floor(Date.now() / 1000));
+  return { userId, email, perfil, acceso, autenticadoHace };
 });
 
 /** Solo dueño y administrativo ven viajes y cobros en la fase 1 (igual que RLS). */

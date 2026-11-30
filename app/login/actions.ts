@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { COOKIE_BLOQUEO } from "@/lib/bloqueo";
 import { z } from "zod";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -23,12 +25,15 @@ export async function iniciarSesion(_anterior: EstadoLogin, formData: FormData):
   if (error) {
     return { error: mensajeDeError(error.code), email };
   }
+  // Recién identificado con la contraseña: el bloqueo del servidor arranca de cero.
+  (await cookies()).delete(COOKIE_BLOQUEO);
   redirect("/");
 }
 
 export async function cerrarSesion() {
   const supabase = await crearClienteServidor();
   await supabase.auth.signOut();
+  (await cookies()).delete(COOKIE_BLOQUEO);
   // "salida": quien cierra sesión no quiere que el login le pida Face ID solo.
   redirect("/login?salida=1");
 }

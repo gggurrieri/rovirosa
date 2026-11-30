@@ -8,7 +8,7 @@ import { MisLlaves } from "./MisLlaves";
 export const metadata: Metadata = { title: "Face ID y bloqueo · TrakRoad" };
 
 export default async function Seguridad({ searchParams }: PageProps<"/mas/seguridad">) {
-  const { userId, perfil } = await obtenerSesion();
+  const { userId, email, perfil, autenticadoHace } = await obtenerSesion();
   const { guardado } = await searchParams;
   let minutos: { dueno: number; administrativo: number } | null = null;
   if (perfil?.rol === "dueno") {
@@ -28,7 +28,7 @@ export default async function Seguridad({ searchParams }: PageProps<"/mas/seguri
           ✅ Guardado. El bloqueo nuevo vale desde la próxima vez que se abra la app.
         </p>
       )}
-      <MisLlaves userId={userId} />
+      <MisLlaves userId={userId} email={email} reciente={autenticadoHace !== null && autenticadoHace <= 600} />
       {minutos && <FormularioBloqueo dueno={minutos.dueno} administrativo={minutos.administrativo} />}
       {perfil && perfil.rol !== "dueno" && (
         <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">

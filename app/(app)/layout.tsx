@@ -13,7 +13,7 @@ import { SinAcceso } from "./SinAcceso";
 export default async function LayoutAutenticado({
   children,
 }: LayoutProps<"/">) {
-  const { userId, email, perfil, acceso } = await obtenerSesion();
+  const { userId, email, perfil, acceso, autenticadoHace } = await obtenerSesion();
   const empresa = perfil?.empresa || "TrakRoad";
 
   return (
@@ -39,7 +39,8 @@ export default async function LayoutAutenticado({
         <main className="mx-auto w-full max-w-md px-4 py-5 lg:max-w-6xl lg:px-8 lg:py-8">
           {puedeVerOperacion(perfil) ? (
             <>
-              <OfertaLlave userId={userId} />
+              {/* Solo justo después de entrar con la contraseña (15 min): agregar una llave más tarde pide la contraseña de nuevo */}
+            {autenticadoHace !== null && autenticadoHace <= 900 && <OfertaLlave userId={userId} />}
               {children}
             </>
           ) : (

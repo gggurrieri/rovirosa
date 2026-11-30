@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { confirmarDesbloqueo } from "@/components/Bloqueo";
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { CLAVE_EQUIPO_CON_LLAVE, claveUltimoUso, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
@@ -33,6 +34,7 @@ export function BotonLlave({ automatico }: { automatico: boolean }) {
       return;
     }
     almacen.guardar(claveUltimoUso(data.user.id), String(Date.now()));
+    await confirmarDesbloqueo(); // el bloqueo del servidor también arranca de cero
     // La sesión nueva ya está en las cookies: el servidor la lee al pedir Inicio.
     router.replace("/");
     router.refresh();
