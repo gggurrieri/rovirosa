@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { ListaParaLlamar, ListaParaReclamar } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
+import { Boton } from "@/components/ui";
 import { obtenerItemsSaldo } from "@/lib/datos";
 import { agruparPendientes } from "@/lib/cobranza";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
@@ -300,17 +301,16 @@ function Accion({
     desde: viaje.estado,
     mes,
   };
+  // Terminar = entregar con firma: cada entrega deja su constancia (sin firma: en el viaje, "Otras opciones").
   if (viaje.estado === "en_viaje")
     return (
-      <BotonAccionRapida
-        {...comun}
-        hacia="entregado"
-        texto="Terminó: entregado"
-      />
+      <Boton href={`/viajes/${viaje.id}/entregar`} tamano="accion" ancho>
+        ✍️ Entregar con firma
+      </Boton>
     );
   if (viaje.estado === "en_retiro")
     return (
-      <BotonAccionRapida {...comun} hacia="en_viaje" texto="Salió: en viaje" />
+      <BotonAccionRapida {...comun} hacia="en_viaje" texto="Empezó el viaje" />
     );
   if (puedeEmpezar(viaje, hoy))
     return (

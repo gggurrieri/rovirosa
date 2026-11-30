@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { type AutoAEntregar, agruparPorCliente, validarEntrega } from "@/lib/constancias";
 import { Firma } from "./Firma";
+import { Boton, ErrorFormulario, estiloCampo, estiloTextarea } from "@/components/ui";
 
 export type DatosEntrega = { items: string[]; nombre: string; dni: string; observaciones: string; firma: string };
 export type ResultadoEntrega = { ok: true; numero: number; token: string; viajeEntregado: boolean } | { ok: false; error: string };
@@ -20,7 +21,11 @@ export function FormularioEntrega({
   empresa: string;
   registrar: (d: DatosEntrega) => Promise<ResultadoEntrega>;
 }) {
-  const [abierto, setAbierto] = useState<string | null>(null);
+  // Si queda un solo cliente por entregar, el formulario ya viene abierto: un toque menos.
+  const [abierto, setAbierto] = useState<string | null>(() => {
+    const conPendientes = agruparPorCliente(autos).filter((g) => g.autos.some((a) => !a.entregado));
+    return conPendientes.length === 1 ? conPendientes[0].cliente_id : null;
+  });
   const [hechas, setHechas] = useState<{ numero: number; token: string; cliente: string; autos: number }[]>([]);
   const [entregados, setEntregados] = useState<Set<string>>(new Set());
   const grupos = agruparPorCliente(autos.map((a) => (entregados.has(a.item_id) ? { ...a, entregado: true } : a)));
@@ -117,11 +122,17 @@ function Grupo({
       <ul className="mt-3 flex flex-col gap-2">
         {grupo.autos.map((a) => (
           <li key={a.item_id}>
-            {a.entregado ? (
+            {a.entregado || !abierto ? (
+              a.entregado ? (
               <p className="flex min-h-11 items-center gap-2 text-base text-emerald-800">
                 ✅ {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-600">({a.dominio})</span>}
                 <span className="text-sm">{a.constancia ? `· constancia N° ${a.constancia}` : "· entregado"}</span>
               </p>
+              ) : (
+                <p className="flex min-h-toque items-center gap-2 text-base">
+                  🚗 {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-tinta-3">({a.dominio})</span>}
+                </p>
+              )
             ) : (
               <label className="flex min-h-11 items-center gap-3 text-base">
                 <input
@@ -133,8 +144,7 @@ function Grupo({
                     else s.delete(a.item_id);
                     setElegidos(s);
                   }}
-                  className="h-6 w-6 shrink-0"
-                  disabled={!abierto}
+                  className="h-6 w-6 shrink-0 accent-primario"
                 />
                 <span className="min-w-0 break-words">
                   {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-600">({a.dominio})</span>}
@@ -147,49 +157,52 @@ function Grupo({
       </ul>
 
       {disponibles.length > 0 && !abierto && (
-        <button type="button" onClick={abrir} className="mt-3 h-14 w-full rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800">
+        <Boton onClick={abrir} tamano="accion" ancho className="mt-3">
           ✍️ Entregar con firma
-        </button>
+        </Boton>
       )}
 
       {abierto && (
         <div className="mt-4 flex flex-col gap-4 border-t border-slate-100 pt-4">
           <label className="flex flex-col gap-1">
-            <span className="text-base font-medium text-slate-700">Nombre y apellido de quien recibe</span>
+            <span className="text-base font-medium text-tinta-2">Nombre y apellido de quien recibe</span>
             <input
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               autoComplete="off"
               autoCapitalize="words"
+              enterKeyHint="next"
               maxLength={120}
-              className="h-12 rounded-lg border border-borde-campo bg-white px-3 text-lg"
+              className={`${estiloCampo} text-lg`}
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-base font-medium text-slate-700">DNI</span>
+            <span className="text-base font-medium text-tinta-2">DNI</span>
             <input
               value={dni}
               onChange={(e) => setDni(e.target.value)}
               inputMode="numeric"
               autoComplete="off"
+              enterKeyHint="done"
               maxLength={12}
               placeholder="Solo el número, sin foto"
-              className="h-12 rounded-lg border border-borde-campo bg-white px-3 text-lg tabular-nums"
+              className={`${estiloCampo} text-lg tabular-nums`}
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-base font-medium text-slate-700">Observaciones (opcional)</span>
+          <details>
+            <summary className="flex min-h-toque cursor-pointer items-center text-base font-medium text-primario">+ Agregar observaciones (opcional)</summary>
             <textarea
+              aria-label="Observaciones"
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               maxLength={1000}
               rows={2}
               placeholder="Por ejemplo: rayón en la puerta trasera izquierda"
-              className="rounded-lg border border-borde-campo bg-white px-3 py-2 text-base"
+              className={estiloTextarea}
             />
-          </label>
+          </details>
           <div className="flex flex-col gap-1">
-            <span className="text-base font-medium text-slate-700">Firma de quien recibe</span>
+            <span className="text-base font-medium text-tinta-2">Firma de quien recibe</span>
             {/* Ley 25.326, art. 6: para qué se piden los datos y quién los guarda */}
             <span className="text-sm text-slate-600">
               El nombre, el DNI y la firma se usan solo como constancia de esta entrega y los guarda {empresa}. Podés pedirle acceso o corrección.
@@ -201,17 +214,13 @@ function Grupo({
               }}
             />
           </div>
-          {error && (
-            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800">
-              {error}
-            </p>
-          )}
-          <button type="button" onClick={guardar} disabled={guardando} className="h-14 rounded-xl bg-emerald-700 text-lg font-semibold text-white active:bg-emerald-800 disabled:opacity-60">
-            {guardando ? "Guardando…" : `Guardar entrega (${[...elegidos].filter((id) => disponibles.some((a) => a.item_id === id)).length})`}
-          </button>
-          <button type="button" onClick={cerrar} className="h-11 text-base font-medium text-slate-600">
+          <ErrorFormulario error={error} />
+          <Boton onClick={guardar} variante="exito" tamano="accion" ancho enviando={guardando}>
+            {`Guardar entrega (${[...elegidos].filter((id) => disponibles.some((a) => a.item_id === id)).length})`}
+          </Boton>
+          <Boton onClick={cerrar} variante="texto" className="text-tinta-3">
             Cancelar
-          </button>
+          </Boton>
         </div>
       )}
     </section>

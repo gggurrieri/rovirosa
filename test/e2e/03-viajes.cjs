@@ -65,13 +65,17 @@ const c = require("./comun.cjs");
 
   // Estados: entregado hace 10 días → vencido; deshacer
   const vencidoAntes = c.vencido();
+  await page.click("summary:has-text('Otras opciones')");
   await page.click("text=Marcar en retiro");
   await page.waitForURL(/estado=en_retiro/);
   c.ok((await c.texto(page)).includes("Estado actualizado: En retiro."), "Confirma el cambio de estado");
-  await page.click("text=Marcar en viaje");
+  await page.click("button:has-text('Empezó el viaje')");
   await page.waitForURL(/estado=en_viaje/);
+  c.ok((await page.locator("section[aria-label='Acción principal'] a:has-text('Entregar con firma')").count()) === 1, "En viaje, la acción principal es \"Entregar con firma\"");
+  // Sin firma (cargar un viaje viejo): en "Otras opciones"
+  await page.click("summary:has-text('Otras opciones')");
   await page.fill("input[name=fecha_entrega]", c.dias(-10));
-  await page.click("text=Marcar entregado");
+  await page.click("text=Marcar entregado sin firma");
   await page.waitForURL(/estado=entregado/);
   t = await c.texto(page);
   c.ok(t.includes("Vencido") && t.includes(`Entregado el ${c.dias(-10).split("-").reverse().join("/")}`), "El auto aparece Vencido con su fecha de entrega");

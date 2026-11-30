@@ -117,11 +117,10 @@ const cobradoDelMes = () =>
   await c.texto(page);
   await Promise.all([page.waitForURL(/hacia=en_viaje/), tarjeta().getByRole("button", { name: "Empezó el viaje" }).click()]);
   await c.texto(page);
-  await Promise.all([page.waitForURL(/hacia=entregado/), tarjeta().getByRole("button", { name: "Terminó: entregado" }).click()]);
-  t = await c.texto(page);
-  c.ok(t.includes(`Viaje #${numeroHoy}: entregado.`) && c.sql(`select distinct fecha_entrega from items_viaje i join viajes v on v.id = i.viaje_id where v.numero = ${numeroHoy}`) === c.hoyAR,
-    "Terminó: entregado con la fecha de hoy");
-  c.ok((await tarjeta().count()) === 0, "Ya no aparece en En curso ni en Próximos");
+  // Terminar = entregar con firma (deja constancia): lleva a la pantalla de firma
+  await Promise.all([page.waitForURL(/\/entregar$/), tarjeta().getByRole("link", { name: "Entregar con firma" }).click()]);
+  await page.locator("canvas[aria-label='Recuadro para firmar']").waitFor({ timeout: 10000 }).catch(() => {});
+  c.ok((await page.locator("canvas[aria-label='Recuadro para firmar']").count()) === 1, "En curso: \"Entregar con firma\" abre la firma directo (un solo cliente)");
   c.ok(page.errores.length === 0, `Sin errores de JavaScript ${page.errores.join(" ")}`);
 
   // Criterio 12: otra empresa no ve el comprobante, ni con el link directo

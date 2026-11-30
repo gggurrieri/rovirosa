@@ -173,7 +173,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
             href={`/cobros/pagos/${pago.id}/comprobante`}
             target="_blank"
             rel="noopener"
-            className="py-1 text-sm font-medium text-sky-700"
+            className="inline-flex min-h-toque items-center text-sm font-medium text-sky-700"
           >
             📎 Ver comprobante
           </a>
@@ -181,7 +181,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
           !anulado && (
             <Link
               href={`/cobros/pagos/${pago.id}/adjuntar`}
-              className="py-1 text-sm font-medium text-sky-700"
+              className="inline-flex min-h-toque items-center text-sm font-medium text-sky-700"
             >
               📎 Agregar comprobante
             </Link>
@@ -194,7 +194,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
         ) : (
           <Link
             href={`/cobros/pagos/${pago.id}/anular`}
-            className="py-1 text-sm font-medium text-red-700"
+            className="inline-flex min-h-toque items-center text-sm font-medium text-red-700"
           >
             Anular
           </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { claseBoton } from "@/components/ui/Boton";
 import { useActionState } from "react";
 import { accionRapida, type EstadoAccion } from "@/app/(app)/acciones-hoy";
 
@@ -36,8 +37,8 @@ export function BotonAccionRapida({
         disabled={enviando}
         className={
           variante === "principal"
-            ? "h-14 w-full rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:opacity-60"
-            : "py-1 text-base font-semibold text-sky-800 underline disabled:opacity-60"
+            ? claseBoton({ tamano: "accion", ancho: true })
+            : claseBoton({ variante: "texto", tamano: "compacto" })
         }
       >
         {enviando ? "Guardando…" : texto}

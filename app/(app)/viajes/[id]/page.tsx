@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChipEstado } from "@/components/ChipEstado";
+import { Boton } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
 import { obtenerHistorial } from "@/lib/datos-historial";
 import { obtenerViaje } from "@/lib/datos-viajes";
@@ -83,22 +84,6 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           {viaje.unidad ?? "Sin unidad"} · {viaje.chofer ?? "sin chofer"}
         </p>
         {viaje.notas && <p className="mt-3 text-base wrap-anywhere whitespace-pre-line text-slate-700">{viaje.notas}</p>}
-        <Link
-          href={`/viajes/${viaje.id}/editar`}
-          className="mt-4 flex h-12 items-center justify-center rounded-xl border border-borde-campo text-base font-medium text-slate-800 active:bg-slate-50 lg:inline-flex lg:h-11 lg:px-6"
-        >
-          ✏️ Editar viaje
-        </Link>
-        {viaje.estado !== "cancelado" && (
-          <a
-            href={linkGoogle}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 flex h-12 items-center justify-center rounded-xl text-base font-medium text-sky-700 active:bg-slate-50 lg:ml-2 lg:inline-flex lg:h-11 lg:px-4"
-          >
-            📅 Agregar a Google Calendar
-          </a>
-        )}
       </section>
 
       <AccionesEstado
@@ -107,10 +92,8 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         salida={viaje.fecha_salida}
         hoy={hoy}
         entregaParcial={progreso.entregados > 0}
+        pendientes={viaje.autos.filter((a) => a.estado_cobro !== "cancelado" && !a.fecha_entrega).map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "auto" }))}
       />
-      {puedeCancelar(viaje.estado) && (
-        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
-      )}
 
       <Constancias
         viajeId={viaje.id}
@@ -132,7 +115,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
               <li key={a.item_id} className="rounded-2xl bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Link href={`/clientes/${a.cliente_id}`} className="text-base font-semibold break-words text-slate-900 underline decoration-slate-300 underline-offset-4">
+                    <Link href={`/clientes/${a.cliente_id}`} className="inline-flex min-h-toque items-center text-base font-semibold break-words text-slate-900 underline decoration-slate-300 underline-offset-4">
                       {a.cliente_nombre}
                     </Link>
                     <p className="text-sm text-slate-600">{a.vehiculo ?? "Auto sin datos"}</p>
@@ -166,14 +149,14 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
                       fechaEntrega={a.fecha_entrega}
                       salida={viaje.fecha_salida}
                       hoy={hoy}
-                      puedeEntregar={viaje.estado === "en_viaje"}
+                      puedeEntregar={false}
                       puedeDeshacer
                     />
                   ) : (
                     a.fecha_entrega && <p className="mt-2 text-sm text-slate-600">Entregado el {formatearFecha(a.fecha_entrega)}</p>
                   ))}
                 {a.saldo_centavos > 0 && a.estado_cobro !== "cancelado" && (
-                  <Link href={`/cobros/nuevo?cliente=${a.cliente_id}`} className="mt-2 inline-block py-1 text-sm font-medium text-sky-700">
+                  <Link href={`/cobros/nuevo?cliente=${a.cliente_id}`} className="mt-1 inline-flex min-h-toque items-center text-sm font-medium text-sky-700">
                     Registrar pago →
                   </Link>
                 )}
@@ -182,6 +165,21 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           })}
         </ul>
       </section>
+
+      {/* Acciones de oficina, al final: lo frecuente (arriba) no queda tapado por lo ocasional */}
+      <section aria-label="Más acciones del viaje" className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
+        <Boton href={`/viajes/${viaje.id}/editar`} variante="secundario">
+          ✏️ Editar viaje
+        </Boton>
+        {viaje.estado !== "cancelado" && (
+          <Boton href={linkGoogle} externo variante="texto">
+            📅 Agregar a Google Calendar
+          </Boton>
+        )}
+      </section>
+      {puedeCancelar(viaje.estado) && (
+        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
+      )}
 
       {historial && <Historial lineas={historial} />}
     </div>

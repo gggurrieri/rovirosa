@@ -31,6 +31,17 @@ const chicos = (page) =>
     c.ok(page.errores.length === 0, `Sin errores de JavaScript ${page.errores.join(" ")}`);
     await page.context().close();
   }
+  // Pantallas de Rodrigo en el celular: nada tocable de menos de 44 px
+  const V12 = c.sql("select id from public.viajes where numero = 12");
+  const cel = await c.nuevaPagina(navegador);
+  await c.entrar(cel, "dueno@demo.com");
+  for (const ruta of ["/", `/viajes/${V12}`, `/viajes/${V12}/entregar`, "/cobros", "/mas"]) {
+    await cel.goto(`${c.APP}${ruta}`);
+    await c.texto(cel);
+    const problemas = await chicos(cel);
+    c.ok(problemas.length === 0, `${ruta}: todo lo tocable mide 44 px o más a 375 px ${problemas.join(", ")}`);
+  }
+  c.ok(cel.errores.length === 0, `Sin errores de JavaScript ${cel.errores.join(" ")}`);
   await navegador.close();
   c.terminar();
 })();

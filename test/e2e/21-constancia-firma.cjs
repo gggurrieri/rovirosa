@@ -86,11 +86,11 @@ async function firmar(page, grupo) {
   const cel = await c.nuevaPagina(navegador);
   await c.entrar(cel, "dueno@demo.com");
   await cel.goto(`${c.APP}/viajes/${V12}`);
-  await Promise.all([cel.waitForURL(/entregar$/), cel.click("a:has-text('Entregar con firma')")]);
-  const conBoton = cel.locator("section[aria-label^='Entrega a']:has(button:has-text('Entregar con firma'))");
-  c.ok((await conBoton.count()) === 1, "Desde la app quedan solo los autos sin entregar");
-  const pendiente = cel.locator(`section[aria-label="${await conBoton.getAttribute("aria-label")}"]`);
-  await pendiente.locator("button:has-text('Entregar con firma')").click();
+  await Promise.all([cel.waitForURL(/entregar$/), cel.click("section[aria-label='Acción principal'] a:has-text('Entregar con firma')")]);
+  // Queda un solo cliente sin entregar: el formulario ya viene abierto (un toque menos)
+  const pendiente = cel.locator("section[aria-label^='Entrega a']:has(canvas)");
+  c.ok((await pendiente.count()) === 1 && (await cel.locator("section[aria-label^='Entrega a'] button:has-text('Entregar con firma')").count()) === 0,
+    "Desde la app, con un solo cliente pendiente, la firma ya está abierta");
   await pendiente.locator("input").nth(1).fill("Ana Gómez");
   await pendiente.locator("input[inputmode=numeric]").fill("27888999");
   await firmar(cel, pendiente);
