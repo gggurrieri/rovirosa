@@ -72,7 +72,7 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
                           <Montos montos={c.deuda} />
                         </p>
                       </div>
-                      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
                         <span>
                           {c.autos} {c.autos === 1 ? "auto pendiente" : "autos pendientes"}
                         </span>
@@ -139,13 +139,13 @@ function TarjetaPago({ pago }: { pago: Pago }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm text-slate-500">{formatearFecha(pago.fecha)}</p>
+          <p className="text-sm text-slate-600">{formatearFecha(pago.fecha)}</p>
           <p className="text-base font-semibold break-words">
             {pago.cliente_nombre}
           </p>
         </div>
         <p
-          className={`shrink-0 text-lg font-bold tabular-nums ${anulado ? "text-slate-500 line-through" : ""}`}
+          className={`shrink-0 text-lg font-bold tabular-nums ${anulado ? "text-slate-600 line-through" : ""}`}
         >
           {formatearPlata(pago.monto_centavos, pago.moneda)}
         </p>
@@ -173,7 +173,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
             href={`/cobros/pagos/${pago.id}/comprobante`}
             target="_blank"
             rel="noopener"
-            className="py-1 text-sm font-medium text-sky-700"
+            className="inline-flex min-h-toque items-center text-sm font-medium text-sky-700"
           >
             📎 Ver comprobante
           </a>
@@ -181,7 +181,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
           !anulado && (
             <Link
               href={`/cobros/pagos/${pago.id}/adjuntar`}
-              className="py-1 text-sm font-medium text-sky-700"
+              className="inline-flex min-h-toque items-center text-sm font-medium text-sky-700"
             >
               📎 Agregar comprobante
             </Link>
@@ -194,7 +194,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
         ) : (
           <Link
             href={`/cobros/pagos/${pago.id}/anular`}
-            className="py-1 text-sm font-medium text-red-700"
+            className="inline-flex min-h-toque items-center text-sm font-medium text-red-700"
           >
             Anular
           </Link>

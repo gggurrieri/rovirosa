@@ -73,11 +73,11 @@ export function Firma({ onCambio }: { onCambio: (png: string) => void }) {
           onPointerUp={terminar}
           onPointerLeave={terminar}
           onPointerCancel={terminar}
-          className="h-44 w-full touch-none rounded-xl border-2 border-dashed border-slate-400 bg-white"
+          className="h-44 w-full touch-none rounded-xl border-2 border-dashed border-borde-campo bg-white"
         />
-        {vacia && <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-base text-slate-400">Firmá acá con el dedo</p>}
+        {vacia && <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-base text-slate-600">Firmá acá con el dedo</p>}
       </div>
-      <button type="button" onClick={borrar} disabled={vacia} className="self-end px-2 py-1 text-sm font-medium text-slate-600 disabled:opacity-40">
+      <button type="button" onClick={borrar} disabled={vacia} className="inline-flex min-h-toque items-center self-end px-3 text-sm font-medium text-tinta-3 disabled:opacity-40">
         Borrar firma
       </button>
     </div>

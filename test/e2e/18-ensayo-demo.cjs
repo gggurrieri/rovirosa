@@ -62,25 +62,22 @@ const scrollPara = async (page, selector) => {
   c.ok(toques - antes === 1 && /\$ [\d.]+/.test(texto) && texto.includes("→"), "2:30 Recordar: 1 toque abre WhatsApp con el monto y el recorrido de cada auto");
   informe.push(`Recordatorio: ${toques - antes} toque; mensaje de ${texto.length} letras`);
 
-  // 4:00 · Viaje en curso: 'Terminó: entregado' desde Inicio
+  // 4:00 · Viaje en curso: "Entregar con firma" desde Inicio (deja la constancia)
   await page.goto(`${c.APP}/`);
   await c.texto(page);
-  const boton = "main button:has-text('Terminó: entregado')";
+  const boton = "main a:has-text('Entregar con firma')";
   const hayEnCurso = (await page.locator(boton).count()) > 0;
-  c.ok(hayEnCurso, "4:00 Inicio muestra el viaje en curso con su botón 'Terminó: entregado'");
+  c.ok(hayEnCurso, "4:00 Inicio muestra el viaje en curso con su botón 'Entregar con firma'");
   if (hayEnCurso) {
     const sBoton = await scrollPara(page, boton);
-    c.ok(sBoton === 0, `4:00 Inicio: 'Terminó: entregado' se ve al abrir, sin bajar (${sBoton} px)`);
+    c.ok(sBoton === 0, `4:00 Inicio: 'Entregar con firma' se ve al abrir, sin bajar (${sBoton} px)`);
     informe.push(`Viaje en curso: el botón aparece bajando ${sBoton} px`);
     await page.locator(boton).first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${c.CAPTURAS}/ensayo-3-en-curso.png` });
     const t0 = toques;
-    await tocar(page, boton);
-    await page.waitForSelector("text=Deshacer", { timeout: 10000 });
-    c.ok(toques - t0 === 1, "4:00 Terminar un viaje: 1 toque, con Deshacer por si fue sin querer");
-    // Se deshace para no cambiar la historia de la demo
-    await page.locator("button:has-text('Deshacer')").first().click();
-    await page.waitForLoadState("networkidle");
+    await Promise.all([page.waitForURL(/\/entregar$/), tocar(page, boton)]);
+    c.ok(toques - t0 === 1, "4:00 Entregar: 1 toque y está en la pantalla de firma");
+    await page.screenshot({ path: `${c.CAPTURAS}/ensayo-3b-firma.png` });
   }
 
   // 6:30 · ¿Quién está libre?

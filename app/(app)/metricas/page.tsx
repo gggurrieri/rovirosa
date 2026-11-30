@@ -135,7 +135,7 @@ export default async function Metricas() {
           </div>
         </>
       )}
-      <Link href="/" className="text-base font-medium text-sky-700 lg:hidden">
+      <Link href="/" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario lg:hidden">
         ← Inicio
       </Link>
     </div>
@@ -147,7 +147,7 @@ function Tile({ titulo, valor, nota, destacado = false }: { titulo: string; valo
     <div className={`min-w-0 rounded-2xl p-4 shadow-sm ${destacado ? "col-span-2 bg-sky-700 text-white lg:col-span-1" : "bg-white"}`}>
       <p className={`text-sm font-medium ${destacado ? "text-sky-100" : "text-slate-600"}`}>{titulo}</p>
       <p className={`mt-1 font-bold wrap-anywhere tabular-nums ${destacado ? "text-3xl" : "text-xl"}`}>{valor}</p>
-      {nota && <p className={`mt-1 text-xs ${destacado ? "text-sky-100" : "text-slate-500"}`}>{nota}</p>}
+      {nota && <p className={`mt-1 text-xs ${destacado ? "text-sky-100" : "text-slate-600"}`}>{nota}</p>}
     </div>
   );
 }
@@ -157,7 +157,7 @@ function Tarjeta({ titulo, ayuda, children }: { titulo: string; ayuda: string; c
     <section aria-label={titulo} className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm lg:p-5">
       <div>
         <h2 className="text-lg font-semibold">{titulo}</h2>
-        <p className="text-sm text-slate-500">{ayuda}</p>
+        <p className="text-sm text-slate-600">{ayuda}</p>
       </div>
       {children}
     </section>
@@ -169,7 +169,7 @@ function Tabla({ columnas, filas }: { columnas: string[]; filas: string[][] }) {
     <details className="text-sm">
       <summary className="cursor-pointer py-1 font-medium text-sky-700">Ver los números</summary>
       <table className="mt-2 w-full text-left tabular-nums">
-        <thead className="text-slate-500">
+        <thead className="text-slate-600">
           <tr>
             {columnas.map((c, i) => (
               <th key={c} scope="col" className={`py-1 font-medium ${i > 0 ? "text-right" : ""}`}>

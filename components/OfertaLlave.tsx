@@ -68,7 +68,7 @@ export function OfertaLlave({ userId }: { userId: string }) {
             almacen.guardar(claveOfertaLlave(userId), String(Date.now()));
             setEstado("cerrado");
           }}
-          className="h-12 rounded-xl border border-slate-300 px-4 text-base font-medium text-slate-700"
+          className="h-12 rounded-xl border border-borde-campo px-4 text-base font-medium text-slate-700"
         >
           Ahora no
         </button>

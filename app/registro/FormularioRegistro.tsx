@@ -1,12 +1,12 @@
 "use client";
 
+import { estiloCampo } from "@/components/ui";
 import Link from "next/link";
 import { useActionState } from "react";
 import { type EstadoRegistro, registrarse } from "./actions";
 
 const inicial: EstadoRegistro = { error: null, email: "", enviado: false };
-const campo =
-  "h-14 rounded-xl border border-slate-300 bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200";
+const campo = estiloCampo;
 
 export function FormularioRegistro() {
   const [estado, accion, enviando] = useActionState(registrarse, inicial);

@@ -1,11 +1,11 @@
 "use client";
 
+import { estiloCampo } from "@/components/ui";
 import { useActionState } from "react";
 import { type EstadoInvitar, invitar } from "./actions";
 
 const inicial: EstadoInvitar = { error: null, nombre: "", email: "", rol: "administrativo" };
-const campo =
-  "h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200";
+const campo = estiloCampo;
 
 export function FormularioInvitar() {
   const [estado, accion, enviando] = useActionState(invitar, inicial);
@@ -29,13 +29,13 @@ export function FormularioInvitar() {
           ].map((r) => (
             <label
               key={r.valor}
-              className="flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border border-slate-300 px-3 py-2 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50"
+              className="flex min-h-14 cursor-pointer flex-col justify-center rounded-xl border border-borde-campo px-3 py-2 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50"
             >
               <span className="flex items-center gap-2 text-base font-medium">
                 <input type="radio" name="rol" value={r.valor} defaultChecked={estado.rol === r.valor} className="accent-sky-700" />
                 {r.texto}
               </span>
-              <span className="text-xs text-slate-500">{r.ayuda}</span>
+              <span className="text-xs text-slate-600">{r.ayuda}</span>
             </label>
           ))}
         </div>
@@ -48,7 +48,7 @@ export function FormularioInvitar() {
       <button
         type="submit"
         disabled={enviando}
-        className="h-14 rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:bg-slate-300"
+        className="h-14 rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:bg-slate-300 disabled:text-slate-700"
       >
         {enviando ? "Invitando…" : "Invitar"}
       </button>

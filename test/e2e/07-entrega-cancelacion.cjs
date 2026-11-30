@@ -40,6 +40,7 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   await c.entrar(cel, "dueno@demo.com");
   await cel.goto(`${c.APP}/viajes/${EN_RUTA}`);
   c.ok((await c.texto(cel)).includes("0 de 3 entregados"), "Viaje en ruta: \"0 de 3 entregados\"");
+  await cel.click("summary:has-text('Otras opciones')");
   await cel.fill("input[aria-label='Fecha de entrega del A1 Test']", c.dias(-2));
   await Promise.all([cel.waitForURL(/entregado=1/), cel.click("button[aria-label='Entregado: A1 Test']")]);
   const t1 = await c.texto(cel);
@@ -53,16 +54,18 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   c.ok((await c.texto(cel)).includes("1 de 3 entregados"), "Inicio muestra \"1 de 3 entregados\"");
 
   await cel.goto(`${c.APP}/viajes/${EN_RUTA}`);
-  c.ok((await c.texto(cel)).includes("¿Cuándo se entregaron los autos que faltan?"), "\"Marcar entregado\" aclara que completa los que faltan");
+  await cel.click("summary:has-text('Otras opciones')");
+  c.ok((await c.texto(cel)).includes("¿Cuándo se entregaron los autos que faltan?"), "\"Marcar entregado sin firma\" aclara que completa los que faltan");
   await cel.fill("input[name=fecha_entrega]", c.hoyAR);
-  await Promise.all([cel.waitForURL(/estado=entregado/), cel.click("text=Marcar entregado")]);
+  await Promise.all([cel.waitForURL(/estado=entregado/), cel.click("text=Marcar entregado sin firma")]);
   c.ok(estado(EN_RUTA) === "entregado" && entrega(1) === c.dias(-2) && entrega(2) === c.hoyAR && entrega(3) === c.hoyAR,
     "Marcar entregado respeta la fecha del auto ya entregado y completa el resto con hoy");
 
   await Promise.all([cel.waitForURL(/entrega_deshecha=1/), cel.locator("li:has-text('A2 Test') button:has-text('Deshacer entrega')").click()]);
   c.ok(estado(EN_RUTA) === "en_viaje" && entrega(2) === "" && (await c.texto(cel)).includes("2 de 3 entregados"),
     "Deshacer la entrega de un auto vuelve el viaje a En viaje");
-  await Promise.all([cel.waitForURL(/estado=entregado/), cel.click("button[aria-label='Entregado: A2 Test']")]);
+  await cel.click("summary:has-text('Otras opciones')");
+  await Promise.all([cel.waitForURL(/estado=entregado/), cel.click("text=Marcar entregado sin firma")]);
   c.ok(estado(EN_RUTA) === "entregado", "Al entregar el último auto, el viaje pasa a Entregado solo");
 
   // ---------------------------------------------------------------------------

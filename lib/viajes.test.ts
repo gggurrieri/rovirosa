@@ -52,6 +52,7 @@ describe("estados del viaje", () => {
 
   it("deshace un paso", () => {
     expect(estadoAnterior("en_retiro")).toBe("programado");
+    expect(estadoAnterior("en_viaje")).toBe("programado");
     expect(estadoAnterior("entregado")).toBe("en_viaje");
     expect(estadoAnterior("cerrado")).toBe("entregado");
     expect(estadoAnterior("programado")).toBeNull();

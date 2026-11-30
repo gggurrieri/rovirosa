@@ -42,7 +42,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-10">
       <header>
-        <p className="text-sm font-medium text-slate-500">{viaje.empresa} · TrakRoad</p>
+        <p className="text-sm font-medium text-slate-600">{viaje.empresa} · TrakRoad</p>
         <h1 className="mt-1 text-2xl font-bold break-words">
           Viaje #{viaje.numero}: {viaje.origen} → {viaje.destino}
         </h1>

@@ -19,8 +19,8 @@ const COLOR_COBRO: Record<FilaGrilla["cobro"], string> = {
   parcial: "text-amber-800",
   pagado: "text-emerald-700",
   vencido: "font-semibold text-red-700",
-  cancelado: "text-slate-500",
-  sin_autos: "text-slate-500",
+  cancelado: "text-slate-600",
+  sin_autos: "text-slate-600",
 };
 
 export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
@@ -36,19 +36,19 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">
-          Viajes <span className="text-base font-normal text-slate-500">({total})</span>
+          Viajes <span className="text-base font-normal text-slate-600">({total})</span>
         </h1>
         <div className="flex w-full gap-3 lg:w-auto">
           {total > 0 ? (
             <a
               href={`/viajes/exportar${qs ? `?${qs}` : ""}`}
               download
-              className="hidden h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-base font-medium text-slate-800 lg:flex"
+              className="hidden h-11 items-center rounded-lg border border-borde-campo bg-white px-4 text-base font-medium text-slate-800 lg:flex"
             >
               ⬇ Exportar a Excel
             </a>
           ) : (
-            <span className="hidden h-11 items-center px-4 text-sm text-slate-500 lg:flex">No hay viajes para exportar</span>
+            <span className="hidden h-11 items-center px-4 text-sm text-slate-600 lg:flex">No hay viajes para exportar</span>
           )}
           <Link
             href="/viajes/nuevo"
@@ -102,7 +102,7 @@ function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
           <li key={v.id}>
             <Link href={`/viajes/${v.id}`} className="block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-600">
                   <span className="font-semibold text-slate-700">#{v.numero}</span> · {formatearFecha(v.fecha_salida)}
                 </p>
                 <ChipEstado estado={v.estado} />
@@ -116,7 +116,7 @@ function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
                   {v.estado === "en_viaje" && v.entregados > 0 && ` · ${v.entregados} de ${v.autos} entregados`}
                 </p>
                 <div className="text-right">
-                  <p className="text-xs text-slate-500">Saldo</p>
+                  <p className="text-xs text-slate-600">Saldo</p>
                   <p className={`text-base font-semibold tabular-nums ${debe ? "text-red-700" : "text-emerald-700"}`}>
                     <Montos montos={montos(v.saldo_ars, v.saldo_usd)} />
                   </p>
@@ -249,7 +249,7 @@ function Paginas({ filtros, paginas }: { filtros: Filtros; paginas: number }) {
           ‹ Anterior
         </Link>
       ) : (
-        <span className="text-slate-400">‹ Anterior</span>
+        <span className="text-slate-600">‹ Anterior</span>
       )}
       <span>
         Página {filtros.pagina} de {paginas}
@@ -259,7 +259,7 @@ function Paginas({ filtros, paginas }: { filtros: Filtros; paginas: number }) {
           Siguiente ›
         </Link>
       ) : (
-        <span className="text-slate-400">Siguiente ›</span>
+        <span className="text-slate-600">Siguiente ›</span>
       )}
     </nav>
   );

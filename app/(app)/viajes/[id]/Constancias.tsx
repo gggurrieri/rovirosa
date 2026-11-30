@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { formatearDNI, mensajeCliente } from "@/lib/constancias";
 import { formatearFecha, hoyEnArgentina } from "@/lib/formato";
 import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
@@ -65,15 +64,7 @@ export async function Constancias({
     >
       <h2 className="text-lg font-semibold">Entregas con firma</h2>
       {abierto && hayPendientes && (
-        <div className="flex flex-col gap-2 lg:flex-row">
-          <Link
-            href={`/viajes/${viajeId}/entregar`}
-            className="flex h-12 items-center justify-center rounded-xl bg-sky-700 px-5 text-base font-semibold text-white active:bg-sky-800"
-          >
-            ✍️ Entregar con firma
-          </Link>
-          <LinkChofer viajeId={viajeId} />
-        </div>
+        <LinkChofer viajeId={viajeId} />
       )}
       {constancias.length === 0 ? (
         <p className="text-base text-slate-600">
@@ -96,7 +87,7 @@ export async function Constancias({
             const linkVigente = !c.token_anulado_en && c.token_vence >= hoy;
             if (c.anulada_en) {
               return (
-                <li key={c.id} className="py-3 text-sm text-slate-500">
+                <li key={c.id} className="py-3 text-sm text-slate-600">
                   <span className="line-through">
                     N° {c.numero} · {c.clientes?.nombre} · recibió{" "}
                     {c.receptor_nombre}

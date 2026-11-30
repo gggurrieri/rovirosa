@@ -23,7 +23,7 @@ const SIGUIENTE: Partial<Record<EstadoViaje, EstadoViaje>> = {
 
 const ANTERIOR: Partial<Record<EstadoViaje, EstadoViaje>> = {
   en_retiro: "programado",
-  en_viaje: "en_retiro",
+  en_viaje: "programado", // "Empezó el viaje" salta directo a en viaje: deshacer vuelve a programado
   entregado: "en_viaje",
   cerrado: "entregado",
 };

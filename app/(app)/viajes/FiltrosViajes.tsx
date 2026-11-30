@@ -1,5 +1,6 @@
 "use client";
 
+import { estiloCampo } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -7,8 +8,7 @@ import { type FiltrosViajes as Filtros, filtrosAURL, filtrosDesdeURL } from "@/l
 import { NOMBRE_ESTADO } from "@/lib/viajes";
 
 const ESTADOS = Object.entries(NOMBRE_ESTADO) as [keyof typeof NOMBRE_ESTADO, string][];
-const campo =
-  "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200";
+const campo = estiloCampo;
 
 /**
  * Filtros de la grilla. Viven en la URL: "atrás" los conserva y un link los comparte.
@@ -44,7 +44,7 @@ export function FiltrosViajes({
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
-        className="flex h-12 items-center justify-between rounded-xl border border-slate-300 bg-white px-4 text-base font-medium lg:hidden"
+        className="flex h-12 items-center justify-between rounded-xl border border-borde-campo bg-white px-4 text-base font-medium lg:hidden"
       >
         <span>🔎 Filtrar{activos > 0 ? ` (${activos} ${activos === 1 ? "filtro" : "filtros"})` : ""}</span>
         <span aria-hidden="true">{abierto ? "▴" : "▾"}</span>
@@ -104,7 +104,7 @@ export function FiltrosViajes({
               {ESTADOS.map(([valor, texto]) => (
                 <label
                   key={valor}
-                  className="flex h-9 cursor-pointer items-center rounded-full border border-slate-300 px-3 text-sm has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50 has-[:checked]:text-sky-900"
+                  className="flex h-9 cursor-pointer items-center rounded-full border border-borde-campo px-3 text-sm has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50 has-[:checked]:text-sky-900"
                 >
                   <input type="checkbox" name="estado" value={valor} defaultChecked={filtros.estados.includes(valor)} className="sr-only" />
                   {texto}

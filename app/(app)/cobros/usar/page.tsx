@@ -17,7 +17,7 @@ export default async function UsarSaldo({ searchParams }: PageProps<"/cobros/usa
 
   return (
     <div className="flex flex-col gap-4 lg:max-w-2xl">
-      <Link href="/cobros" className="text-base font-medium text-sky-700">
+      <Link href="/cobros" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Cobros
       </Link>
       <h1 className="text-2xl font-bold">Usar saldo a favor</h1>

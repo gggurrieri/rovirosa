@@ -19,7 +19,7 @@ export function EnlaceInstalar() {
       className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50"
     >
       <span>📲 Instalá la app</span>
-      <span className="text-sm font-normal text-slate-500">Ícono en el celular →</span>
+      <span className="text-sm font-normal text-slate-600">Ícono en el celular →</span>
     </Link>
   );
 }

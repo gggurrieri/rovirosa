@@ -14,7 +14,7 @@ export function ChipEtapa({ etapa }: { etapa: Etapa }) {
 const Encabezado = ({ f, color }: { f: FilaCobranza; color: string }) => (
   <>
     <div className="flex items-start justify-between gap-3">
-      <Link href={`/clientes/${f.cliente_id}`} className="min-w-0 text-base font-semibold break-words">
+      <Link href={`/clientes/${f.cliente_id}`} className="inline-flex min-h-toque min-w-0 items-center text-base font-semibold break-words">
         {f.nombre}
       </Link>
       <p className={`shrink-0 text-right text-base font-bold tabular-nums ${color}`}>
@@ -38,12 +38,14 @@ export function ListaParaReclamar({ filas, total, clase = "" }: { filas: FilaCob
         {filas.map((f) => (
           <li key={f.cliente_id} className={`rounded-2xl border-l-4 bg-white p-4 shadow-sm ${f.etapa === 2 ? "border-red-600" : "border-amber-500"}`}>
             <Encabezado f={f} color="text-red-700" />
-            <BotonRecordar clienteId={f.cliente_id} />
+            <div className="mt-3">
+              <BotonRecordar clienteId={f.cliente_id} grande />
+            </div>
           </li>
         ))}
       </ul>
       {total > filas.length && (
-        <Link href="/cobros" className="text-base font-medium text-sky-700">
+        <Link href="/cobros" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
           Ver los {total} →
         </Link>
       )}
@@ -81,7 +83,7 @@ export function ListaParaLlamar({ filas, total, clase = "" }: { filas: FilaCobra
         })}
       </ul>
       {total > filas.length && (
-        <Link href="/cobros" className="text-base font-medium text-sky-700">
+        <Link href="/cobros" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
           Ver los {total} →
         </Link>
       )}

@@ -21,7 +21,7 @@ export function FormularioAnular({ id }: { id: string }) {
           maxLength={300}
           rows={3}
           placeholder="Ej.: lo cargué dos veces"
-          className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+          className="rounded-xl border border-borde-campo bg-white px-4 py-3 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
         />
       </label>
 

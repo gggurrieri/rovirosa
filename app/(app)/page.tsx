@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { ListaParaLlamar, ListaParaReclamar } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
+import { Boton } from "@/components/ui";
 import { obtenerItemsSaldo } from "@/lib/datos";
 import { agruparPendientes } from "@/lib/cobranza";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
@@ -113,7 +114,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             )}
           </div>
           {mesVacio ? (
-            <p className="py-4 text-center text-base text-slate-500">
+            <p className="py-4 text-center text-base text-slate-600">
               Sin viajes este mes.
             </p>
           ) : (
@@ -145,7 +146,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           className="order-3 flex min-h-14 items-center justify-between rounded-2xl bg-white px-4 py-3 text-base font-semibold shadow-sm active:bg-slate-50 lg:hidden"
         >
           <span>🚚 ¿Quién está libre?</span>
-          <span className="text-sm font-normal text-slate-500">Unidades por día →</span>
+          <span className="text-sm font-normal text-slate-600">Unidades por día →</span>
         </Link>
 
         <ListaParaReclamar filas={recordar.slice(0, 3)} total={recordar.length} clase="order-3 lg:order-none" />
@@ -201,7 +202,7 @@ function Fila({
     <div className="flex items-start justify-between gap-3 py-2">
       <dt>
         <span className="font-medium text-slate-700">{titulo}</span>
-        {ayuda && <span className="block text-xs text-slate-500">{ayuda}</span>}
+        {ayuda && <span className="block text-xs text-slate-600">{ayuda}</span>}
       </dt>
       <dd
         className={`text-right font-semibold tabular-nums ${destacado ? "text-emerald-700" : ""}`}
@@ -238,7 +239,7 @@ function ListaViajes({
         {titulo}
       </h2>
       {viajes.length === 0 ? (
-        <p className="rounded-2xl bg-white p-4 text-base text-slate-500 shadow-sm">
+        <p className="rounded-2xl bg-white p-4 text-base text-slate-600 shadow-sm">
           {vacio}
         </p>
       ) : (
@@ -249,7 +250,7 @@ function ListaViajes({
               className={`rounded-2xl bg-white p-4 shadow-sm ${tono === "alerta" ? "border-l-4 border-amber-500" : ""}`}
             >
               <Link href={`/viajes/${v.id}`} className="block">
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-600">
                   <span className="font-semibold text-slate-700">
                     #{v.numero}
                   </span>{" "}
@@ -300,24 +301,23 @@ function Accion({
     desde: viaje.estado,
     mes,
   };
+  // Terminar = entregar con firma: cada entrega deja su constancia (sin firma: en el viaje, "Otras opciones").
   if (viaje.estado === "en_viaje")
     return (
-      <BotonAccionRapida
-        {...comun}
-        hacia="entregado"
-        texto="Terminó: entregado"
-      />
+      <Boton href={`/viajes/${viaje.id}/entregar`} tamano="accion" ancho>
+        ✍️ Entregar con firma
+      </Boton>
     );
   if (viaje.estado === "en_retiro")
     return (
-      <BotonAccionRapida {...comun} hacia="en_viaje" texto="Salió: en viaje" />
+      <BotonAccionRapida {...comun} hacia="en_viaje" texto="Empezó el viaje" />
     );
   if (puedeEmpezar(viaje, hoy))
     return (
       <BotonAccionRapida {...comun} hacia="en_viaje" texto="Empezó el viaje" />
     );
   return (
-    <p className="text-sm text-slate-500">
+    <p className="text-sm text-slate-600">
       Sale el {formatearFecha(viaje.fecha_salida)}
     </p>
   );

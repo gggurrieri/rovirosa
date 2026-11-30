@@ -90,7 +90,7 @@ export function ZonaComprobante() {
           void recibir(e.dataTransfer.files[0]);
         }}
         className={`flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-4 text-center lg:min-h-64 lg:justify-center ${
-          arrastrando ? "border-sky-600 bg-sky-50" : "border-slate-300 bg-white"
+          arrastrando ? "border-sky-600 bg-sky-50" : "border-borde-campo bg-white"
         }`}
       >
         {archivo ? (

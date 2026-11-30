@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Instalá la app · TrakRoad" };
 export default function PaginaInstalar() {
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
-      <Link href="/mas" className="text-base font-medium text-sky-700">
+      <Link href="/mas" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Más
       </Link>
       <div>

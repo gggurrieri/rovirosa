@@ -70,7 +70,7 @@ export function MisLlaves({ userId }: { userId: string }) {
         Con una llave entrás con Face ID o huella, sin contraseña. El reconocimiento lo hace tu equipo: TrakRoad no guarda tu cara ni tu huella.
       </p>
       {llaves === null ? (
-        <p className="text-base text-slate-500">Cargando…</p>
+        <p className="text-base text-slate-600">Cargando…</p>
       ) : llaves.length === 0 ? (
         <p className="text-base text-slate-600">Todavía no tenés llaves. Entrás con tu email y contraseña.</p>
       ) : (
@@ -81,7 +81,7 @@ export function MisLlaves({ userId }: { userId: string }) {
                 <p className="text-base font-medium">
                   {l.friendly_name ?? "Llave sin nombre"} {deEsteEquipo === l.id && <span className="text-sm font-normal text-emerald-700">(este equipo)</span>}
                 </p>
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-slate-600">
                   Creada el {formatearFecha(l.created_at.slice(0, 10))}
                   {l.last_used_at ? ` · usada por última vez el ${formatearFecha(l.last_used_at.slice(0, 10))}` : ""}
                 </p>
@@ -108,7 +108,7 @@ export function MisLlaves({ userId }: { userId: string }) {
           {ocupado ? "Esperando…" : `Activar ${desbloqueo} en este equipo`}
         </button>
       )}
-      {!soporta && <p className="text-sm text-slate-500">Este navegador no permite llaves de acceso.</p>}
+      {!soporta && <p className="text-sm text-slate-600">Este navegador no permite llaves de acceso.</p>}
     </section>
   );
 }

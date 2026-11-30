@@ -68,7 +68,7 @@ export function FormularioTarifa({ tarifa, calculoAutomatico, lugaresUsados }: {
                 type="button"
                 onClick={calcular}
                 disabled={!completos || calculando}
-                className="flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-base font-medium text-slate-800 active:bg-slate-50 disabled:opacity-50"
+                className="flex min-h-11 items-center rounded-xl border border-borde-campo px-4 text-base font-medium text-slate-800 active:bg-slate-50 disabled:opacity-50"
               >
                 {calculando ? "Calculando…" : "📍 Calcular km"}
               </button>
@@ -107,7 +107,7 @@ export function FormularioTarifa({ tarifa, calculoAutomatico, lugaresUsados }: {
         <input name="activa" type="checkbox" defaultChecked={tarifa?.activa ?? true} className="h-5 w-5 accent-sky-700" />
         <span className="text-base">Activa (aparece en Nuevo viaje)</span>
       </label>
-      {tarifa && <p className="text-sm text-slate-500">Un precio nuevo vale para los viajes que se carguen desde ahora. Los ya cargados conservan el suyo.</p>}
+      {tarifa && <p className="text-sm text-slate-600">Un precio nuevo vale para los viajes que se carguen desde ahora. Los ya cargados conservan el suyo.</p>}
       <ErrorForm error={estado.error} />
       <button type="submit" disabled={enviando} className="h-14 rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:opacity-60">
         {enviando ? "Guardando…" : "Guardar tarifa"}

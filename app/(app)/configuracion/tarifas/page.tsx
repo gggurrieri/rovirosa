@@ -16,7 +16,7 @@ export default async function Tarifas({ searchParams }: PageProps<"/configuracio
         titulo={`Tarifas (${tarifas.length})`}
         accion={
           <div className="flex w-full gap-2 lg:w-auto">
-            <Link href="/configuracion/tarifas/importar" className="flex h-12 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-base font-medium lg:flex-none">
+            <Link href="/configuracion/tarifas/importar" className="flex h-12 flex-1 items-center justify-center rounded-xl border border-borde-campo bg-white px-4 text-base font-medium lg:flex-none">
               Importar desde Excel
             </Link>
             <div className="flex-1 lg:flex-none">
@@ -42,7 +42,7 @@ export default async function Tarifas({ searchParams }: PageProps<"/configuracio
                   <span className="block text-base font-semibold break-words">
                     {t.origen} → {t.destino}
                   </span>
-                  <span className="text-sm text-slate-500">
+                  <span className="text-sm text-slate-600">
                     {t.km} km {!t.activa && <Inactivo />}
                   </span>
                 </span>

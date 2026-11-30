@@ -108,7 +108,7 @@ export function FormularioPago({
         {cliente ? (
           <div className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm">
             <p className="text-lg font-semibold">{cliente.nombre}</p>
-            <button type="button" onClick={() => elegirCliente(null)} className="text-base font-medium text-sky-700">
+            <button type="button" onClick={() => elegirCliente(null)} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
               Cambiar
             </button>
           </div>
@@ -120,7 +120,7 @@ export function FormularioPago({
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscá por nombre"
               aria-label="Buscar cliente"
-              className="h-14 rounded-xl border border-slate-300 bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+              className="h-14 rounded-xl border border-borde-campo bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
             />
             <ul className="flex flex-col overflow-hidden rounded-xl bg-white shadow-sm">
               {opciones.map((c) => (
@@ -137,7 +137,7 @@ export function FormularioPago({
                   </button>
                 </li>
               ))}
-              {opciones.length === 0 && <li className="px-4 py-3 text-base text-slate-500">No hay clientes con ese nombre.</li>}
+              {opciones.length === 0 && <li className="px-4 py-3 text-base text-slate-600">No hay clientes con ese nombre.</li>}
             </ul>
           </>
         )}
@@ -160,9 +160,9 @@ export function FormularioPago({
               setMontoTexto(e.target.value);
               setManualesTexto({});
             }}
-            className="h-14 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-2xl font-semibold tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+            className="h-14 min-w-0 flex-1 rounded-xl border border-borde-campo bg-white px-4 text-2xl font-semibold tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
           />
-          <div className="flex shrink-0 overflow-hidden rounded-xl border border-slate-300 bg-white" role="radiogroup" aria-label="Moneda">
+          <div className="flex shrink-0 overflow-hidden rounded-xl border border-borde-campo bg-white" role="radiogroup" aria-label="Moneda">
             {(["ARS", "USD"] as const).map((m) => (
               <button
                 key={m}
@@ -219,7 +219,7 @@ export function FormularioPago({
                         <span className="text-base font-semibold">
                           Viaje #{item.viaje_numero} · {item.origen} → {item.destino}
                         </span>
-                        <span className="text-sm text-slate-500">
+                        <span className="text-sm text-slate-600">
                           {item.vehiculo ? `${item.vehiculo} · ` : ""}
                           {item.fecha_entrega ? `entregado ${formatearFecha(item.fecha_entrega)}` : "sin entregar"}
                         </span>
@@ -234,7 +234,7 @@ export function FormularioPago({
                           aria-label={`Monto para el viaje ${item.viaje_numero}`}
                           value={manualesTexto[item.item_id] ?? sinSimbolo(aplicado, moneda)}
                           onChange={(e) => setManualesTexto((actual) => ({ ...actual, [item.item_id]: e.target.value }))}
-                          className="h-12 w-36 rounded-lg border border-slate-300 px-3 text-right text-lg tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+                          className="h-12 w-36 rounded-lg border border-borde-campo px-3 text-right text-lg tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
                         />
                       </div>
                     )}
@@ -274,7 +274,7 @@ export function FormularioPago({
           <legend className="mb-2 text-base font-semibold text-slate-700">Medio</legend>
           <div className="grid grid-cols-2 gap-2">
             {MEDIOS.map((m) => (
-              <label key={m.valor} className="has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50 flex h-12 items-center justify-center rounded-xl border border-slate-300 bg-white text-base font-medium">
+              <label key={m.valor} className="has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50 flex h-12 items-center justify-center rounded-xl border border-borde-campo bg-white text-base font-medium">
                 <input type="radio" name="medio" value={m.valor} defaultChecked={m.valor === "transferencia"} className="sr-only" />
                 {m.texto}
               </label>
@@ -289,7 +289,7 @@ export function FormularioPago({
             defaultValue={hoy}
             max={hoy}
             required
-            className="h-14 rounded-xl border border-slate-300 bg-white px-4 text-lg"
+            className="h-14 rounded-xl border border-borde-campo bg-white px-4 text-lg"
           />
         </label>
         <details className="rounded-xl bg-white p-4 shadow-sm">
@@ -297,11 +297,11 @@ export function FormularioPago({
           <div className="mt-3 flex flex-col gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-sm text-slate-600">Titular de la cuenta</span>
-              <input name="titular" maxLength={120} className="h-12 rounded-lg border border-slate-300 px-3 text-base" />
+              <input name="titular" maxLength={120} className="h-12 rounded-lg border border-borde-campo px-3 text-base" />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-sm text-slate-600">Notas</span>
-              <textarea name="notas" maxLength={500} rows={2} className="rounded-lg border border-slate-300 px-3 py-2 text-base" />
+              <textarea name="notas" maxLength={500} rows={2} className="rounded-lg border border-borde-campo px-3 py-2 text-base" />
             </label>
           </div>
         </details>

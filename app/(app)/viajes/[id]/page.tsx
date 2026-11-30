@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChipEstado } from "@/components/ChipEstado";
+import { Boton } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
 import { obtenerHistorial } from "@/lib/datos-historial";
 import { obtenerViaje } from "@/lib/datos-viajes";
@@ -25,7 +26,7 @@ const COBRO: Record<string, { texto: string; clases: string }> = {
   pendiente: { texto: "Pendiente", clases: "text-red-700" },
   parcial: { texto: "Parcial", clases: "text-amber-800" },
   pagado: { texto: "Pagado", clases: "text-emerald-700" },
-  cancelado: { texto: "Cancelado", clases: "text-slate-500" },
+  cancelado: { texto: "Cancelado", clases: "text-slate-600" },
 };
 
 export default async function DetalleViaje({ params, searchParams }: PageProps<"/viajes/[id]">) {
@@ -52,7 +53,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
-      <Link href="/viajes" className="text-base font-medium text-sky-700">
+      <Link href="/viajes" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Viajes
       </Link>
 
@@ -70,7 +71,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
 
       <section className="rounded-2xl bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             <span className="font-semibold text-slate-700">#{viaje.numero}</span> · {formatearFecha(viaje.fecha_salida)}
             {viaje.fecha_llegada_estimada && ` → ${formatearFecha(viaje.fecha_llegada_estimada)}`}
           </p>
@@ -83,22 +84,6 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           {viaje.unidad ?? "Sin unidad"} · {viaje.chofer ?? "sin chofer"}
         </p>
         {viaje.notas && <p className="mt-3 text-base wrap-anywhere whitespace-pre-line text-slate-700">{viaje.notas}</p>}
-        <Link
-          href={`/viajes/${viaje.id}/editar`}
-          className="mt-4 flex h-12 items-center justify-center rounded-xl border border-slate-300 text-base font-medium text-slate-800 active:bg-slate-50 lg:inline-flex lg:h-11 lg:px-6"
-        >
-          ✏️ Editar viaje
-        </Link>
-        {viaje.estado !== "cancelado" && (
-          <a
-            href={linkGoogle}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 flex h-12 items-center justify-center rounded-xl text-base font-medium text-sky-700 active:bg-slate-50 lg:ml-2 lg:inline-flex lg:h-11 lg:px-4"
-          >
-            📅 Agregar a Google Calendar
-          </a>
-        )}
       </section>
 
       <AccionesEstado
@@ -107,10 +92,8 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         salida={viaje.fecha_salida}
         hoy={hoy}
         entregaParcial={progreso.entregados > 0}
+        pendientes={viaje.autos.filter((a) => a.estado_cobro !== "cancelado" && !a.fecha_entrega).map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "auto" }))}
       />
-      {puedeCancelar(viaje.estado) && (
-        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
-      )}
 
       <Constancias
         viajeId={viaje.id}
@@ -132,25 +115,25 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
               <li key={a.item_id} className="rounded-2xl bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Link href={`/clientes/${a.cliente_id}`} className="text-base font-semibold break-words text-slate-900 underline decoration-slate-300 underline-offset-4">
+                    <Link href={`/clientes/${a.cliente_id}`} className="inline-flex min-h-toque items-center text-base font-semibold break-words text-slate-900 underline decoration-slate-300 underline-offset-4">
                       {a.cliente_nombre}
                     </Link>
-                    <p className="text-sm text-slate-500">{a.vehiculo ?? "Auto sin datos"}</p>
+                    <p className="text-sm text-slate-600">{a.vehiculo ?? "Auto sin datos"}</p>
                     {a.entrega && <p className="text-sm font-medium break-words text-slate-700">📍 Se entrega en {a.entrega}</p>}
                   </div>
                   <p className={`shrink-0 text-sm ${cobro?.clases ?? ""}`}>{cobro?.texto}</p>
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
                   <div>
-                    <dt className="text-slate-500">Precio</dt>
+                    <dt className="text-slate-600">Precio</dt>
                     <dd className="font-medium tabular-nums">{formatearPlata(a.precio_centavos, a.moneda)}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-500">Cobrado</dt>
+                    <dt className="text-slate-600">Cobrado</dt>
                     <dd className="font-medium tabular-nums">{formatearPlata(a.cobrado_centavos, a.moneda)}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-500">Saldo</dt>
+                    <dt className="text-slate-600">Saldo</dt>
                     <dd className="font-semibold tabular-nums">{formatearPlata(Math.max(a.saldo_centavos, 0), a.moneda)}</dd>
                   </div>
                 </dl>
@@ -166,14 +149,14 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
                       fechaEntrega={a.fecha_entrega}
                       salida={viaje.fecha_salida}
                       hoy={hoy}
-                      puedeEntregar={viaje.estado === "en_viaje"}
+                      puedeEntregar={false}
                       puedeDeshacer
                     />
                   ) : (
-                    a.fecha_entrega && <p className="mt-2 text-sm text-slate-500">Entregado el {formatearFecha(a.fecha_entrega)}</p>
+                    a.fecha_entrega && <p className="mt-2 text-sm text-slate-600">Entregado el {formatearFecha(a.fecha_entrega)}</p>
                   ))}
                 {a.saldo_centavos > 0 && a.estado_cobro !== "cancelado" && (
-                  <Link href={`/cobros/nuevo?cliente=${a.cliente_id}`} className="mt-2 inline-block py-1 text-sm font-medium text-sky-700">
+                  <Link href={`/cobros/nuevo?cliente=${a.cliente_id}`} className="mt-1 inline-flex min-h-toque items-center text-sm font-medium text-sky-700">
                     Registrar pago →
                   </Link>
                 )}
@@ -182,6 +165,21 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           })}
         </ul>
       </section>
+
+      {/* Acciones de oficina, al final: lo frecuente (arriba) no queda tapado por lo ocasional */}
+      <section aria-label="Más acciones del viaje" className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">
+        <Boton href={`/viajes/${viaje.id}/editar`} variante="secundario">
+          ✏️ Editar viaje
+        </Boton>
+        {viaje.estado !== "cancelado" && (
+          <Boton href={linkGoogle} externo variante="texto">
+            📅 Agregar a Google Calendar
+          </Boton>
+        )}
+      </section>
+      {puedeCancelar(viaje.estado) && (
+        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
+      )}
 
       {historial && <Historial lineas={historial} />}
     </div>
@@ -198,7 +196,7 @@ function Historial({ lineas }: { lineas: LineaHistorial[] }) {
         <ol className="mt-3 flex flex-col gap-3">
           {lineas.map((l) => (
             <li key={`${l.en}-${l.quien}`} className="border-l-2 border-slate-200 pl-3">
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-600">
                 {formatearMomento(l.en)} · {l.quien}
               </p>
               <ul className="text-base">

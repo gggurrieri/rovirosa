@@ -16,7 +16,7 @@ export default async function Mas() {
       <section className="rounded-2xl bg-white p-5 shadow-sm">
         <p className="text-lg font-semibold">{perfil?.nombre}</p>
         <p className="text-base break-all text-slate-600">{email}</p>
-        {perfil && <p className="text-sm text-slate-500">{NOMBRE_ROL[perfil.rol]}</p>}
+        {perfil && <p className="text-sm text-slate-600">{NOMBRE_ROL[perfil.rol]}</p>}
       </section>
       <EnlaceInstalar />
       {perfil && (
@@ -25,7 +25,7 @@ export default async function Mas() {
           className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50 lg:hidden"
         >
           <span>🧑‍💼 Clientes</span>
-          <span className="text-sm font-normal text-slate-500">Fichas y saldos →</span>
+          <span className="text-sm font-normal text-slate-600">Fichas y saldos →</span>
         </Link>
       )}
       {perfil && (
@@ -34,7 +34,7 @@ export default async function Mas() {
           className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50 lg:hidden"
         >
           <span>⚙️ Configuración</span>
-          <span className="text-sm font-normal text-slate-500">Tarifas, unidades, choferes →</span>
+          <span className="text-sm font-normal text-slate-600">Tarifas, unidades, choferes →</span>
         </Link>
       )}
       {(perfil?.rol === "dueno" || perfil?.rol === "administrativo") && (
@@ -43,7 +43,7 @@ export default async function Mas() {
           className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50"
         >
           <span>📅 Calendario en Google</span>
-          <span className="text-sm font-normal text-slate-500">Viajes en tu celular →</span>
+          <span className="text-sm font-normal text-slate-600">Viajes en tu celular →</span>
         </Link>
       )}
       {perfil?.rol === "dueno" && (
@@ -52,7 +52,7 @@ export default async function Mas() {
           className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50"
         >
           <span>💳 Datos para cobrar</span>
-          <span className="text-sm font-normal text-slate-500">Alias, CBU y mensaje →</span>
+          <span className="text-sm font-normal text-slate-600">Alias, CBU y mensaje →</span>
         </Link>
       )}
       {perfil?.rol === "dueno" && (
@@ -61,7 +61,7 @@ export default async function Mas() {
           className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50"
         >
           <span>👥 Usuarios</span>
-          <span className="text-sm font-normal text-slate-500">Invitar y desactivar →</span>
+          <span className="text-sm font-normal text-slate-600">Invitar y desactivar →</span>
         </Link>
       )}
       {perfil && (
@@ -70,10 +70,13 @@ export default async function Mas() {
           className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-5 py-3 text-lg font-semibold shadow-sm active:bg-slate-50"
         >
           <span>🔐 Face ID y bloqueo</span>
-          <span className="text-sm font-normal text-slate-500">Llaves de acceso →</span>
+          <span className="text-sm font-normal text-slate-600">Llaves de acceso →</span>
         </Link>
       )}
       <BotonCerrarSesion />
+      <Link href="/diseno" className="inline-flex min-h-toque items-center self-center text-sm text-tinta-3 underline">
+        Sistema de diseño (para el equipo)
+      </Link>
     </div>
   );
 }

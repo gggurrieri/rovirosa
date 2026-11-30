@@ -1,10 +1,11 @@
 "use client";
 
+import { estiloCampo } from "@/components/ui";
 import { useActionState, useState } from "react";
 import { NOMBRE_MOTIVO } from "@/lib/calendario";
 import { crearBloqueo, type Estado } from "../actions";
 
-const campo = "h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base";
+const campo = estiloCampo;
 
 export function FormularioBloqueo({
   unidades,

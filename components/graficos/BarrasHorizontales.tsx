@@ -17,7 +17,7 @@ export function BarrasHorizontales({ filas, formato, etiqueta }: { filas: Fila[]
             <span className="mt-1 block h-3 w-full" title={`${f.etiqueta}: ${formato(f.valor)}`}>
               <span className="block h-full rounded-r-[4px]" style={{ width: `${(f.valor / maximo) * 100}%`, minWidth: f.valor > 0 ? 2 : 0, background: f.color }} />
             </span>
-            {f.detalle && <span className="mt-1 block text-xs text-slate-500">{f.detalle}</span>}
+            {f.detalle && <span className="mt-1 block text-xs text-slate-600">{f.detalle}</span>}
           </>
         );
         return (

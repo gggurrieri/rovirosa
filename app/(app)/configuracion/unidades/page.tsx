@@ -26,7 +26,7 @@ export default async function Unidades({ searchParams }: PageProps<"/configuraci
                   {u.capacidad_autos} {u.capacidad_autos === 1 ? "auto" : "autos"}
                 </span>
               </span>
-              <span className="block text-sm text-slate-500">
+              <span className="block text-sm text-slate-600">
                 {[NOMBRE_TIPO[u.tipo], u.patente, u.chofer ? `chofer habitual: ${u.chofer}` : "sin chofer habitual"].filter(Boolean).join(" · ")}
               </span>
               {textoProximos(u.proximos) && <span className="block text-sm text-slate-600">{textoProximos(u.proximos)}</span>}

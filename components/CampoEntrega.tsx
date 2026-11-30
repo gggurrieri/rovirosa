@@ -16,7 +16,7 @@ export function CampoEntrega({ numero, valor, onCambiar }: { numero: number | st
         maxLength={MAXIMO_ENTREGA}
         value={valor}
         onChange={(e) => onCambiar(e.target.value)}
-        className="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base"
+        className="h-12 w-full rounded-lg border border-borde-campo bg-white px-3 text-base"
       />
     </label>
   );

@@ -20,7 +20,7 @@ export default async function EditarViaje({ params }: PageProps<"/viajes/[id]/ed
 
   return (
     <div className="flex flex-col gap-4 lg:max-w-3xl">
-      <Link href={`/viajes/${id}`} className="text-base font-medium text-sky-700">
+      <Link href={`/viajes/${id}`} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Viaje #{viaje.numero}
       </Link>
       <div className="flex items-center justify-between gap-3">
