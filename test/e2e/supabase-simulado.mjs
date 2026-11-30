@@ -57,7 +57,7 @@ function traducir(tabla, params) {
     where.push(`t.${k} ${OPS[op]} $${valores.length}`);
   }
   const order = params.get("order")?.split(",").map((o) => { const [c, d] = o.split("."); return `t.${c} ${d === "desc" ? "desc" : "asc"}`; }).join(", ");
-  const limit = params.get("limit") ? ` limit ${Number(params.get("limit"))}` : "";
+  const limit = (params.get("limit") ? ` limit ${Number(params.get("limit"))}` : "") + (params.get("offset") ? ` offset ${Number(params.get("offset"))}` : "");
   const sql = `select ${cols.join(", ")} from public.${tabla} t${where.length ? " where " + where.join(" and ") : ""}${order ? " order by " + order : ""}${limit}`;
   return { sql, valores };
 }

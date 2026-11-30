@@ -1,6 +1,7 @@
 // Grilla de viajes: filtros que viven en la URL, orden permitido y exportación
 // a CSV para el Excel en español. Funciones puras; la búsqueda la hace la base.
 
+import { celda, montoExcel } from "./csv";
 import { formatearFecha } from "./formato";
 import { type EstadoViaje, NOMBRE_ESTADO } from "./viajes";
 
@@ -147,18 +148,6 @@ export const NOMBRE_COBRO: Record<CobroViaje, string> = {
   cancelado: "Cancelado",
   sin_autos: "Sin autos",
 };
-
-/** Centavos → "1200000" o "1200000,50": número que Excel en español puede sumar. */
-const montoExcel = (centavos: number) =>
-  centavos % 100 === 0 ? String(centavos / 100) : `${Math.trunc(centavos / 100)},${String(Math.abs(centavos % 100)).padStart(2, "0")}`;
-
-function celda(valor: string | number | null): string {
-  if (valor === null) return "";
-  let texto = String(valor);
-  // Un texto que empieza con = + - @ Excel lo ejecuta como fórmula: se neutraliza.
-  if (typeof valor === "string" && /^[=+\-@]/.test(texto)) texto = `'${texto}`;
-  return /[;"\r\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
-}
 
 const ENCABEZADO = [
   "Número", "Salida", "Origen", "Destino", "Unidad", "Chofer", "Autos", "Clientes",
