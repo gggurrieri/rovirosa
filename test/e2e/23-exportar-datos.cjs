@@ -69,10 +69,11 @@ const filas = (csv) => csv.replace(/^﻿/, "").split("\r\n").length - 1;
   await c.entrar(chofer, "chofer@demo.com");
   await chofer.goto(`${c.APP}/mas`);
   c.ok((await chofer.locator("a:has-text('Exportar todos los datos')").count()) === 0, "El chofer no ve la opción");
-  const directo = await chofer.request.post(`${c.APP}/mas/exportar/descargar`, { maxRedirects: 0 });
+  const directo = await chofer.request.post(`${c.APP}/mas/exportar/descargar`, { headers: { origin: c.APP }, maxRedirects: 0 });
   c.ok(directo.status() === 303 && directo.headers()["location"].includes("error=permiso"), "Por la ruta directa tampoco: vuelve con \"Solo el dueño\"");
   const ajeno = await cel.request.post(`${c.APP}/mas/exportar/descargar`, { headers: { origin: "https://otro-sitio.com" }, maxRedirects: 0 });
-  c.ok(ajeno.status() === 403, "Un pedido desde otro sitio se rechaza");
+  const sinOrigen = await cel.request.post(`${c.APP}/mas/exportar/descargar`, { maxRedirects: 0 });
+  c.ok(ajeno.status() === 403 && sinOrigen.status() === 403, "Un pedido desde otro sitio (o sin decir de dónde viene) se rechaza");
   c.ok(c.sql("select count(*) from public.auditoria where tabla = 'exportacion'") === "1", "Los intentos rechazados no exportan nada");
 
   for (const p of [pc, cel, chofer]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" ")}`);

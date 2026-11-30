@@ -14,7 +14,7 @@ describe("montoExcel", () => {
 
 describe("celda", () => {
   it("neutraliza lo que Excel ejecutaría como fórmula", () => {
-    for (const peligroso of ["=1+1", "+54 11", "-2", "@SUMA", "\tx", "\rx"]) expect(celda(peligroso).replace(/^"/, "")).toMatch(/^'/);
+    for (const peligroso of ["=1+1", "+54 11", "-2", "@SUMA", "\tx", "\rx", " =HYPERLINK(1)", "\u3000=1", "\uFF1D1+1", "\uFF20x"]) expect(celda(peligroso).replace(/^"/, "")).toMatch(/^'/);
     expect(celda("Juan")).toBe("Juan");
   });
   it("entrecomilla separadores, comillas y saltos de línea", () => {

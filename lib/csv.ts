@@ -30,7 +30,8 @@ export function celda(valor: Valor): string {
   if (typeof valor === "object") return valor.crudo;
   if (typeof valor === "boolean") return valor ? "Sí" : "No";
   let texto = String(valor);
-  if (typeof valor === "string" && /^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`;
+  // También con espacios adelante y con los signos "de ancho completo" (＝＋－＠), que algunas planillas aceptan.
+  if (typeof valor === "string" && /^[\s\u3000]*[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/.test(texto)) texto = `'${texto}`;
   return /[;"\r\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
 }
 

@@ -36,7 +36,7 @@ export default async function Exportar({ searchParams }: PageProps<"/mas/exporta
               ⬇️ Bajar todos los datos (.zip)
             </button>
             <p className="text-sm text-tinta-3">
-              Tiene nombres y DNI de quienes recibieron autos: guardalo en un lugar seguro. No incluye las imágenes de las firmas ni los
+              Tiene datos personales (DNI de quienes recibieron autos, teléfonos y emails de clientes): guardalo en un lugar seguro y no lo reenvíes. No incluye las imágenes de las firmas ni los
               comprobantes (se bajan de a uno desde la app). Puede tardar unos segundos. Cada exportación queda en el historial.
             </p>
           </form>

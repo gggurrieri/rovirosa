@@ -21,7 +21,10 @@ function momentoAR(d: Date) {
 }
 
 export async function POST(request: Request) {
-  if (!mismoOrigen(request.headers.get("origin"), request.headers.get("host"))) return new NextResponse(null, { status: 403 });
+  // Del mismo sitio sí o sí: con Origin igual al host o, si el navegador no lo manda, Sec-Fetch-Site.
+  const origen = request.headers.get("origin");
+  const sitio = request.headers.get("sec-fetch-site");
+  if (origen ? !mismoOrigen(origen, request.headers.get("host")) : sitio !== "same-origin") return new NextResponse(null, { status: 403 });
   const { perfil } = await obtenerSesion();
   if (perfil?.rol !== "dueno") return volver(request, "permiso");
 

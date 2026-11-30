@@ -115,6 +115,8 @@ begin
   if p_resumen is null or jsonb_typeof(p_resumen) <> 'object' or length(p_resumen::text) > 4000 then
     raise exception 'Resumen de exportación inválido.';
   end if;
+  -- De a una por empresa: sin esto, varios pedidos juntos pasarían el tope a la vez.
+  perform pg_advisory_xact_lock(hashtext('exportacion:' || v_empresa::text));
   if (select count(*) from public.auditoria
       where empresa_id = v_empresa and tabla = 'exportacion' and en > now() - interval '1 hour') >= 10 then
     raise exception 'Exportaste muchas veces seguidas. Probá de nuevo en un rato.';
