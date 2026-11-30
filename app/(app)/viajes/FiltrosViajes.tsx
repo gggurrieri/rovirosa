@@ -1,9 +1,9 @@
 "use client";
 
-import { estiloCampo } from "@/components/ui";
+import { Boton, estiloCampo } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type FiltrosViajes as Filtros, filtrosAURL, filtrosDesdeURL } from "@/lib/grilla";
 import { NOMBRE_ESTADO } from "@/lib/viajes";
 
@@ -25,6 +25,33 @@ export function FiltrosViajes({
 }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
+  const formulario = useRef<HTMLFormElement>(null);
+  const buscador = useRef<HTMLInputElement>(null);
+  const espera = useRef<number | undefined>(undefined);
+
+  // En la computadora los filtros se aplican solos (sin "Aplicar"): la búsqueda, 400 ms después
+  // de dejar de escribir; los desplegables y estados, al cambiarlos. En el celular, con "Aplicar".
+  const enComputadora = () => window.matchMedia("(min-width: 1024px)").matches;
+  const aplicarSolo = (demora: number) => {
+    if (!enComputadora()) return;
+    window.clearTimeout(espera.current);
+    espera.current = window.setTimeout(() => formulario.current?.requestSubmit(), demora);
+  };
+
+  // "/" lleva al buscador (como en Gmail o GitHub), salvo que ya se esté escribiendo en un campo.
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || t.closest("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      buscador.current?.focus();
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => {
+      window.removeEventListener("keydown", alTeclear);
+      window.clearTimeout(espera.current);
+    };
+  }, []);
   const activos =
     filtros.estados.length + [filtros.cobro, filtros.desde, filtros.hasta, filtros.unidad, filtros.cliente, filtros.texto].filter(Boolean).length;
 
@@ -44,20 +71,24 @@ export function FiltrosViajes({
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
-        className="flex h-12 items-center justify-between rounded-xl border border-borde-campo bg-white px-4 text-base font-medium lg:hidden"
+        className="flex min-h-campo items-center justify-between rounded-control border border-borde-campo bg-white px-4 text-base font-medium lg:hidden"
       >
         <span>🔎 Filtrar{activos > 0 ? ` (${activos} ${activos === 1 ? "filtro" : "filtros"})` : ""}</span>
         <span aria-hidden="true">{abierto ? "▴" : "▾"}</span>
       </button>
 
       <form
+        ref={formulario}
         action={aplicar}
+        onChange={(e) => aplicarSolo((e.target as HTMLElement).getAttribute("name") === "q" ? 400 : 0)}
         className={`${abierto ? "flex" : "hidden"} flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm lg:flex`}
       >
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-6">
           <label className="flex flex-col gap-1 lg:col-span-2">
-            <span className="text-sm text-slate-600">Buscar</span>
-            <input name="q" type="search" defaultValue={filtros.texto} placeholder="Ruta, cliente, unidad, número…" className={campo} />
+            <span className="text-sm text-slate-600">
+              Buscar <kbd className="ml-1 hidden rounded border border-borde px-1 text-xs lg:inline">/</kbd>
+            </span>
+            <input ref={buscador} name="q" type="search" defaultValue={filtros.texto} placeholder="Ruta, cliente, unidad, número…" className={campo} />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-sm text-slate-600">Cobro</span>
@@ -104,7 +135,7 @@ export function FiltrosViajes({
               {ESTADOS.map(([valor, texto]) => (
                 <label
                   key={valor}
-                  className="flex h-9 cursor-pointer items-center rounded-full border border-borde-campo px-3 text-sm has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50 has-[:checked]:text-sky-900"
+                  className="flex min-h-toque cursor-pointer items-center rounded-full border border-borde-campo px-4 text-sm has-[:checked]:border-primario has-[:checked]:bg-primario-suave has-[:checked]:text-primario-fuerte has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario"
                 >
                   <input type="checkbox" name="estado" value={valor} defaultChecked={filtros.estados.includes(valor)} className="sr-only" />
                   {texto}
@@ -114,11 +145,12 @@ export function FiltrosViajes({
           </fieldset>
         </div>
         <div className="flex items-center gap-4">
-          <button type="submit" className="h-11 rounded-lg bg-sky-700 px-6 text-base font-semibold text-white active:bg-sky-800">
+          {/* En la computadora se aplica solo; el botón queda para el celular (y para Enter) */}
+          <Boton type="submit" className="lg:sr-only">
             Aplicar
-          </button>
+          </Boton>
           {activos > 0 && (
-            <Link href="/viajes" className="text-base font-medium text-slate-600 underline">
+            <Link href="/viajes" className="inline-flex min-h-toque items-center text-base font-medium text-tinta-3 underline">
               Limpiar filtros
             </Link>
           )}

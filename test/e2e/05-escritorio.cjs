@@ -8,7 +8,9 @@ const c = require("./comun.cjs");
 
   const filas = () => page.locator("main table tbody tr");
   const totales = async () => (await page.locator("section[aria-label=Totales]").innerText()).replace(/\s+/g, " ");
-  const aplicar = async (url) => Promise.all([page.waitForURL(url), page.getByRole("button", { name: "Aplicar" }).click()]);
+  // En la computadora los filtros se aplican solos; acá se fuerza el envío para no depender de la espera
+  const aplicar = async (url) =>
+    Promise.all([page.waitForURL(url), page.locator("section[aria-label=Filtros] form").evaluate((f) => f.requestSubmit())]);
   const numeros = async () => (await page.locator("table tbody tr td:first-child").allInnerTexts()).map((n) => n.trim());
   const caja = async (sel) => page.locator(sel).first().boundingBox();
 

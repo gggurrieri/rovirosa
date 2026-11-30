@@ -1,7 +1,6 @@
 "use client";
 
-import { estiloCampo } from "@/components/ui";
-import Link from "next/link";
+import { BarraAcciones, Boton, ErrorFormulario, estiloCampo } from "@/components/ui";
 import { useActionState, useState } from "react";
 import type { OpcionesViaje, Vehiculo } from "@/lib/datos-viajes";
 import { formatearPlata, type Moneda } from "@/lib/formato";
@@ -148,9 +147,11 @@ export function FormularioViaje({
     setAutos((lista) => lista.map((a) => (a.key === key ? { ...a, ...cambios } : a)));
 
   return (
-    <form action={accion} className="flex flex-col gap-6">
+    // Computadora: dos columnas (viaje a la izquierda, autos a la derecha) y "Guardar" siempre a la vista.
+    <form action={accion} className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
       <input type="hidden" name="viaje" value={JSON.stringify({ id, confirmarCero, ...borrador })} />
 
+      <div className="flex flex-col gap-6">
       {/* 1. Ruta */}
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-semibold text-slate-700">Ruta</h2>
@@ -231,8 +232,10 @@ export function FormularioViaje({
         ))}
       </section>
 
+      </div>
+
       {/* 4. Autos */}
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 lg:row-span-2">
         <h2 className="text-base font-semibold text-slate-700">Autos</h2>
         {autos.map((a, i) => (
           <TarjetaAuto
@@ -273,33 +276,35 @@ export function FormularioViaje({
       </details>
 
       {/* 6. Resumen y guardar */}
-      {!armado.ok && <p className="text-base text-slate-600">Falta: {armado.error}</p>}
-      {necesitaConfirmar && (
-        <label className="flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-base text-amber-900">
-          <input type="checkbox" checked={confirmarCero} onChange={(e) => setConfirmarCero(e.target.checked)} className="mt-1 h-5 w-5 accent-amber-700" />
-          Confirmo que {armado.autosEnCero === 1 ? "hay un auto" : `hay ${armado.autosEnCero} autos`} a $ 0.
-        </label>
-      )}
-      {estado.error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800">
-          {estado.error}
-        </p>
-      )}
-      <div className="flex flex-col gap-3">
-        <button
-          type="submit"
-          disabled={!puedeGuardar}
-          className="h-14 rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:bg-slate-300 disabled:text-slate-600"
+      <div className="flex flex-col gap-3 lg:col-span-2">
+        {necesitaConfirmar && (
+          <label className="flex items-start gap-3 rounded-control bg-advertencia-suave p-4 text-base text-advertencia-fuerte">
+            <input type="checkbox" checked={confirmarCero} onChange={(e) => setConfirmarCero(e.target.checked)} className="mt-1 h-5 w-5 accent-amber-700" />
+            Confirmo que {armado.autosEnCero === 1 ? "hay un auto" : `hay ${armado.autosEnCero} autos`} a $ 0.
+          </label>
+        )}
+        <ErrorFormulario error={estado.error} />
+      </div>
+      <div className="lg:col-span-2">
+        <BarraAcciones
+          fija
+          resumen={
+            armado.ok ? (
+              <span className="font-semibold tabular-nums">
+                {autos.length} {autos.length === 1 ? "auto" : "autos"} · {formatearPlata(armado.total, moneda)}
+              </span>
+            ) : (
+              <span className="text-tinta-3">Falta: {armado.error}</span>
+            )
+          }
         >
-          {enviando
-            ? "Guardando…"
-            : armado.ok
-              ? `Guardar viaje · ${autos.length} ${autos.length === 1 ? "auto" : "autos"} · ${formatearPlata(armado.total, moneda)}`
-              : "Guardar viaje"}
-        </button>
-        <Link href="/viajes" className="text-center text-base font-medium text-slate-600">
-          Cancelar
-        </Link>
+          <Boton href="/viajes" variante="texto" className="text-tinta-3">
+            Cancelar
+          </Boton>
+          <Boton type="submit" tamano="accion" disabled={!puedeGuardar} enviando={enviando}>
+            Guardar viaje
+          </Boton>
+        </BarraAcciones>
       </div>
     </form>
   );

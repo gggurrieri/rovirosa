@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BotonRecordar } from "@/components/BotonRecordar";
 import { ChipEtapa } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
+import { Aviso, Boton, EstadoVacio } from "@/components/ui";
 import { agruparPendientes } from "@/lib/cobranza";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
 import {
@@ -40,20 +41,15 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
       {comprobante && <Aviso>Comprobante agregado al pago.</Aviso>}
       {usado && <Aviso>Saldo a favor aplicado. Los saldos ya están actualizados.</Aviso>}
 
-      <Link
-        href="/cobros/nuevo"
-        className="flex h-14 items-center justify-center rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 lg:w-64 lg:self-end"
-      >
+      <Boton href="/cobros/nuevo" tamano="accion" className="lg:w-64 lg:self-end">
         Registrar pago
-      </Link>
+      </Boton>
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Quién me debe</h2>
           {clientes.length === 0 ? (
-            <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">
-              Nadie te debe nada. 🎉
-            </p>
+            <EstadoVacio icono="🎉" texto="Nadie te debe nada." />
           ) : (
             <ul className="flex flex-col gap-3">
               {clientes.map((c) => {
@@ -115,9 +111,10 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Últimos pagos</h2>
           {pagos.length === 0 ? (
-            <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">
-              Todavía no hay pagos cargados.
-            </p>
+            <EstadoVacio
+              icono="💵"
+              texto="Todavía no hay pagos cargados. Cuando un cliente te pague, registralo acá y se descuenta de lo que debe."
+            />
           ) : (
             <ul className="flex flex-col gap-3">
               {pagos.map((p) => (
@@ -204,13 +201,3 @@ function TarjetaPago({ pago }: { pago: Pago }) {
   );
 }
 
-function Aviso({ children }: { children: React.ReactNode }) {
-  return (
-    <p
-      role="status"
-      className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-medium text-emerald-900"
-    >
-      ✅ {children}
-    </p>
-  );
-}
