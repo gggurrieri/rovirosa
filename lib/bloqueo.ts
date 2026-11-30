@@ -99,7 +99,9 @@ type Amr = { method?: string; timestamp?: number }[];
 /** Segundos desde que la persona se identificó (contraseña o llave), según el token. null si no se sabe. */
 export function segundosDesdeAutenticacion(claims: { amr?: unknown } | null | undefined, ahoraSeg: number): number | null {
   const amr = Array.isArray(claims?.amr) ? (claims.amr as Amr) : [];
-  const ultimo = Math.max(0, ...amr.map((a) => (typeof a?.timestamp === "number" ? a.timestamp : 0)));
+  // Solo cuentan la contraseña y la llave (no un link de invitación o de recuperación)
+  const validos = amr.filter((a) => /^(password|passkey|webauthn|mfa\/webauthn)$/.test(String(a?.method)));
+  const ultimo = Math.max(0, ...validos.map((a) => (typeof a?.timestamp === "number" ? a.timestamp : 0)));
   return ultimo > 0 ? Math.max(0, ahoraSeg - ultimo) : null;
 }
 
@@ -109,7 +111,28 @@ export const autenticacionReciente = (claims: { amr?: unknown } | null | undefin
   return s !== null && s <= limiteSeg;
 };
 
-/** A dónde volver después de desbloquear: solo rutas propias (nunca otro sitio). */
+/**
+ * A dónde volver después de desbloquear: solo rutas propias (nunca otro sitio). Se normaliza como
+ * lo haría el navegador (que borra tabulaciones y saltos de línea: "/\t/malo.com" → "//malo.com").
+ */
 export function destinoSeguro(volver: string | null | undefined): string {
-  return volver && volver.startsWith("/") && !volver.startsWith("//") && !volver.startsWith("/\\") && !volver.startsWith("/desbloquear") ? volver : "/";
+  if (!volver || !volver.startsWith("/") || /[\u0000-\u001f\\]/.test(volver)) return "/";
+  try {
+    const base = "https://trakroad.invalid";
+    const u = new URL(volver, base);
+    if (u.origin !== base || u.pathname.startsWith("/desbloquear")) return "/";
+    return `${u.pathname}${u.search}`;
+  } catch {
+    return "/";
+  }
+}
+
+/** Defensa extra en las rutas del bloqueo: el pedido tiene que venir de la propia app. */
+export function mismoOrigen(origin: string | null, host: string | null): boolean {
+  if (!origin) return true; // los navegadores lo mandan siempre en POST; sin Origin, lo cubre SameSite
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }

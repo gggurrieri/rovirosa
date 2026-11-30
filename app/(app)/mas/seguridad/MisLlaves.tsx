@@ -12,7 +12,7 @@ import { crearClienteNavegador } from "@/lib/supabase/navegador";
 type Llave = { id: string; friendly_name?: string; created_at: string; last_used_at?: string };
 
 /** Llaves de acceso del usuario: ver, agregar la de este equipo y quitar (por ejemplo, la de un celular perdido). */
-export function MisLlaves({ userId, email, reciente }: { userId: string; email: string; reciente: boolean }) {
+export function MisLlaves({ userId, email, autenticadoEn }: { userId: string; email: string; autenticadoEn: number | null }) {
   const { soporta, desbloqueo } = useEquipo();
   const [llaves, setLlaves] = useState<Llave[] | null>(null);
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -44,6 +44,8 @@ export function MisLlaves({ userId, email, reciente }: { userId: string; email: 
   async function agregar() {
     setOcupado(true);
     setMensaje(null);
+    // Se mira al tocar (no al abrir la pantalla): si quedó abierta horas, vuelve a pedir la contraseña
+    const reciente = autenticadoEn !== null && Date.now() / 1000 - autenticadoEn <= 600;
     if (!reciente) {
       if (!pideClave) {
         setPideClave(true);

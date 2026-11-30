@@ -22,8 +22,11 @@ export async function actualizarSesion(request: NextRequest) {
   const ruta = request.nextUrl.pathname;
   // El link del chofer es público: se cortan de entrada los envíos de más de 400 KB (una firma
   // pesa unos 20 KB), así nadie gasta el plan gratis mandando archivos enormes sin sesión.
-  if (ruta.startsWith("/entrega/") && request.method === "POST" && Number(request.headers.get("content-length") ?? 0) > 400_000) {
-    return new NextResponse("Demasiado grande", { status: 413 });
+  if (ruta.startsWith("/entrega/") && request.method === "POST") {
+    // Sin largo declarado (por ejemplo, envío "por partes") tampoco: los navegadores siempre lo mandan.
+    const largo = request.headers.get("content-length");
+    if (!largo || !/^\d+$/.test(largo)) return new NextResponse("Falta el largo del envío", { status: 411 });
+    if (Number(largo) > 400_000) return new NextResponse("Demasiado grande", { status: 413 });
   }
   if (ruta.startsWith("/ics/") || ruta === "/sin-conexion" || ruta.startsWith("/entrega/") || ruta.startsWith("/constancia/"))
     return NextResponse.next();
@@ -75,7 +78,8 @@ export async function actualizarSesion(request: NextRequest) {
       const volver = `${ruta}${request.nextUrl.search}`;
       return redirigir(request, `/desbloquear?volver=${encodeURIComponent(volver)}`, respuesta);
     }
-    if (estado === "libre" && request.method === "GET") {
+    // Cualquier pedido real cuenta como uso (no los "prefetch" que el navegador hace solo)
+    if (estado === "libre" && !request.headers.get("next-router-prefetch")) {
       guardarCookieBloqueo(respuesta, { ...cookie!, ts: Date.now() }, request.nextUrl.protocol === "https:");
     }
   }

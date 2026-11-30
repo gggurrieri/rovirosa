@@ -93,8 +93,11 @@ export const obtenerSesion = cache(async () => {
   }
 
   // Hace cuánto se identificó (contraseña o llave): para pedir la contraseña antes de agregar una llave.
-  const autenticadoHace = segundosDesdeAutenticacion(data?.claims, Math.floor(Date.now() / 1000));
-  return { userId, email, perfil, acceso, autenticadoHace };
+  const ahoraSeg = Math.floor(Date.now() / 1000);
+  const autenticadoHace = segundosDesdeAutenticacion(data?.claims, ahoraSeg);
+  // Instante (en segundos) de la última identificación: la pantalla lo vuelve a mirar al tocar
+  const autenticadoEn = autenticadoHace === null ? null : ahoraSeg - autenticadoHace;
+  return { userId, email, perfil, acceso, autenticadoHace, autenticadoEn };
 });
 
 /** Solo dueño y administrativo ven viajes y cobros en la fase 1 (igual que RLS). */

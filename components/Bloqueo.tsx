@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { cerrarSesion } from "@/app/login/actions";
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
@@ -23,6 +22,7 @@ const desbloquearPagina = () => {
 };
 
 const CADA = 10_000; // guarda el último uso como mucho cada 10 segundos
+const LATIDO = 60_000; // y le avisa al servidor que sigue usándola como mucho cada minuto
 
 /** El servidor lleva su propia cuenta del bloqueo (cookie httpOnly): se le avisa si este equipo tiene llave. */
 export const avisarLlaveAlServidor = (conLlave: boolean) =>
@@ -42,6 +42,7 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
   const bloqueado = volver !== undefined || bloqueadoEnPagina;
   const [estado, setEstado] = useState<{ esperando: boolean; error: string | null }>({ esperando: false, error: null });
   const ultimoGuardado = useRef(0);
+  const ultimoLatido = useRef(0);
 
   const conLlave = useCallback(() => !!almacen.leer(claveLlave(userId)), [userId]);
   const marcarUso = useCallback(
@@ -50,6 +51,11 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
       if (!forzar && ahora - ultimoGuardado.current < CADA) return;
       ultimoGuardado.current = ahora;
       almacen.guardar(claveUltimoUso(userId), String(ahora));
+      // Leer o completar un formulario largo también es usarla: que el servidor no la dé por inactiva
+      if (ahora - ultimoLatido.current >= LATIDO) {
+        ultimoLatido.current = ahora;
+        void fetch("/desbloquear/latido", { method: "POST" }).catch(() => {});
+      }
     },
     [userId],
   );
@@ -157,7 +163,8 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
           {estado.error}
         </p>
       )}
-      <form action={cerrarSesion}>
+      {/* Ruta propia (no una acción de esta página): con el bloqueo vencido, el servidor rechaza las acciones */}
+      <form action="/desbloquear/salir" method="post">
         <button type="submit" className="min-h-11 px-3 text-base font-medium text-sky-100 underline">
           Entrar con email y contraseña
         </button>

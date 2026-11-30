@@ -8,7 +8,7 @@ import { claveLlave, claveOfertaLlave, debeOfrecerLlave } from "@/lib/bloqueo";
 const nada = () => () => {};
 
 /** Después de entrar con contraseña: "¿Querés entrar con Face ID la próxima vez?" (un toque). */
-export function OfertaLlave({ userId }: { userId: string }) {
+export function OfertaLlave({ userId, autenticadoEn }: { userId: string; autenticadoEn: number | null }) {
   const { soporta, desbloqueo } = useEquipo();
   const corresponde = useSyncExternalStore(
     nada,
@@ -34,6 +34,11 @@ export function OfertaLlave({ userId }: { userId: string }) {
   }
 
   async function activar() {
+    // Si la pantalla quedó abierta mucho tiempo, ya no se ofrece acá: desde Más pide la contraseña
+    if (autenticadoEn === null || Date.now() / 1000 - autenticadoEn > 900) {
+      setError("Pasó un rato desde que entraste: activalo desde Más → Face ID y bloqueo (te pide la contraseña).");
+      return;
+    }
     setEstado("activando");
     setError(null);
     const r = await activarLlave(userId);

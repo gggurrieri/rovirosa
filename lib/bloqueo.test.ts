@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarCookieBloqueo, autenticacionReciente, debeBloquear, destinoSeguro, estadoBloqueoServidor, leerCookieBloqueo, minutosBloqueo, scriptBloqueo, segundosDesdeAutenticacion, debeOfrecerLlave, mensajeErrorLlave, nombreDesbloqueo, nombreEquipo, sistemaDe } from "./bloqueo";
+import { mismoOrigen, armarCookieBloqueo, autenticacionReciente, debeBloquear, destinoSeguro, estadoBloqueoServidor, leerCookieBloqueo, minutosBloqueo, scriptBloqueo, segundosDesdeAutenticacion, debeOfrecerLlave, mensajeErrorLlave, nombreDesbloqueo, nombreEquipo, sistemaDe } from "./bloqueo";
 
 const MIN = 60_000;
 
@@ -112,6 +112,8 @@ describe("bloqueo en el servidor", () => {
     expect(autenticacionReciente(claims, 1600, 120)).toBe(true);
     expect(autenticacionReciente(claims, 2000, 120)).toBe(false);
     expect(segundosDesdeAutenticacion({}, 1600)).toBeNull();
+    // Un link de invitación o recuperación no cuenta como identificarse
+    expect(segundosDesdeAutenticacion({ amr: [{ method: "recovery", timestamp: 1590 }] }, 1600)).toBeNull();
     expect(autenticacionReciente(null, 1600, 120)).toBe(false);
   });
   it("después de desbloquear vuelve solo a rutas propias", () => {
@@ -121,5 +123,19 @@ describe("bloqueo en el servidor", () => {
     expect(destinoSeguro("/\\malo.com")).toBe("/");
     expect(destinoSeguro("/desbloquear")).toBe("/");
     expect(destinoSeguro(null)).toBe("/");
+    // El navegador borra tabulaciones y saltos: "/\t/malo.com" sería "//malo.com"
+    expect(destinoSeguro("/\t/malo.com")).toBe("/");
+    expect(destinoSeguro("/\n/malo.com")).toBe("/");
+    expect(destinoSeguro("/\t\\malo.com")).toBe("/");
+    expect(destinoSeguro("/cobros?x=1#y")).toBe("/cobros?x=1");
+  });
+});
+
+describe("mismoOrigen", () => {
+  it("acepta la propia app y rechaza otros sitios", () => {
+    expect(mismoOrigen("https://trakroad.netlify.app", "trakroad.netlify.app")).toBe(true);
+    expect(mismoOrigen("https://malo.com", "trakroad.netlify.app")).toBe(false);
+    expect(mismoOrigen(null, "trakroad.netlify.app")).toBe(true);
+    expect(mismoOrigen("basura", "trakroad.netlify.app")).toBe(false);
   });
 });

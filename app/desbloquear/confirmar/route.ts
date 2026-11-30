@@ -1,12 +1,13 @@
 // Desbloquear del lado del servidor: solo si la persona se acaba de identificar (llave o
 // contraseña en los últimos 2 minutos, según el token de Supabase). Llamarla sin eso no sirve.
 import { NextResponse } from "next/server";
-import { autenticacionReciente } from "@/lib/bloqueo";
+import { autenticacionReciente, mismoOrigen } from "@/lib/bloqueo";
 import { guardarCookieBloqueo } from "@/lib/bloqueo-cookie";
 import { obtenerSesion } from "@/lib/datos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
+  if (!mismoOrigen(request.headers.get("origin"), request.headers.get("host"))) return new NextResponse(null, { status: 403 });
   const supabase = await crearClienteServidor();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims?.sub || !autenticacionReciente(data.claims, Math.floor(Date.now() / 1000), 120)) {

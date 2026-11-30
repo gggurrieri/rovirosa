@@ -3,11 +3,12 @@
 // Una vez vencido el tiempo no se puede "desarmar": primero hay que desbloquear con la llave.
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { COOKIE_BLOQUEO, estadoBloqueoServidor, leerCookieBloqueo } from "@/lib/bloqueo";
+import { COOKIE_BLOQUEO, estadoBloqueoServidor, leerCookieBloqueo, mismoOrigen } from "@/lib/bloqueo";
 import { guardarCookieBloqueo } from "@/lib/bloqueo-cookie";
 import { obtenerSesion } from "@/lib/datos";
 
 export async function POST(request: Request) {
+  if (!mismoOrigen(request.headers.get("origin"), request.headers.get("host"))) return new NextResponse(null, { status: 403 });
   const { userId, perfil } = await obtenerSesion();
   const { conLlave } = (await request.json().catch(() => ({}))) as { conLlave?: boolean };
   const actual = leerCookieBloqueo((await cookies()).get(COOKIE_BLOQUEO)?.value);
