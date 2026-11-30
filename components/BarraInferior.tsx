@@ -72,7 +72,7 @@ export function BarraInferior() {
                 href={href}
                 aria-current={activa ? "page" : undefined}
                 className={`flex h-16 flex-col items-center justify-center gap-1 text-sm font-medium ${
-                  activa ? "text-sky-700" : "text-slate-500"
+                  activa ? "text-sky-700" : "text-slate-600"
                 }`}
               >
                 <svg

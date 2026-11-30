@@ -1,11 +1,55 @@
 @import "tailwindcss";
 
+/*
+ * Sistema de diseño de TrakRoad: tokens. Los colores van por ROL (principal, éxito, peligro…),
+ * no por tono: así una empresa podría tener su color sin tocar las pantallas.
+ * Contraste verificado (WCAG AA): todo texto ≥ 4,5:1 sobre su fondo; bordes de campo ≥ 3:1.
+ * Catálogo con todos los componentes: /diseno.
+ */
 @theme {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Principal: el azul de TrakRoad (blanco encima: 5,9:1) */
+  --color-primario: #0369a1;
+  --color-primario-fuerte: #075985;
+  --color-primario-suave: #e0f2fe;
+  /* Acento: el punto naranja del ícono. Solo decorativo; para texto, acento-texto (5,2:1) */
+  --color-acento: #f47230;
+  --color-acento-texto: #c2410c;
+  /* Estados */
+  --color-exito: #047857;
+  --color-exito-fuerte: #065f46;
+  --color-exito-suave: #ecfdf5;
+  --color-peligro: #b91c1c;
+  --color-peligro-fuerte: #991b1b;
+  --color-peligro-suave: #fef2f2;
+  --color-advertencia: #b45309;
+  --color-advertencia-fuerte: #92400e;
+  --color-advertencia-suave: #fffbeb;
+  /* Neutros: tinta-3 es el gris más claro permitido para texto (7:1 sobre el fondo) */
+  --color-tinta: #0f172a;
+  --color-tinta-2: #334155;
+  --color-tinta-3: #475569;
+  --color-borde: #cbd5e1;
+  --color-borde-campo: #64748b;
+  --color-superficie: #ffffff;
+  --color-fondo: #f1f5f9;
+
+  /* Radios y sombras */
+  --radius-control: 0.75rem;
+  --radius-tarjeta: 1rem;
+  --shadow-tarjeta: 0 1px 3px 0 rgb(15 23 42 / 0.1), 0 1px 2px -1px rgb(15 23 42 / 0.1);
+  --shadow-barra: 0 -4px 12px 0 rgb(15 23 42 / 0.08);
+
+  /* Alturas táctiles: mínimo 44 px; campos 48 px; acción principal en el celular 56 px */
+  --spacing-toque: 2.75rem;
+  --spacing-campo: 3rem;
+  --spacing-accion: 3.5rem;
 }
 
 body {
   font-family: var(--font-sans);
+  color: var(--color-tinta);
   -webkit-tap-highlight-color: transparent;
 }
 

@@ -15,7 +15,7 @@ export default async function Bloqueo({ params }: PageProps<"/calendario/bloqueo
   if (!b) notFound();
   return (
     <div className="flex flex-col gap-4 lg:max-w-xl">
-      <Link href={`/calendario?desde=${b.desde}`} className="text-base font-medium text-sky-700">
+      <Link href={`/calendario?desde=${b.desde}`} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Calendario
       </Link>
       <section className="rounded-2xl bg-white p-5 shadow-sm">

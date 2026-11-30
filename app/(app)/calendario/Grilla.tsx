@@ -13,7 +13,7 @@ const COLOR: Record<EstadoViaje, string> = {
   en_retiro: "bg-amber-100 border-amber-500 text-amber-950",
   en_viaje: "bg-sky-100 border-sky-600 text-sky-950",
   entregado: "bg-emerald-100 border-emerald-600 text-emerald-950",
-  cerrado: "bg-slate-50 border-slate-300 text-slate-600",
+  cerrado: "bg-slate-50 border-borde-campo text-slate-600",
   cancelado: "bg-red-50 border-red-300 text-red-900",
 };
 const RAYADO = { backgroundImage: "repeating-linear-gradient(135deg, #e2e8f0 0 6px, #f8fafc 6px 12px)" };
@@ -43,7 +43,7 @@ export function Grilla({
           {dias.map((d) => {
             const e = etiquetaDia(d);
             return (
-              <div key={d} className={`flex-1 py-2 text-center text-xs ${d === hoy ? "bg-sky-700 font-semibold text-white" : e.finDeSemana ? "bg-slate-50 text-slate-500" : "text-slate-600"}`}>
+              <div key={d} className={`flex-1 py-2 text-center text-xs ${d === hoy ? "bg-sky-700 font-semibold text-white" : e.finDeSemana ? "bg-slate-50 text-slate-600" : "text-slate-600"}`}>
                 <span className="block">{e.semana}</span>
                 <span className="block text-sm font-semibold">{e.numero}</span>
               </div>

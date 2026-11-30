@@ -65,7 +65,7 @@ export function BotonLlave({ automatico }: { automatico: boolean }) {
           {estado.error}
         </p>
       )}
-      <p className="text-center text-sm text-slate-500">o con tu email y contraseña</p>
+      <p className="text-center text-sm text-slate-600">o con tu email y contraseña</p>
     </div>
   );
 }

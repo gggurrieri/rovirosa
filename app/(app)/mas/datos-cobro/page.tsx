@@ -11,7 +11,7 @@ export default async function DatosCobro({ searchParams }: PageProps<"/mas/datos
   const { guardado } = await searchParams;
   return (
     <div className="flex flex-col gap-4 lg:max-w-2xl">
-      <Link href="/mas" className="text-base font-medium text-sky-700">
+      <Link href="/mas" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Más
       </Link>
       <h1 className="text-2xl font-bold">Datos para cobrar</h1>

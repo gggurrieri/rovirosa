@@ -27,7 +27,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">
-        Clientes <span className="text-base font-normal text-slate-500">({clientes.length})</span>
+        Clientes <span className="text-base font-normal text-slate-600">({clientes.length})</span>
       </h1>
 
       <form className="flex flex-col gap-3 lg:flex-row lg:items-center" action="/clientes">
@@ -37,7 +37,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
           defaultValue={texto}
           placeholder="Buscá por nombre, ciudad o WhatsApp"
           aria-label="Buscar clientes"
-          className="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base lg:max-w-md"
+          className="h-12 w-full rounded-lg border border-borde-campo bg-white px-3 text-base lg:max-w-md"
         />
         {filtro !== "activos" && <input type="hidden" name="ver" value={filtro} />}
         <nav aria-label="Ver" className="flex gap-2">
@@ -50,7 +50,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
               key={v}
               href={enlace(v)}
               aria-current={filtro === v ? "page" : undefined}
-              className={`flex h-10 items-center rounded-full border px-4 text-sm font-medium ${filtro === v ? "border-sky-700 bg-sky-50 text-sky-900" : "border-slate-300 bg-white text-slate-700"}`}
+              className={`flex h-10 items-center rounded-full border px-4 text-sm font-medium ${filtro === v ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-700"}`}
             >
               {t}
             </Link>
@@ -69,7 +69,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
                   <p className="min-w-0 text-base font-semibold break-words">{c.nombre}</p>
                   <p className="shrink-0 text-right text-base font-bold tabular-nums">{tieneMonto(c.saldo) ? <Montos montos={c.saldo} /> : <span className="font-normal text-emerald-700">Al día</span>}</p>
                 </div>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-slate-600">
                   {[c.ciudad, `${c.viajes} ${c.viajes === 1 ? "viaje" : "viajes"}`, c.ultimoViaje && `último ${formatearFecha(c.ultimoViaje)}`].filter(Boolean).join(" · ")}
                 </p>
                 {tieneMonto(c.vencido) && (

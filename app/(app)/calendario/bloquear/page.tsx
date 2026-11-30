@@ -14,7 +14,7 @@ export default async function Bloquear({ searchParams }: PageProps<"/calendario/
   const que = typeof sp.unidad === "string" ? `u:${sp.unidad}` : typeof sp.chofer === "string" ? `c:${sp.chofer}` : "";
   return (
     <div className="flex flex-col gap-4 lg:max-w-xl">
-      <Link href="/calendario" className="text-base font-medium text-sky-700">
+      <Link href="/calendario" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Calendario
       </Link>
       <h1 className="text-2xl font-bold">Bloquear una unidad o un chofer</h1>

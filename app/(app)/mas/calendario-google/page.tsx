@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Calendario en Google · TrakRoad" };
 export default async function CalendarioGoogle({ searchParams }: PageProps<"/mas/calendario-google">) {
   const { perfil } = await obtenerSesion();
   const volver = (
-    <Link href="/mas" className="text-base font-medium text-sky-700">
+    <Link href="/mas" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
       ← Más
     </Link>
   );

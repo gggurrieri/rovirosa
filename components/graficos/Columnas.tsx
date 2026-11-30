@@ -43,7 +43,7 @@ export function Columnas({
       )}
       <div role="img" aria-label={etiqueta} className="flex gap-2">
         {/* Eje: solo las etiquetas, alineadas con las líneas de guía */}
-        <div className="relative h-44 w-16 shrink-0 text-right text-xs whitespace-nowrap text-slate-500 tabular-nums" aria-hidden="true">
+        <div className="relative h-44 w-16 shrink-0 text-right text-xs whitespace-nowrap text-slate-600 tabular-nums" aria-hidden="true">
           {marcas.map((m) => (
             <span key={m} className="absolute right-0" style={{ bottom: `${(m / tope) * 100}%`, transform: "translateY(50%)" }}>
               {formatoEje(m)}
@@ -51,7 +51,7 @@ export function Columnas({
           ))}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="relative h-44 border-b border-slate-300">
+          <div className="relative h-44 border-b border-borde-campo">
             {marcas.slice(1).map((m) => (
               <div key={m} aria-hidden="true" className="absolute inset-x-0 border-t border-slate-200" style={{ bottom: `${(m / tope) * 100}%` }} />
             ))}

@@ -20,7 +20,7 @@ export default async function Choferes({ searchParams }: PageProps<"/configuraci
               <span className="block text-base font-semibold">
                 {c.nombre} {!c.activo && <Inactivo texto="Desactivado" />}
               </span>
-              <span className="block text-sm text-slate-500">{c.telefono ?? "Sin teléfono"}</span>
+              <span className="block text-sm text-slate-600">{c.telefono ?? "Sin teléfono"}</span>
               {textoProximos(c.proximos) && <span className="block text-sm text-slate-600">{textoProximos(c.proximos)}</span>}
             </Link>
           </li>

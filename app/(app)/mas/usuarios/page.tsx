@@ -40,7 +40,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/mas/usuario
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
-      <Link href="/mas" className="text-base font-medium text-sky-700">
+      <Link href="/mas" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Más
       </Link>
       <h1 className="text-2xl font-bold">Usuarios</h1>
@@ -79,9 +79,9 @@ export default async function Usuarios({ searchParams }: PageProps<"/mas/usuario
                   <div className="min-w-0">
                     <p className="text-base font-semibold break-words">
                       {u.nombre}
-                      {u.user_id === userId && <span className="font-normal text-slate-500"> (vos)</span>}
+                      {u.user_id === userId && <span className="font-normal text-slate-600"> (vos)</span>}
                     </p>
-                    <p className="text-sm break-all text-slate-500">{u.email ?? "sin email"}</p>
+                    <p className="text-sm break-all text-slate-600">{u.email ?? "sin email"}</p>
                     <p className="text-sm text-slate-700">
                       {NOMBRE_ROL[u.rol]}
                       {!u.activo && <span className="ml-2 font-medium text-red-700">· Desactivado</span>}
@@ -116,7 +116,7 @@ export default async function Usuarios({ searchParams }: PageProps<"/mas/usuario
                     <li key={i.id} className="flex items-start justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm">
                       <div className="min-w-0">
                         <p className="text-base font-semibold break-words">{i.nombre}</p>
-                        <p className="text-sm break-all text-slate-500">{i.email}</p>
+                        <p className="text-sm break-all text-slate-600">{i.email}</p>
                         <p className={`text-sm ${vencida ? "font-medium text-red-700" : "text-slate-700"}`}>
                           {NOMBRE_ROL[i.rol]} · {vencida ? "Vencida: invitalo de nuevo" : textoVence(i.vence_en)}
                         </p>

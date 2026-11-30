@@ -55,13 +55,13 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
               key={d}
               href={`/calendario?dia=${d}`}
               aria-current={dia === d ? "page" : undefined}
-              className={`flex h-11 items-center rounded-full border px-4 text-base font-medium ${dia === d ? "border-sky-700 bg-sky-50 text-sky-900" : "border-slate-300 bg-white"}`}
+              className={`flex h-11 items-center rounded-full border px-4 text-base font-medium ${dia === d ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white"}`}
             >
               {t}
             </Link>
           ))}
           <form action="/calendario" className="flex w-full items-center gap-2">
-            <input key={dia} type="date" name="dia" defaultValue={dia} aria-label="Elegir día" className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 text-base" />
+            <input key={dia} type="date" name="dia" defaultValue={dia} aria-label="Elegir día" className="h-11 min-w-0 flex-1 rounded-lg border border-borde-campo bg-white px-2 text-base" />
             <button type="submit" className="h-11 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-white">
               Ver
             </button>
@@ -89,7 +89,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
             );
           })}
         </ul>
-        <Link href={`/calendario/bloquear?desde=${dia}`} className="text-base font-medium text-sky-700">
+        <Link href={`/calendario/bloquear?desde=${dia}`} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
           Bloquear una unidad o un chofer (service, VTV, franco) →
         </Link>
       </section>
@@ -98,21 +98,21 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
       <section aria-label="Calendario por unidad" className="hidden flex-col gap-4 lg:flex">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Link href={enlace({ desde: rango.anterior })} aria-label="Anterior" className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-lg">
+            <Link href={enlace({ desde: rango.anterior })} aria-label="Anterior" className="flex h-10 w-10 items-center justify-center rounded-lg border border-borde-campo bg-white text-lg">
               ‹
             </Link>
             <p className="min-w-56 text-center text-base font-semibold">
               {corta(rango.desde)} al {formatearFecha(rango.hasta)}
             </p>
-            <Link href={enlace({ desde: rango.siguiente })} aria-label="Siguiente" className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-lg">
+            <Link href={enlace({ desde: rango.siguiente })} aria-label="Siguiente" className="flex h-10 w-10 items-center justify-center rounded-lg border border-borde-campo bg-white text-lg">
               ›
             </Link>
-            <Link href={enlace({ desde: hoy })} className="ml-2 flex h-10 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium">
+            <Link href={enlace({ desde: hoy })} className="ml-2 flex h-10 items-center rounded-lg border border-borde-campo bg-white px-3 text-sm font-medium">
               Hoy
             </Link>
           </div>
           <div className="flex items-center gap-2">
-            <nav aria-label="Vista" className="flex rounded-lg border border-slate-300 bg-white p-1">
+            <nav aria-label="Vista" className="flex rounded-lg border border-borde-campo bg-white p-1">
               {[
                 ["2s", "2 semanas"],
                 ["mes", "Mes completo"],
@@ -147,7 +147,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
         )}
 
         <Grilla dias={rango.dias} hoy={hoy} unidades={agenda.unidades} viajes={agenda.viajes} bloqueos={agenda.bloqueos} />
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Tocá un día libre para cargar un viaje en esa unidad. ⚠ = viaje sin llegada estimada (ocupa solo el día de salida). Rayado ={" "}
           {Object.values(NOMBRE_MOTIVO).slice(0, 3).join(", ")} u otro bloqueo.
         </p>

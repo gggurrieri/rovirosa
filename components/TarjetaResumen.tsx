@@ -24,7 +24,7 @@ export function TarjetaResumen({
       >
         {valor}
       </p>
-      {detalle && <p className="mt-1 text-sm text-slate-500">{detalle}</p>}
+      {detalle && <p className="mt-1 text-sm text-slate-600">{detalle}</p>}
     </section>
   );
   return href ? (

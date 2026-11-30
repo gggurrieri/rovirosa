@@ -7,7 +7,7 @@ import { armarMensaje, MENSAJE_FIRME_POR_DEFECTO, MENSAJE_POR_DEFECTO } from "@/
 
 const EJEMPLO = [{ vehiculo: "Audi R8", origen: "Buenos Aires", destino: "Rosario", fecha_entrega: "2026-11-11", moneda: "ARS" as const, saldo: 140000000 }];
 
-const CAMPO_DIAS = "h-12 w-20 rounded-lg border border-slate-300 bg-white px-3 text-center text-lg tabular-nums";
+const CAMPO_DIAS = "h-12 w-20 rounded-lg border border-borde-campo bg-white px-3 text-center text-lg tabular-nums";
 
 export function FormularioDatosCobro({
   empresa,
@@ -33,7 +33,7 @@ export function FormularioDatosCobro({
     <form action={accion} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1">
         <span className="text-base font-semibold text-slate-700">Datos para transferir</span>
-        <span className="text-sm text-slate-500">Van al final de cada recordatorio. Por ejemplo: alias, CBU y titular.</span>
+        <span className="text-sm text-slate-600">Van al final de cada recordatorio. Por ejemplo: alias, CBU y titular.</span>
         <textarea
           name="datos_cobro"
           value={d}
@@ -41,13 +41,13 @@ export function FormularioDatosCobro({
           maxLength={500}
           rows={4}
           placeholder={"Alias: tu.alias.cobros\nCBU: 0000000000000000000000\nTitular: Nombre y apellido"}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base"
+          className="rounded-lg border border-borde-campo bg-white px-3 py-2 text-base"
         />
       </label>
 
       <fieldset className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
         <legend className="px-1 text-base font-semibold text-slate-700">Cuándo recordar</legend>
-        <p className="text-sm text-slate-500">Días desde la entrega más vieja que el cliente no pagó.</p>
+        <p className="text-sm text-slate-600">Días desde la entrega más vieja que el cliente no pagó.</p>
         {(
           [
             ["dias1", "1.er recordatorio (amable)", plazos.dias1],
@@ -68,17 +68,17 @@ export function FormularioDatosCobro({
 
       <details className="rounded-xl bg-white p-4 shadow-sm" open={mensaje !== "" || mensaje2 !== ""}>
         <summary className="cursor-pointer text-base font-medium text-slate-700">Cambiar el texto de los mensajes (opcional)</summary>
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-slate-600">
           Usá estas marcas y la app las completa: <code>{"{cliente}"}</code>, <code>{"{empresa}"}</code>, <code>{"{total}"}</code>, <code>{"{detalle}"}</code> y{" "}
           <code>{"{datos}"}</code>. Vacío, se usa el mensaje de siempre.
         </p>
         <label className="mt-3 flex flex-col gap-1">
           <span className="text-sm font-semibold text-slate-700">1.er recordatorio</span>
-          <textarea name="mensaje" value={m} onChange={(e) => setM(e.target.value)} onFocus={() => setVerFirme(false)} maxLength={1000} rows={4} placeholder={MENSAJE_POR_DEFECTO} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base" />
+          <textarea name="mensaje" value={m} onChange={(e) => setM(e.target.value)} onFocus={() => setVerFirme(false)} maxLength={1000} rows={4} placeholder={MENSAJE_POR_DEFECTO} className="w-full rounded-lg border border-borde-campo bg-white px-3 py-2 text-base" />
         </label>
         <label className="mt-3 flex flex-col gap-1">
           <span className="text-sm font-semibold text-slate-700">2.º recordatorio</span>
-          <textarea name="mensaje_2" value={m2} onChange={(e) => setM2(e.target.value)} onFocus={() => setVerFirme(true)} maxLength={1000} rows={4} placeholder={MENSAJE_FIRME_POR_DEFECTO} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base" />
+          <textarea name="mensaje_2" value={m2} onChange={(e) => setM2(e.target.value)} onFocus={() => setVerFirme(true)} maxLength={1000} rows={4} placeholder={MENSAJE_FIRME_POR_DEFECTO} className="w-full rounded-lg border border-borde-campo bg-white px-3 py-2 text-base" />
         </label>
       </details>
 

@@ -37,7 +37,7 @@ export function FormularioUsar({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-base font-semibold text-slate-700">¿De qué pago?</legend>
           {pagos.map((p) => (
-            <label key={p.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-slate-300 bg-white px-3 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
+            <label key={p.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-borde-campo bg-white px-3 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
               <input type="radio" name="pago" checked={p.id === pago.id} onChange={() => { setPagoId(p.id); setExcluidos([]); }} className="h-5 w-5 accent-sky-700" />
               <span className="text-base">
                 Pago del {formatearFecha(p.fecha)}: <strong>{formatearPlata(p.a_favor_centavos, p.moneda)}</strong> a favor
@@ -66,7 +66,7 @@ export function FormularioUsar({
                   <span className="block text-base font-semibold break-words">
                     #{i.viaje_numero} {i.origen} → {i.destino}
                   </span>
-                  <span className="block text-sm text-slate-500">
+                  <span className="block text-sm text-slate-600">
                     {i.vehiculo ?? "Auto"} · debe {formatearPlata(i.saldo_centavos, i.moneda)}
                   </span>
                 </span>

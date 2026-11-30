@@ -138,7 +138,7 @@ export function CampoLugar({
               className={`flex min-h-11 cursor-pointer flex-col justify-center px-3 py-1.5 text-base ${i === activo ? "bg-sky-50" : "active:bg-slate-50"}`}
             >
               <span className="break-words">{o.nombre}</span>
-              {o.propio && <span className="text-xs text-slate-500">Ya usado en tus tarifas</span>}
+              {o.propio && <span className="text-xs text-slate-600">Ya usado en tus tarifas</span>}
             </li>
           ))}
         </ul>

@@ -1,10 +1,11 @@
 "use client";
 
+import { estiloCampo } from "@/components/ui";
 import { useActionState } from "react";
 import type { ClienteResumen } from "@/lib/datos-clientes";
 import { type EstadoAccion, guardarCliente } from "../actions";
 
-const campo = "h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base";
+const campo = estiloCampo;
 const TIPOS = [
   ["particular", "Particular"],
   ["concesionaria", "Concesionaria"],
@@ -52,7 +53,7 @@ export function FormularioCliente({ cliente }: { cliente: ClienteResumen }) {
       </div>
       <label className="flex flex-col gap-1">
         <span className="text-sm text-slate-600">Notas</span>
-        <textarea name="notas" maxLength={1000} rows={2} defaultValue={cliente.notas ?? ""} className="rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <textarea name="notas" maxLength={1000} rows={2} defaultValue={cliente.notas ?? ""} className="rounded-lg border border-borde-campo px-3 py-2 text-base" />
       </label>
       {estado.error && (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800">

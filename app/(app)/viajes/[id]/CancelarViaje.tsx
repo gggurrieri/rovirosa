@@ -82,7 +82,7 @@ export function CancelarViaje({
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setAbierto(false)} className="h-12 rounded-xl border border-slate-300 bg-white text-base font-medium">
+        <button type="button" onClick={() => setAbierto(false)} className="h-12 rounded-xl border border-borde-campo bg-white text-base font-medium">
           No
         </button>
         <button type="submit" disabled={enviando || error !== null} className="h-12 rounded-xl bg-red-700 text-base font-semibold text-white disabled:bg-red-300">

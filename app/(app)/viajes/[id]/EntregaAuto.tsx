@@ -65,13 +65,13 @@ export function EntregaAuto({
           min={salida}
           max={hoy}
           onChange={(e) => setFecha(e.target.value)}
-          className="h-12 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base"
+          className="h-12 min-w-0 flex-1 rounded-lg border border-borde-campo bg-white px-3 text-base"
         />
         <button
           type="submit"
           disabled={entregando || problema !== null}
           aria-label={`Entregado: ${nombre}`}
-          className="h-12 shrink-0 rounded-lg bg-emerald-700 px-4 text-base font-semibold text-white active:bg-emerald-800 disabled:bg-slate-300"
+          className="h-12 shrink-0 rounded-lg bg-emerald-700 px-4 text-base font-semibold text-white active:bg-emerald-800 disabled:bg-slate-300 disabled:text-slate-700"
         >
           {entregando ? "…" : "Entregado"}
         </button>

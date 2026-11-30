@@ -29,7 +29,7 @@ export function Importador() {
         <li>Guardala como &quot;CSV (delimitado por comas)&quot;.</li>
         <li>Elegila acá abajo, revisá y confirmá.</li>
       </ol>
-      <label className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white p-5">
+      <label className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-borde-campo bg-white p-5">
         <span className="text-base font-medium">Archivo CSV</span>
         <input type="file" accept=".csv,text/csv" aria-label="Archivo CSV de tarifas" onChange={(e) => leerArchivo(e.target.files?.[0])} className="text-base" />
       </label>
@@ -41,7 +41,7 @@ export function Importador() {
           onChange={(e) => setCsv(e.target.value)}
           rows={6}
           placeholder={"Origen;Destino;Km;Precio;Moneda\nBuenos Aires;Córdoba;700;950.000;ARS"}
-          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+          className="mt-2 w-full rounded-lg border border-borde-campo px-3 py-2 font-mono text-sm"
         />
       </details>
       <input type="hidden" name="csv" value={csv} />
@@ -82,7 +82,7 @@ export function Importador() {
           </table>
         </section>
       )}
-      <p className="text-sm text-slate-500">Si una ruta ya existe, se actualiza su precio (y se reactiva). Si hay una fila mal, no se carga ninguna.</p>
+      <p className="text-sm text-slate-600">Si una ruta ya existe, se actualiza su precio (y se reactiva). Si hay una fila mal, no se carga ninguna.</p>
       <ErrorForm error={estado.error} />
       <button
         type="submit"

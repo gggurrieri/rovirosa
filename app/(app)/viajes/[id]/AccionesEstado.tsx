@@ -49,7 +49,7 @@ export function AccionesEstado({
                 min={salida}
                 max={hoy}
                 required
-                className="h-14 rounded-xl border border-slate-300 bg-white px-4 text-lg"
+                className="h-14 rounded-xl border border-borde-campo bg-white px-4 text-lg"
               />
             </label>
           )}

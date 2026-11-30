@@ -20,7 +20,7 @@ export default async function AnularPago({ params }: PageProps<"/cobros/pagos/[i
       <h1 className="text-2xl font-bold">Anular pago</h1>
 
       <section className="rounded-2xl bg-white p-5 shadow-sm">
-        <p className="text-sm text-slate-500">{formatearFecha(pago.fecha)}</p>
+        <p className="text-sm text-slate-600">{formatearFecha(pago.fecha)}</p>
         <p className="text-lg font-semibold">{pago.cliente_nombre}</p>
         <p className="mt-1 text-2xl font-bold tabular-nums">{formatearPlata(pago.monto_centavos, pago.moneda)}</p>
         {pago.aplicaciones.length > 0 && (

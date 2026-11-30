@@ -119,7 +119,7 @@ function Grupo({
           <li key={a.item_id}>
             {a.entregado ? (
               <p className="flex min-h-11 items-center gap-2 text-base text-emerald-800">
-                ✅ {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-500">({a.dominio})</span>}
+                ✅ {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-600">({a.dominio})</span>}
                 <span className="text-sm">{a.constancia ? `· constancia N° ${a.constancia}` : "· entregado"}</span>
               </p>
             ) : (
@@ -137,8 +137,8 @@ function Grupo({
                   disabled={!abierto}
                 />
                 <span className="min-w-0 break-words">
-                  {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-500">({a.dominio})</span>}
-                  {a.contacto && <span className="block text-sm text-slate-500">Contacto: {a.contacto}</span>}
+                  {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-600">({a.dominio})</span>}
+                  {a.contacto && <span className="block text-sm text-slate-600">Contacto: {a.contacto}</span>}
                 </span>
               </label>
             )}
@@ -162,7 +162,7 @@ function Grupo({
               autoComplete="off"
               autoCapitalize="words"
               maxLength={120}
-              className="h-12 rounded-lg border border-slate-300 bg-white px-3 text-lg"
+              className="h-12 rounded-lg border border-borde-campo bg-white px-3 text-lg"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -174,7 +174,7 @@ function Grupo({
               autoComplete="off"
               maxLength={12}
               placeholder="Solo el número, sin foto"
-              className="h-12 rounded-lg border border-slate-300 bg-white px-3 text-lg tabular-nums"
+              className="h-12 rounded-lg border border-borde-campo bg-white px-3 text-lg tabular-nums"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -185,13 +185,13 @@ function Grupo({
               maxLength={1000}
               rows={2}
               placeholder="Por ejemplo: rayón en la puerta trasera izquierda"
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base"
+              className="rounded-lg border border-borde-campo bg-white px-3 py-2 text-base"
             />
           </label>
           <div className="flex flex-col gap-1">
             <span className="text-base font-medium text-slate-700">Firma de quien recibe</span>
             {/* Ley 25.326, art. 6: para qué se piden los datos y quién los guarda */}
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-slate-600">
               El nombre, el DNI y la firma se usan solo como constancia de esta entrega y los guarda {empresa}. Podés pedirle acceso o corrección.
             </span>
             <Firma

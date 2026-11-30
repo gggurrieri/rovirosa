@@ -43,7 +43,7 @@ export function ListaParaReclamar({ filas, total, clase = "" }: { filas: FilaCob
         ))}
       </ul>
       {total > filas.length && (
-        <Link href="/cobros" className="text-base font-medium text-sky-700">
+        <Link href="/cobros" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
           Ver los {total} →
         </Link>
       )}
@@ -81,7 +81,7 @@ export function ListaParaLlamar({ filas, total, clase = "" }: { filas: FilaCobra
         })}
       </ul>
       {total > filas.length && (
-        <Link href="/cobros" className="text-base font-medium text-sky-700">
+        <Link href="/cobros" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
           Ver los {total} →
         </Link>
       )}

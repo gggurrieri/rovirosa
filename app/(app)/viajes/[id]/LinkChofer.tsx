@@ -19,7 +19,7 @@ export function LinkChofer({ viajeId }: { viajeId: string }) {
           type="submit"
           disabled={pidiendo}
           onClick={() => setVisto(null)}
-          className="flex h-12 w-full items-center justify-center rounded-xl border border-slate-300 px-5 text-base font-medium text-slate-800 active:bg-slate-50 disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center rounded-xl border border-borde-campo px-5 text-base font-medium text-slate-800 active:bg-slate-50 disabled:opacity-60"
         >
           {pidiendo ? "Armando el link…" : "📲 Link de entrega para el chofer"}
         </button>

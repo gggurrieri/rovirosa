@@ -96,7 +96,7 @@ export async function Constancias({
             const linkVigente = !c.token_anulado_en && c.token_vence >= hoy;
             if (c.anulada_en) {
               return (
-                <li key={c.id} className="py-3 text-sm text-slate-500">
+                <li key={c.id} className="py-3 text-sm text-slate-600">
                   <span className="line-through">
                     N° {c.numero} · {c.clientes?.nombre} · recibió{" "}
                     {c.receptor_nombre}

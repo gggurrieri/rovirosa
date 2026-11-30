@@ -32,7 +32,7 @@ export function BotonAccion({
       <button
         type="submit"
         disabled={enviando}
-        className={`min-h-11 px-2 text-sm font-medium ${peligro ? "text-red-700" : "text-sky-700"} disabled:text-slate-400`}
+        className={`min-h-11 px-2 text-sm font-medium ${peligro ? "text-red-700" : "text-sky-700"} disabled:text-slate-600`}
       >
         {enviando ? "…" : texto}
       </button>

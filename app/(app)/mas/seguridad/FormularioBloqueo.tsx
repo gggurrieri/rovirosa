@@ -33,7 +33,7 @@ export function FormularioBloqueo({ dueno, administrativo }: { dueno: number; ad
       ).map(([nombre, texto, valor]) => (
         <label key={nombre} className="flex items-center justify-between gap-3">
           <span className="text-base text-slate-700">{texto}</span>
-          <select name={nombre} defaultValue={valor} className="h-12 rounded-lg border border-slate-300 bg-white px-3 text-base">
+          <select name={nombre} defaultValue={valor} className="h-12 rounded-lg border border-borde-campo bg-white px-3 text-base">
             {opciones(valor).map(([m, t]) => (
               <option key={m} value={m}>
                 {t}

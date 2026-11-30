@@ -24,7 +24,7 @@ export function CopiarLink({ link }: { link: string }) {
         value={link}
         aria-label="Link del calendario"
         onFocus={(e) => e.currentTarget.select()}
-        className="h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 font-mono text-sm text-slate-700"
+        className="h-12 min-w-0 flex-1 rounded-xl border border-borde-campo bg-slate-50 px-3 font-mono text-sm text-slate-700"
       />
       <button
         type="button"
@@ -50,7 +50,7 @@ export function RegenerarLink() {
       <button
         type="submit"
         disabled={enviando}
-        className="flex h-12 items-center justify-center rounded-xl border border-slate-300 px-6 text-base font-medium text-slate-800 active:bg-slate-50 disabled:opacity-60 lg:self-start"
+        className="flex h-12 items-center justify-center rounded-xl border border-borde-campo px-6 text-base font-medium text-slate-800 active:bg-slate-50 disabled:opacity-60 lg:self-start"
       >
         {enviando ? "Generando…" : "🔄 Generar un link nuevo"}
       </button>

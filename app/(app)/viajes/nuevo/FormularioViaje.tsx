@@ -1,5 +1,6 @@
 "use client";
 
+import { estiloCampo } from "@/components/ui";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import type { OpcionesViaje, Vehiculo } from "@/lib/datos-viajes";
@@ -16,11 +17,10 @@ const RUTAS_FRECUENTES = 4;
 const sinSimbolo = (centavos: number, moneda: Moneda) => formatearPlata(centavos, moneda).replace(/^(US)?\$ /, "");
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-const campo =
-  "h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200";
+const campo = estiloCampo;
 const chip = (activo: boolean) =>
   `min-h-12 rounded-xl border px-3 py-2 text-left text-base font-medium ${
-    activo ? "border-sky-700 bg-sky-50 text-sky-900" : "border-slate-300 bg-white text-slate-800"
+    activo ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-800"
   }`;
 
 let siguienteClave = 1;
@@ -161,7 +161,7 @@ export function FormularioViaje({
                 <span>
                   {t.origen} → {t.destino}
                 </span>
-                <span className="shrink-0 text-sm text-slate-500 tabular-nums">{formatearPlata(t.precio_base_centavos, t.moneda)}</span>
+                <span className="shrink-0 text-sm text-slate-600 tabular-nums">{formatearPlata(t.precio_base_centavos, t.moneda)}</span>
               </span>
             </button>
           ))}
@@ -204,7 +204,7 @@ export function FormularioViaje({
           {unidades.map((u) => (
             <button key={u.id} type="button" onClick={() => elegirUnidad(u.id)} className={`${chip(unidadId === u.id)} text-center`}>
               <span className="block">{u.nombre}</span>
-              <span className="block text-xs font-normal text-slate-500">
+              <span className="block text-xs font-normal text-slate-600">
                 {u.capacidad_autos} {u.capacidad_autos === 1 ? "auto" : "autos"}
               </span>
             </button>
@@ -251,7 +251,7 @@ export function FormularioViaje({
           type="button"
           disabled={lleno}
           onClick={() => setAutos((lista) => [...lista, autoVacio(precioTarifa)])}
-          className="h-12 rounded-xl border-2 border-dashed border-slate-300 text-base font-medium text-sky-700 disabled:text-slate-400"
+          className="h-12 rounded-xl border-2 border-dashed border-borde-campo text-base font-medium text-sky-700 disabled:text-slate-600"
         >
           {lleno ? `${unidad?.nombre} está completo (${unidad?.capacidad_autos})` : "+ Agregar otro auto"}
         </button>
@@ -267,7 +267,7 @@ export function FormularioViaje({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-sm text-slate-600">Notas (direcciones, contactos, horarios)</span>
-            <textarea value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={1000} rows={3} className="rounded-lg border border-slate-300 px-3 py-2 text-base" />
+            <textarea value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={1000} rows={3} className="rounded-lg border border-borde-campo px-3 py-2 text-base" />
           </label>
         </div>
       </details>
@@ -438,7 +438,7 @@ export function TarjetaAuto({
                   key={v.id}
                   type="button"
                   onClick={() => onCambiar({ vehiculo_id: auto.vehiculo_id === v.id ? null : v.id })}
-                  className={`rounded-full border px-3 py-2 text-sm font-medium ${auto.vehiculo_id === v.id ? "border-sky-700 bg-sky-50 text-sky-900" : "border-slate-300 text-slate-700"}`}
+                  className={`rounded-full border px-3 py-2 text-sm font-medium ${auto.vehiculo_id === v.id ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo text-slate-700"}`}
                 >
                   {v.marca} {v.modelo}
                 </button>

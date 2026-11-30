@@ -1,5 +1,6 @@
 "use client";
 
+import { estiloCampo } from "@/components/ui";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import type { OpcionesViaje } from "@/lib/datos-viajes";
@@ -23,11 +24,10 @@ import { type AutoUI, autoVacio, TarjetaAuto } from "../../nuevo/FormularioViaje
 
 const estadoInicial: EstadoFormulario = { error: null };
 
-const campo =
-  "h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200 disabled:bg-slate-100 disabled:text-slate-500";
+const campo = estiloCampo;
 const chip = (activo: boolean) =>
   `min-h-12 rounded-xl border px-3 py-2 text-base font-medium disabled:opacity-60 ${
-    activo ? "border-sky-700 bg-sky-50 text-sky-900" : "border-slate-300 bg-white text-slate-800"
+    activo ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-800"
   }`;
 
 const AYUDA: Partial<Record<ViajeOriginal["estado"], string>> = {
@@ -207,7 +207,7 @@ export function FormularioEdicion({
                 <div className="min-w-0">
                   <p className="text-base font-semibold break-words">{a.nombre}</p>
                   {a.cobrado_centavos > 0 && (
-                    <p className="text-sm text-slate-500">Cobrado {formatearPlata(a.cobrado_centavos, a.moneda)}</p>
+                    <p className="text-sm text-slate-600">Cobrado {formatearPlata(a.cobrado_centavos, a.moneda)}</p>
                   )}
                 </div>
                 {puedeCambiarAutos(original.estado) &&
@@ -228,7 +228,7 @@ export function FormularioEdicion({
                     <fieldset className="flex flex-col gap-2">
                       <legend className="mb-1 text-sm font-medium text-slate-700">Ya se cobró {formatearPlata(a.cobrado_centavos, a.moneda)}. ¿Qué pasa con esa plata?</legend>
                       {(["sena", "a_favor"] as const).map((opcion) => (
-                        <label key={opcion} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-slate-300 px-3 py-2 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
+                        <label key={opcion} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-borde-campo px-3 py-2 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
                           <input
                             type="radio"
                             name={`anticipo-${a.item_id}`}
@@ -284,7 +284,7 @@ export function FormularioEdicion({
             type="button"
             disabled={lleno}
             onClick={() => setAgregar((lista) => [...lista, autoVacio("")])}
-            className="h-12 rounded-xl border-2 border-dashed border-slate-300 text-base font-medium text-sky-700 disabled:text-slate-400"
+            className="h-12 rounded-xl border-2 border-dashed border-borde-campo text-base font-medium text-sky-700 disabled:text-slate-600"
           >
             {lleno ? `${unidad?.nombre} está completo (${unidad?.capacidad_autos})` : "+ Agregar otro auto"}
           </button>
@@ -293,7 +293,7 @@ export function FormularioEdicion({
 
       <label className="flex flex-col gap-1">
         <span className="text-sm text-slate-600">Notas (direcciones, contactos, horarios)</span>
-        <textarea name="notas" value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={1000} rows={3} className="rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <textarea name="notas" value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={1000} rows={3} className="rounded-lg border border-borde-campo px-3 py-2 text-base" />
       </label>
 
       {(cambioPrecio || quitaConPagos || motivo !== "") && (

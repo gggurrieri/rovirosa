@@ -19,7 +19,7 @@ export default async function Seguridad({ searchParams }: PageProps<"/mas/seguri
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-2xl">
-      <Link href="/mas" className="text-base font-medium text-sky-700">
+      <Link href="/mas" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Más
       </Link>
       <h1 className="text-2xl font-bold">Face ID y bloqueo</h1>

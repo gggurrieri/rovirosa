@@ -30,7 +30,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-4xl">
-      <Link href="/clientes" className="text-base font-medium text-sky-700">
+      <Link href="/clientes" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Clientes
       </Link>
       {guardado && (
@@ -41,24 +41,24 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
 
       <section className="rounded-2xl bg-white p-5 shadow-sm">
         <h1 className="text-2xl font-bold break-words">
-          {c.nombre} {!c.activo && <span className="text-base font-normal text-slate-500">(inactivo)</span>}
+          {c.nombre} {!c.activo && <span className="text-base font-normal text-slate-600">(inactivo)</span>}
         </h1>
         <p className="mt-1 text-base text-slate-600">{[c.ciudad, c.whatsapp && `WhatsApp ${c.whatsapp}`].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>
         <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
           <div>
-            <dt className="text-slate-500">Debe</dt>
+            <dt className="text-slate-600">Debe</dt>
             <dd className="text-lg font-bold tabular-nums">
               <Montos montos={c.saldo} />
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Vencido</dt>
+            <dt className="text-slate-600">Vencido</dt>
             <dd className={`text-lg font-bold tabular-nums ${tieneMonto(c.vencido) ? "text-red-700" : ""}`}>
               <Montos montos={c.vencido} />
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">A favor</dt>
+            <dt className="text-slate-600">A favor</dt>
             <dd className="text-lg font-bold tabular-nums">
               <Montos montos={c.aFavor} />
             </dd>
@@ -68,7 +68,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700">
             <span>Toca:</span>
             <ChipEtapa etapa={cobranza.etapa} />
-            <span className="text-slate-500">(debe desde hace {cobranza.dias} días)</span>
+            <span className="text-slate-600">(debe desde hace {cobranza.dias} días)</span>
             {cobranza.etapa === 3 && <BotonYaLlame clienteId={c.id} />}
           </div>
         )}
@@ -86,13 +86,13 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
               <div className="lg:w-72">
                 <BotonRecordar clienteId={c.id} grande />
               </div>
-              <Link href={`/cobros/nuevo?cliente=${c.id}`} className="flex h-12 items-center justify-center rounded-xl border border-slate-300 px-5 text-base font-medium">
+              <Link href={`/cobros/nuevo?cliente=${c.id}`} className="flex h-12 items-center justify-center rounded-xl border border-borde-campo px-5 text-base font-medium">
                 Registrar pago
               </Link>
             </>
           )}
           {tieneMonto(c.aFavor) && (
-            <Link href={`/cobros/usar?cliente=${c.id}`} className="flex h-12 items-center justify-center rounded-xl border border-slate-300 px-5 text-base font-medium">
+            <Link href={`/cobros/usar?cliente=${c.id}`} className="flex h-12 items-center justify-center rounded-xl border border-borde-campo px-5 text-base font-medium">
               Usar saldo a favor
             </Link>
           )}
@@ -110,7 +110,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
                 <li key={a.item_id}>
                   <Link href={`/viajes/${a.viaje_id}`} className="block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm text-slate-500">
+                      <p className="text-sm text-slate-600">
                         <span className="font-semibold text-slate-700">#{a.viaje_numero}</span> · {formatearFecha(a.fecha_salida)}
                       </p>
                       <ChipEstado estado={a.estado_viaje} />
@@ -142,7 +142,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
                 {pagos.map((p) => (
                   <li key={p.id} className="flex items-baseline justify-between gap-3 py-3 text-base">
                     <span>{formatearFecha(p.fecha)}</span>
-                    <span className={`tabular-nums ${p.anulado_en ? "text-slate-400 line-through" : "font-semibold"}`}>{formatearPlata(p.monto_centavos, p.moneda)}</span>
+                    <span className={`tabular-nums ${p.anulado_en ? "text-slate-600 line-through" : "font-semibold"}`}>{formatearPlata(p.monto_centavos, p.moneda)}</span>
                   </li>
                 ))}
               </ul>

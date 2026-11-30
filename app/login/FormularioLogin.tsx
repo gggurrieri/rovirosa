@@ -20,7 +20,7 @@ export function FormularioLogin() {
           autoCapitalize="none"
           required
           defaultValue={estado.email}
-          className="h-14 rounded-xl border border-slate-300 bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+          className="h-14 rounded-xl border border-borde-campo bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
         />
       </label>
 
@@ -31,7 +31,7 @@ export function FormularioLogin() {
           type="password"
           autoComplete="current-password"
           required
-          className="h-14 rounded-xl border border-slate-300 bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+          className="h-14 rounded-xl border border-borde-campo bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
         />
       </label>
 
