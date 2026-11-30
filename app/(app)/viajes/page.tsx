@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Boton, EstadoVacio } from "@/components/ui";
 import { ChipEstado } from "@/components/ChipEstado";
 import { Montos } from "@/components/Montos";
 import { buscarViajes, opcionesFiltros } from "@/lib/datos-grilla";
@@ -68,18 +69,19 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
       )}
 
       {total === 0 ? (
-        <div className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">
-          {hayFiltros ? (
-            <>
-              No hay viajes con esos filtros.{" "}
-              <Link href="/viajes" className="font-medium text-sky-700 underline">
+        hayFiltros ? (
+          <EstadoVacio
+            icono="🔎"
+            texto="No hay viajes con esos filtros."
+            accion={
+              <Boton href="/viajes" variante="secundario">
                 Limpiar filtros
-              </Link>
-            </>
-          ) : (
-            "Todavía no hay viajes cargados."
-          )}
-        </div>
+              </Boton>
+            }
+          />
+        ) : (
+          <EstadoVacio icono="🚚" texto="Todavía no hay viajes cargados. Cargá el primero y aparece acá." accion={<Boton href="/viajes/nuevo">Nuevo viaje</Boton>} />
+        )
       ) : (
         <>
           <Tarjetas filas={filas} />
@@ -187,6 +189,8 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
               <td className="px-3 py-3 whitespace-nowrap tabular-nums">{formatearFecha(v.fecha_salida)}</td>
               <td className="min-w-52 px-3 py-3">
                 {v.origen} → {v.destino}
+                {/* Hasta 1536 px no entra la columna Clientes: van debajo de la ruta */}
+                {v.clientes && <span className="block w-0 min-w-full truncate text-sm text-tinta-3 2xl:hidden" title={v.clientes}>{v.clientes}</span>}
               </td>
               <td className="px-3 py-3 whitespace-nowrap">{v.unidad ?? "—"}</td>
               <td className="hidden px-3 py-3 whitespace-nowrap 2xl:table-cell">{v.chofer ?? "—"}</td>

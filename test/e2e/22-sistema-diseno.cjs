@@ -43,6 +43,22 @@ const chicos = (page) =>
     c.ok(problemas.length === 0, `${ruta}: todo lo tocable mide 44 px o más a 375 px ${problemas.join(", ")}`);
   }
   c.ok(cel.errores.length === 0, `Sin errores de JavaScript ${cel.errores.join(" ")}`);
+
+  // Oficina (1280 px): Viaje nuevo en dos columnas con "Guardar" a la vista; Configuración agrupada
+  const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
+  await c.entrar(pc, "dueno@demo.com");
+  await pc.goto(`${c.APP}/viajes/nuevo`);
+  await pc.waitForSelector("text=Autos");
+  const ruta = await pc.locator("h2:text('Ruta')").boundingBox();
+  const autos = await pc.locator("h2:text('Autos')").boundingBox();
+  c.ok(autos.x > ruta.x + 300 && Math.abs(autos.y - ruta.y) < 20, "Viaje nuevo a 1280 px: datos del viaje a la izquierda y autos a la derecha");
+  const guardar = await pc.locator("button:has-text('Guardar viaje')").boundingBox();
+  c.ok(guardar.y + guardar.height <= 900, `"Guardar viaje" se ve sin bajar (${Math.round(guardar.y)} px)`);
+  await pc.screenshot({ path: `${c.CAPTURAS}/oficina-viaje-nuevo.png` });
+  await pc.goto(`${c.APP}/configuracion`);
+  await c.texto(pc);
+  await pc.screenshot({ path: `${c.CAPTURAS}/oficina-configuracion.png` });
+  c.ok(pc.errores.length === 0, `Sin errores de JavaScript ${pc.errores.join(" ")}`);
   await navegador.close();
   c.terminar();
 })();

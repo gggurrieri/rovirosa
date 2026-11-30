@@ -11,7 +11,7 @@ export default async function NuevoViaje({ searchParams }: PageProps<"/viajes/nu
   const opciones = await obtenerOpcionesViaje();
   const lugaresUsados = [...new Set([...opciones.tarifas, ...opciones.agenda].flatMap((x) => [x.origen, x.destino]))];
   return (
-    <div className="flex flex-col gap-4 lg:max-w-3xl">
+    <div className="flex flex-col gap-4 lg:max-w-6xl">
       <h1 className="text-2xl font-bold">Nuevo viaje</h1>
       {/* Un id nuevo cada vez que se abre: un doble envío no crea dos viajes. */}
       <FormularioViaje
