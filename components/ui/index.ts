@@ -8,5 +8,6 @@ export { EncabezadoPagina, LinkVolver } from "./EncabezadoPagina";
 export { Esqueleto } from "./Esqueleto";
 export { EstadoVacio } from "./EstadoVacio";
 export { ListaDatos } from "./ListaDatos";
+export { GrupoMenu, ItemMenu } from "./ListaMenu";
 export { Opciones } from "./Opciones";
 export { Tarjeta } from "./Tarjeta";
