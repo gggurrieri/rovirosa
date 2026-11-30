@@ -138,6 +138,7 @@ Cada cambio de base viene en un archivo nuevo dentro de `supabase/migrations/`, 
 | `20261209000000_bloqueo_inactividad.sql` | Face ID: minutos sin uso antes de volver a pedir Face ID, por empresa y por rol (por defecto 5 el dueño y 30 administración; 0 = nunca). Las llaves las guarda Supabase Auth |
 | `20261210000000_constancias.sql` | Constancia de entrega con firma: link secreto para el chofer (vence 3 días después de la llegada, se puede anular), constancias por parada y cliente con nombre, DNI y firma, y link secreto del PDF para el cliente. Sin precios |
 | `20261211000000_exportacion.sql` | Exportar todos los datos (solo el dueño): la auditoría deja de guardar tokens y limpia los que tenía, vistas de exportación sin firma, tokens ni emails, y `registrar_exportacion()` (queda en el historial, hasta 10 por hora) |
+| `20261212000000_constancias_sin_firma.sql` | La firma de una constancia ya no se puede leer por la API (ni el dueño ni el administrativo): solo la usa el PDF, adentro de su función |
 
 Para aplicar una (sirve desde el celular):
 
