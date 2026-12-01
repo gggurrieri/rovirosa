@@ -15,7 +15,10 @@ export function BotonAccionRapida({
   mes,
   texto,
   variante = "principal",
+  clase,
 }: {
+  /** Estilo propio (la muestra de diseño): reemplaza al de la app. */
+  clase?: string;
   viajeId: string;
   numero: number;
   desde: string;
@@ -36,9 +39,10 @@ export function BotonAccionRapida({
         type="submit"
         disabled={enviando}
         className={
-          variante === "principal"
+          clase ??
+          (variante === "principal"
             ? claseBoton({ tamano: "accion", ancho: true })
-            : claseBoton({ variante: "texto", tamano: "compacto" })
+            : claseBoton({ variante: "texto", tamano: "compacto" }))
         }
       >
         {enviando ? "Guardando…" : texto}
