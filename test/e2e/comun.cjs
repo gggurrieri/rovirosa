@@ -47,7 +47,7 @@ async function nuevaPagina(navegador, { ancho = 375 } = {}) {
   const esperarUrl = page.waitForURL.bind(page);
   page.waitForURL = async (...args) => {
     await esperarUrl(...args);
-    await page.waitForSelector("[data-cargando-pantalla]", { state: "detached", timeout: 15000 });
+    await pantallaLista(page);
   };
   page.errores = [];
   page.on("pageerror", (e) => page.errores.push(e.message));
@@ -68,7 +68,17 @@ async function entrar(page, email, password = "demo1234") {
 }
 
 /** Texto visible de la pantalla, esperando a que no quede ningún "Cargando". */
+/**
+ * Espera a que la pantalla termine de llegar: sin pedidos en curso y sin esqueleto de carga.
+ * (En la CI, más lenta, la dirección cambia un instante antes de que se monte el esqueleto.)
+ */
+async function pantallaLista(page) {
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await page.waitForSelector("[data-cargando-pantalla]", { state: "detached", timeout: 15000 });
+}
+
 async function texto(page) {
+  await pantallaLista(page);
   await page.waitForFunction(() => !document.querySelector("[aria-busy=true]"), null, { timeout: 15000 });
   return (await page.locator("main").innerText()).replace(/\s+/g, " ");
 }
