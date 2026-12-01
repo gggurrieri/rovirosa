@@ -30,7 +30,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </div>
         <script
           dangerouslySetInnerHTML={{
-            __html: `addEventListener("DOMContentLoaded",function(){document.documentElement.dataset.cargada="1"})`,
+            // El toque se ve al instante: Safari del iPhone no pinta el estado "presionado" (:active) de
+            // botones y links si la página no escucha toques.
+            __html: `addEventListener("DOMContentLoaded",function(){document.documentElement.dataset.cargada="1"});addEventListener("touchstart",function(){},{passive:true})`,
           }}
         />
         {children}

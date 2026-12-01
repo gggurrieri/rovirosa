@@ -54,6 +54,7 @@ export default async function Mas() {
         {perfil && <ItemMenu href="/mas/seguridad" icono="🔐" titulo="Face ID y bloqueo" detalle="Entrar sin contraseña" />}
         {gestiona && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}
         <EnlaceInstalar />
+        {perfil && <ItemMenu href="/mas/diagnostico" icono="⏱️" titulo="Velocidad" detalle="Si la app anda lenta, medila" />}
       </GrupoMenu>
 
       <form action={cerrarSesion} className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">

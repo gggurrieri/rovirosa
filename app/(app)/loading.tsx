@@ -1,10 +1,15 @@
+import { Esqueleto } from "@/components/ui";
+
+/**
+ * Mientras el servidor arma la pantalla: el cambio se ve apenas tocás y los datos llegan después.
+ * Cada carpeta con pantallas tiene su loading.tsx (reexporta este): así también las pantallas
+ * internas (Registrar pago, Nuevo viaje, el detalle de un viaje) responden al toque y se pueden
+ * precargar cuando el botón aparece en pantalla.
+ */
 export default function Cargando() {
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Cargando">
-      <div className="h-8 w-32 animate-pulse rounded-lg bg-slate-200" />
-      {[1, 2, 3].map((n) => (
-        <div key={n} className="h-28 animate-pulse rounded-2xl bg-slate-200" />
-      ))}
+    <div data-cargando-pantalla>
+      <Esqueleto />
     </div>
   );
 }
