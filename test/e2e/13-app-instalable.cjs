@@ -50,9 +50,8 @@ const pedir = (ruta) => fetch(`${c.APP}${ruta}`, { redirect: "manual" }); // sin
   await page.screenshot({ path: `${c.CAPTURAS}/s1-sin-conexion.png`, fullPage: true });
   await page.context().setOffline(false);
 
-  // Más → Instalá la app (en una compu: instrucciones de Chrome)
-  await page.goto(`${c.APP}/mas`);
-  await Promise.all([page.waitForURL(/\/mas\/instalar$/), page.click("main a:has-text('Instalá la app')")]);
+  // Instalá la app (en una compu: instrucciones de Chrome)
+  await page.goto(`${c.APP}/mas/instalar`); // por link: no está en el menú Más
   const t = await c.texto(page);
   c.ok(t.includes("Instalar app") || t.includes("Instalar TrakRoad"), "Instalá la app explica cómo instalarla");
   c.ok(await c.sinScrollHorizontal(page), "Instalá la app sin scroll horizontal a 375 px");

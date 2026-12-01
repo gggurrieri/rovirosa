@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { cerrarSesion } from "@/app/login/actions";
-import { EnlaceInstalar } from "@/components/EnlaceInstalar";
 import { GrupoMenu, ItemMenu } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
 import { NOMBRE_ROL } from "@/lib/usuarios";
@@ -11,6 +9,8 @@ export const metadata: Metadata = { title: "Más · TrakRoad" };
 /**
  * Más: opciones agrupadas (como la Configuración del celular), lo más usado primero.
  * Clientes y Configuración ya están en el menú lateral de la computadora: acá solo en el celular.
+ * Instalar la app (/mas/instalar), Velocidad (/mas/diagnostico) y el sistema de diseño (/diseno)
+ * no están en el menú: son herramientas de soporte y del equipo, se llega con el link.
  */
 export default async function Mas() {
   const { email, perfil } = await obtenerSesion();
@@ -53,8 +53,6 @@ export default async function Mas() {
       <GrupoMenu titulo="Tu celular">
         {perfil && <ItemMenu href="/mas/seguridad" icono="🔐" titulo="Face ID y bloqueo" detalle="Entrar sin contraseña" />}
         {gestiona && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}
-        <EnlaceInstalar />
-        {perfil && <ItemMenu href="/mas/diagnostico" icono="⏱️" titulo="Velocidad" detalle="Si la app anda lenta, medila" />}
       </GrupoMenu>
 
       <form action={cerrarSesion} className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">
@@ -62,10 +60,6 @@ export default async function Mas() {
           Cerrar sesión
         </button>
       </form>
-
-      <Link href="/diseno" className="inline-flex min-h-toque items-center self-center text-sm text-tinta-3 underline">
-        Sistema de diseño (para el equipo)
-      </Link>
     </div>
   );
 }

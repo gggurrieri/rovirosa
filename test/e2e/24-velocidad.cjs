@@ -21,9 +21,11 @@ const c = require("./comun.cjs");
   c.ok(true, "Después llega la pantalla completa");
   await cel.unroute("**/cobros/nuevo**");
 
-  // 2. Más → Velocidad: pasos del servidor y la red del celular
+  // 2. Velocidad (por link, no está en el menú): pasos del servidor y la red del celular
   await cel.goto(`${c.APP}/mas`);
-  await Promise.all([cel.waitForURL(/\/mas\/diagnostico$/), cel.click("a:has-text('Velocidad')")]);
+  const menu = await c.texto(cel);
+  c.ok(!menu.includes("Velocidad") && !menu.includes("Instalá la app") && !menu.includes("Sistema de diseño"), "Más no muestra Velocidad, Instalá la app ni Sistema de diseño (son de soporte)");
+  await cel.goto(`${c.APP}/mas/diagnostico`);
   await cel.waitForSelector("text=Total en el servidor");
   const texto = await cel.locator("main").innerText();
   c.ok(/Verificar la sesión\s+\d+ ms/.test(texto) && /Total en el servidor\s+\d+ ms/.test(texto) && texto.includes("Región del servidor") && /Otra consulta \(conexión ya abierta\)\s+\d+ ms/.test(texto), "Velocidad muestra cada paso del servidor en ms");
