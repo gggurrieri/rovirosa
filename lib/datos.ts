@@ -55,9 +55,37 @@ export type Acceso = "activo" | "desactivado" | "sin_invitacion" | "sin_confirma
  * tomar una invitación pendiente para su email (primer ingreso de un invitado);
  * si no hay, perfil = null y "acceso" dice por qué.
  */
+/** El "sub" (id de usuario) de un token, sin verificar la firma: solo para adelantar una consulta. */
+export function subSinVerificar(token: string | undefined): string | undefined {
+  try {
+    const sub = JSON.parse(Buffer.from(token?.split(".")[1] ?? "", "base64url").toString("utf8")).sub;
+    return typeof sub === "string" && /^[0-9a-f-]{36}$/.test(sub) ? sub : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+type ClienteServidor = Awaited<ReturnType<typeof crearClienteServidor>>;
+
+async function leerFilaPerfil(supabase: ClienteServidor, userId: string, soloActivo = false) {
+  const consulta = supabase.from("perfiles").select("nombre, rol, empresa_id, empresas(nombre, bloqueo_minutos_dueno, bloqueo_minutos_administrativo)").eq("user_id", userId);
+  const { data: fila, error } = await (soloActivo ? consulta.eq("activo", true) : consulta).maybeSingle();
+  if (error) fallo("tu perfil", error);
+  return fila;
+}
+
 export const obtenerSesion = cache(async () => {
   const supabase = await crearClienteServidor();
-  const { data } = await supabase.auth.getClaims();
+  // Velocidad: la verificación de la sesión y la lectura del perfil salen juntas (la base está
+  // lejos del servidor y cada pedido es una ida y vuelta). Para pedir el perfil se usa el id de la
+  // cookie *sin verificar*; si no coincide con el verificado, ese perfil se descarta. Igual RLS solo
+  // devuelve filas a un token válido.
+  const { data: guardada } = await supabase.auth.getSession();
+  const idSinVerificar = subSinVerificar(guardada.session?.access_token);
+  const [{ data }, adelantado] = await Promise.all([
+    supabase.auth.getClaims(),
+    idSinVerificar ? leerFilaPerfil(supabase, idSinVerificar) : Promise.resolve(null),
+  ]);
   const userId = data?.claims?.sub;
   if (!userId) redirect("/login");
   const email = (data?.claims?.email as string | undefined) ?? "";
@@ -66,9 +94,7 @@ export const obtenerSesion = cache(async () => {
   // una consulta idéntica dentro de la misma carga de página, y después de aceptar la
   // invitación hay que leer el perfil recién creado, no el "sin perfil" de antes.
   const leerPerfil = async (otraVez = false): Promise<Perfil | null> => {
-    const consulta = supabase.from("perfiles").select("nombre, rol, empresa_id, empresas(nombre, bloqueo_minutos_dueno, bloqueo_minutos_administrativo)").eq("user_id", userId);
-    const { data: fila, error } = await (otraVez ? consulta.eq("activo", true) : consulta).maybeSingle();
-    if (error) fallo("tu perfil", error);
+    const fila = !otraVez && idSinVerificar === userId ? await adelantado : await leerFilaPerfil(supabase, userId, otraVez);
     return fila
       ? {
           nombre: fila.nombre,

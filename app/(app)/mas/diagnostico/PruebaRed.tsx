@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Boton, Tarjeta } from "@/components/ui";
 
-type Resultado = { red: number; servidor: number; navegacion: number | null };
+type Resultado = { red: number; servidor: number; conDatos: number };
 
 /** Mediana de 3 intentos: un pico suelto no cambia el resultado. */
 async function mediana(fn: () => Promise<unknown>) {
@@ -25,8 +25,8 @@ export function PruebaRed() {
     setMidiendo(true);
     const red = await mediana(() => fetch(`/manifest.webmanifest?t=${Math.random()}`, { cache: "no-store" }));
     const servidor = await mediana(() => fetch("/mas/diagnostico/ping", { cache: "no-store" }));
-    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    setR({ red, servidor, navegacion: nav ? Math.round(nav.responseEnd - nav.startTime) : null });
+    const conDatos = await mediana(() => fetch(`/mas/diagnostico/ping?datos=1&t=${Math.random()}`, { cache: "no-store" }));
+    setR({ red, servidor, conDatos });
     setMidiendo(false);
   }
 
@@ -37,9 +37,7 @@ export function PruebaRed() {
         <dl className="mt-3 flex flex-col gap-2 text-base">
           <div className="flex justify-between gap-3"><dt className="text-tinta-2">Red del celular (archivo fijo)</dt><dd className="tabular-nums">{r.red} ms</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-tinta-2">Red + servidor (sin datos)</dt><dd className="tabular-nums">{r.servidor} ms</dd></div>
-          {r.navegacion !== null && (
-            <div className="flex justify-between gap-3"><dt className="text-tinta-2">Esta pantalla al abrirla</dt><dd className="tabular-nums">{r.navegacion} ms</dd></div>
-          )}
+          <div className="flex justify-between gap-3"><dt className="text-tinta-2">Red + servidor + 1 consulta</dt><dd className="tabular-nums">{r.conDatos} ms</dd></div>
         </dl>
       )}
       <Boton onClick={probar} enviando={midiendo} variante="secundario" ancho className="mt-4">

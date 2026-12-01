@@ -26,11 +26,11 @@ const c = require("./comun.cjs");
   await Promise.all([cel.waitForURL(/\/mas\/diagnostico$/), cel.click("a:has-text('Velocidad')")]);
   await cel.waitForSelector("text=Total en el servidor");
   const texto = await cel.locator("main").innerText();
-  c.ok(/Verificar la sesión\s+\d+ ms/.test(texto) && /Total en el servidor\s+\d+ ms/.test(texto) && texto.includes("Región del servidor"), "Velocidad muestra cada paso del servidor en ms");
+  c.ok(/Verificar la sesión\s+\d+ ms/.test(texto) && /Total en el servidor\s+\d+ ms/.test(texto) && texto.includes("Región del servidor") && /Otra consulta \(conexión ya abierta\)\s+\d+ ms/.test(texto), "Velocidad muestra cada paso del servidor en ms");
   await cel.click("button:has-text('Medir la red')");
   await cel.waitForSelector("text=Red + servidor (sin datos)");
   const red = await cel.locator("main").innerText();
-  c.ok(/Red del celular \(archivo fijo\)\s+\d+ ms/.test(red), "Mide la red del celular y la ida y vuelta al servidor");
+  c.ok(/Red del celular \(archivo fijo\)\s+\d+ ms/.test(red) && /Red \+ servidor \+ 1 consulta\s+\d+ ms/.test(red), "Mide la red del celular, la ida y vuelta al servidor y una consulta a la base");
   c.ok(await c.sinScrollHorizontal(cel), "Velocidad sin scroll horizontal a 375 px");
   await cel.screenshot({ path: `${c.CAPTURAS}/velocidad.png`, fullPage: true });
 
