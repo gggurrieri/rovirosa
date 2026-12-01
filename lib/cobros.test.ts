@@ -198,6 +198,56 @@ describe("resumenPorCliente", () => {
   });
 });
 
+describe("resumenPorCliente: orden sin mezclar monedas", () => {
+  const fila = (cliente_id: string, nombre: string, moneda: "ARS" | "USD", saldo: number, vencido = false) => ({
+    cliente_id,
+    cliente_nombre: nombre,
+    moneda,
+    saldo_centavos: saldo,
+    estado_cobro: "pendiente" as const,
+    vencido,
+  });
+  const ids = (filas: ReturnType<typeof fila>[]) => resumenPorCliente(filas).map((c) => c.cliente_id);
+
+  it("los centavos de dólar no se suman a los de pesos: USD 1.000 no pasa a quien debe $ 500", () => {
+    // 100.000 centavos de dólar > 50.000 centavos de peso: con la suma vieja el de dólares quedaba primero.
+    expect(ids([fila("usd", "Dólar SA", "USD", 100_000), fila("ars", "Pesos SA", "ARS", 50_000)])).toEqual(["ars", "usd"]);
+  });
+
+  it("entre los que solo deben dólares, el que más debe va primero", () => {
+    expect(ids([fila("a", "A", "USD", 100_000), fila("b", "B", "USD", 500_000)])).toEqual(["b", "a"]);
+  });
+
+  it("los vencidos siguen primero, aunque deban solo dólares", () => {
+    expect(ids([fila("pesos", "Pesos", "ARS", 90_000_000), fila("usd", "Dólar", "USD", 100_000, true)])).toEqual(["usd", "pesos"]);
+  });
+
+  it("dentro de los vencidos, también pesos antes que dólares", () => {
+    expect(ids([fila("usd", "Dólar", "USD", 900_000, true), fila("ars", "Pesos", "ARS", 1_000_000, true)])).toEqual(["ars", "usd"]);
+  });
+
+  it("deuda en las dos monedas: se compara por la parte en pesos y, si empata, por dólares", () => {
+    expect(
+      ids([
+        fila("solo", "Solo pesos", "ARS", 5_000_000),
+        fila("mixto", "Mixto", "ARS", 5_000_000),
+        fila("mixto", "Mixto", "USD", 100_000),
+      ]),
+    ).toEqual(["mixto", "solo"]);
+    expect(
+      ids([
+        fila("chico", "Chico", "ARS", 1_000_000),
+        fila("mixto", "Mixto", "ARS", 9_000_000),
+        fila("mixto", "Mixto", "USD", 100_000),
+      ]),
+    ).toEqual(["mixto", "chico"]);
+  });
+
+  it("con la misma deuda desempata por nombre", () => {
+    expect(ids([fila("b", "Beta", "ARS", 1_000_000), fila("a", "Alfa", "ARS", 1_000_000)])).toEqual(["a", "b"]);
+  });
+});
+
 describe("vistaQuienDebe (pestañas Vencidos / Todos)", () => {
   const cliente = (id: string, vencido: number) => ({
     cliente_id: id,

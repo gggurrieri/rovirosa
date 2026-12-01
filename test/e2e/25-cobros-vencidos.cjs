@@ -55,7 +55,22 @@ const pestana = (page) => page.locator("nav[aria-label='Qué clientes ver'] [ari
     c.sql(`update empresas set dias_vencimiento = ${Number(plazo)} where nombre = 'Rovirosa (demo)'`);
   }
 
-  // 6. En la compu, lo mismo
+  // 6. Pesos y dólares no se mezclan: quien debe en dólares va después de todos los que deben pesos
+  c.sql("update empresas set dias_vencimiento = 3650 where nombre = 'Rovirosa (demo)'"); // todos al día: solo cuenta la moneda
+  const ids = c.sql("select string_agg(id::text, ',') from v_items_saldo where cliente_nombre like 'Juan Pérez%' and saldo_centavos > 0");
+  const enLista = ids.split(",").map((x) => `'${x}'`).join(",");
+  c.sql(`update items_viaje set moneda = 'USD' where id in (${enLista})`);
+  try {
+    await cel.goto(`${c.APP}/cobros?ver=todos`);
+    await c.texto(cel);
+    const nombres = await tarjetas(cel).evaluateAll((els) => els.map((e) => e.querySelector("p")?.textContent ?? ""));
+    c.ok(nombres.length === todos && nombres.at(-1).startsWith("Juan Pérez"), `Quien debe en dólares queda último (${nombres.map((n) => n.split(" ")[0]).join(" > ")})`);
+  } finally {
+    c.sql(`update items_viaje set moneda = 'ARS' where id in (${enLista})`);
+    c.sql(`update empresas set dias_vencimiento = ${Number(plazo)} where nombre = 'Rovirosa (demo)'`);
+  }
+
+  // 7. En la compu, lo mismo
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(pc, "dueno@demo.com");
   await pc.goto(`${c.APP}/cobros`);

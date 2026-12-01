@@ -149,7 +149,9 @@ export type ResumenCliente = {
   autos: number;
 };
 
-/** Quién debe y cuánto: primero los que tienen algo vencido, después por deuda. */
+const tieneVencido = (c: Pick<ResumenCliente, "vencido">) => Object.values(c.vencido).some((v) => (v ?? 0) > 0);
+
+/** Quién debe y cuánto: primero los que tienen algo vencido, después los que deben pesos y al final los que solo deben dólares; en cada grupo, de más a menos. */
 export function resumenPorCliente(filas: FilaSaldoCliente[]): ResumenCliente[] {
   const clientes = new Map<string, ResumenCliente>();
   for (const fila of filas) {
@@ -169,11 +171,16 @@ export function resumenPorCliente(filas: FilaSaldoCliente[]): ResumenCliente[] {
     }
   }
 
-  const total = (m: Montos) => (m.ARS ?? 0) + (m.USD ?? 0);
+  // Los centavos de pesos y de dólares no se suman (no hay cotización cargada): primero los
+  // vencidos, después los que deben pesos (de más a menos), después los que solo deben dólares.
+  const enPesos = (c: ResumenCliente) => c.deuda.ARS ?? 0;
+  const enDolares = (c: ResumenCliente) => c.deuda.USD ?? 0;
   return [...clientes.values()].sort(
     (a, b) =>
-      Number(total(b.vencido) > 0) - Number(total(a.vencido) > 0) ||
-      total(b.deuda) - total(a.deuda) ||
+      Number(tieneVencido(b)) - Number(tieneVencido(a)) ||
+      Number(enPesos(b) > 0) - Number(enPesos(a) > 0) ||
+      enPesos(b) - enPesos(a) ||
+      enDolares(b) - enDolares(a) ||
       a.nombre.localeCompare(b.nombre, "es"),
   );
 }
@@ -187,7 +194,6 @@ export type PestanaCobros = "vencidos" | "todos";
 /** Cuántos clientes se muestran antes de "Ver los N restantes". */
 export const TOPE_QUIEN_DEBE = 10;
 
-const tieneVencido = (c: Pick<ResumenCliente, "vencido">) => Object.values(c.vencido).some((v) => (v ?? 0) > 0);
 
 /**
  * Qué muestra "Quién me debe". Sin pestaña elegida, arranca en lo vencido (lo urgente para
