@@ -42,6 +42,13 @@ async function nuevaPagina(navegador, { ancho = 375 } = {}) {
     locale: "es-AR",
   });
   const page = await ctx.newPage();
+  // Cada pantalla muestra primero un esqueleto de carga (loading.tsx): después de cambiar de
+  // dirección, las pruebas esperan el contenido de verdad antes de leerlo.
+  const esperarUrl = page.waitForURL.bind(page);
+  page.waitForURL = async (...args) => {
+    await esperarUrl(...args);
+    await page.waitForSelector("[data-cargando-pantalla]", { state: "detached", timeout: 15000 });
+  };
   page.errores = [];
   page.on("pageerror", (e) => page.errores.push(e.message));
   return page;

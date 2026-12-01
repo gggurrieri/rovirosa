@@ -7,5 +7,9 @@ import { Esqueleto } from "@/components/ui";
  * precargar cuando el botón aparece en pantalla.
  */
 export default function Cargando() {
-  return <Esqueleto />;
+  return (
+    <div data-cargando-pantalla>
+      <Esqueleto />
+    </div>
+  );
 }
