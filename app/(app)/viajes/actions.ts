@@ -34,6 +34,8 @@ const datosViaje = z.object({
         modelo: z.string().max(80),
         precio: z.string().max(40),
         entrega: z.string().max(200).optional(),
+        fecha_deseada: z.string().max(10).optional(),
+        flexibilidad: z.number().optional(),
       }),
     )
     .max(20),
@@ -123,6 +125,8 @@ const auto = z.object({
   modelo: z.string().max(80),
   precio: z.string().max(40),
   entrega: z.string().max(200).optional(),
+  fecha_deseada: z.string().max(10).optional(),
+  flexibilidad: z.number().optional(),
 });
 const datosEdicion = z.object({
   viaje_id: z.guid(),
@@ -137,6 +141,7 @@ const datosEdicion = z.object({
   notas: z.string().max(1000),
   precios: z.record(z.guid(), z.string().max(40)),
   entregas: z.record(z.guid(), z.string().max(200)).optional(),
+  pedidos: z.record(z.guid(), z.object({ fecha_deseada: z.string().max(10), flexibilidad: z.number() })).optional(),
   quitar: z.array(z.guid()).max(20),
   anticipos: z.record(z.guid(), z.enum(["sena", "a_favor"])).optional(),
   agregar: z.array(auto).max(20),

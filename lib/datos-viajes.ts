@@ -110,6 +110,9 @@ export type AutoDelViaje = {
   fecha_entrega: string | null;
   /** "Se entrega en" (null = el destino del viaje). */
   entrega: string | null;
+  /** Fecha que pidió el cliente y su margen en días. */
+  fecha_deseada: string | null;
+  flexibilidad: number;
 };
 
 export type DetalleViaje = {
@@ -141,12 +144,15 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
       .select("id, cliente_id, cliente_nombre, vehiculo, moneda, precio_centavos, cobrado_centavos, saldo_centavos, estado_cobro, vencido, fecha_entrega")
       .eq("viaje_id", id)
       .order("cliente_nombre"),
-    supabase.from("items_viaje").select("id, entrega_direccion").eq("viaje_id", id),
+    supabase.from("items_viaje").select("id, entrega_direccion, fecha_deseada, flexibilidad_dias").eq("viaje_id", id),
   ]);
   if (viaje.error) fallo("el viaje", viaje.error);
   if (autos.error) fallo("los autos del viaje", autos.error);
   if (entregas.error) fallo("dónde se entrega cada auto", entregas.error);
   const entregaDe = new Map((entregas.data ?? []).map((e) => [e.id as string, (e.entrega_direccion as string | null) ?? null]));
+  const pedidoDe = new Map(
+    (entregas.data ?? []).map((e) => [e.id as string, { fecha_deseada: (e.fecha_deseada as string | null) ?? null, flexibilidad: Number(e.flexibilidad_dias ?? 0) }]),
+  );
   if (!viaje.data) return null;
 
   const v = viaje.data;
@@ -176,6 +182,8 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
       vencido: a.vencido === true,
       fecha_entrega: a.fecha_entrega,
       entrega: entregaDe.get(a.id) ?? null,
+      fecha_deseada: pedidoDe.get(a.id)?.fecha_deseada ?? null,
+      flexibilidad: pedidoDe.get(a.id)?.flexibilidad ?? 0,
     })),
   };
 }
@@ -212,6 +220,8 @@ export function viajeOriginal(v: DetalleViaje): ViajeOriginal {
         precio_centavos: a.precio_centavos,
         cobrado_centavos: a.cobrado_centavos,
         entrega: a.entrega,
+        fecha_deseada: a.fecha_deseada,
+        flexibilidad: a.flexibilidad,
       })),
   };
 }

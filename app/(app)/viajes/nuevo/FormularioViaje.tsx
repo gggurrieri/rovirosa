@@ -4,8 +4,9 @@ import { BarraAcciones, Boton, ErrorFormulario, estiloCampo } from "@/components
 import { useActionState, useState } from "react";
 import type { OpcionesViaje, Vehiculo } from "@/lib/datos-viajes";
 import { formatearPlata, type Moneda } from "@/lib/formato";
-import { type AutoBorrador, armarViaje, avisosDisponibilidad, clientesParecidos } from "@/lib/viajes";
+import { type AutoBorrador, armarViaje, avisosDisponibilidad, avisosFechaPedida, clientesParecidos } from "@/lib/viajes";
 import { CampoEntrega } from "@/components/CampoEntrega";
+import { CampoPedido } from "@/components/CampoPedido";
 import { CampoLugar } from "@/components/CampoLugar";
 import { crearViaje, type EstadoFormulario } from "../actions";
 
@@ -91,7 +92,7 @@ export function FormularioViaje({
     capacidad: unidad?.capacidad_autos ?? null,
     chofer_id: choferId,
     notas,
-    autos: autos.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega }) => ({
+    autos: autos.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad }) => ({
       cliente_id,
       cliente_nuevo,
       vehiculo_id,
@@ -99,6 +100,8 @@ export function FormularioViaje({
       modelo,
       precio,
       entrega,
+      fecha_deseada,
+      flexibilidad,
     })),
   };
   const armado = armarViaje(borrador);
@@ -116,6 +119,15 @@ export function FormularioViaje({
         opciones.bloqueos,
       )
     : [];
+  // Fuera de lo que pidió algún cliente: avisa, no bloquea.
+  const avisosPedido = avisosFechaPedida(
+    fechaSalida,
+    autos.map((a, i) => ({
+      cliente: clientes.find((c) => c.id === a.cliente_id)?.nombre ?? (a.cliente_nuevo?.nombre.trim() || `El cliente del auto ${i + 1}`),
+      fecha_deseada: a.fecha_deseada,
+      flexibilidad: a.flexibilidad,
+    })),
+  );
   const lleno = unidad !== null && autos.length >= unidad.capacidad_autos;
   const necesitaConfirmar = armado.ok && armado.autosEnCero > 0;
   const puedeGuardar = armado.ok && (!necesitaConfirmar || confirmarCero) && !enviando;
@@ -249,6 +261,11 @@ export function FormularioViaje({
             onCambiar={(cambios) => cambiarAuto(a.key, cambios)}
             onQuitar={autos.length > 1 ? () => setAutos((lista) => lista.filter((x) => x.key !== a.key)) : null}
           />
+        ))}
+        {avisosPedido.map((aviso) => (
+          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+            ⚠️ {aviso} Podés guardar igual.
+          </p>
         ))}
         <button
           type="button"
@@ -472,6 +489,7 @@ export function TarjetaAuto({
         />
       </label>
       <CampoEntrega numero={numero} valor={auto.entrega ?? ""} onCambiar={(entrega) => onCambiar({ entrega })} />
+      <CampoPedido numero={numero} fecha={auto.fecha_deseada ?? ""} flexibilidad={auto.flexibilidad ?? 0} onCambiar={onCambiar} />
     </div>
   );
 }
