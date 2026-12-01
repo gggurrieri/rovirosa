@@ -104,8 +104,8 @@ const c = require("./comun.cjs");
   c.ok(await page.locator("button:has-text('Camioneta está completo')").isDisabled(), "Camioneta: no deja agregar un segundo auto");
   await guardar();
   const viajeAna = idDeLaUrl();
-  await page.goto(`${c.APP}/cobros`);
-  c.ok((await c.texto(page)).includes("Ana Nueva $ 500.000"), "El cliente nuevo aparece en Quién me debe");
+  await page.goto(`${c.APP}/cobros?ver=todos`); // recién cargado: todavía no venció
+  c.ok((await c.texto(page)).includes("Ana Nueva $ 500.000"), "El cliente nuevo aparece en Quién me debe (pestaña Todos)");
 
   // Avisos de unidad ocupada o bloqueada, y precio $ 0
   await page.goto(`${c.APP}/viajes/nuevo`);

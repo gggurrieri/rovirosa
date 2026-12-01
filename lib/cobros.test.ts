@@ -6,6 +6,7 @@ import {
   parsearPlata,
   resumenPorCliente,
   validarAplicaciones,
+  vistaQuienDebe,
 } from "./cobros";
 
 // Deuda de Concesionaria Norte en el seed: dos autos vencidos.
@@ -194,5 +195,64 @@ describe("resumenPorCliente", () => {
     ]);
     expect(resumen.map((c) => c.cliente_id)).toEqual(["n", "a"]);
     expect(resumen[0]).toMatchObject({ nombre: "Norte", deuda: { ARS: 270_000_000 }, vencido: { ARS: 270_000_000 }, autos: 2 });
+  });
+});
+
+describe("vistaQuienDebe (pestañas Vencidos / Todos)", () => {
+  const cliente = (id: string, vencido: number) => ({
+    cliente_id: id,
+    nombre: id,
+    deuda: { ARS: 1_000_000 + vencido },
+    vencido: vencido ? { ARS: vencido } : {},
+    autos: 1,
+  });
+  const conVencidos = [cliente("v1", 500), cliente("v2", 300), cliente("t1", 0), cliente("t2", 0)];
+
+  it("sin elegir pestaña arranca en Vencidos si hay algo vencido", () => {
+    const v = vistaQuienDebe(conVencidos, undefined, undefined);
+    expect(v.pestana).toBe("vencidos");
+    expect(v.lista.map((c) => c.cliente_id)).toEqual(["v1", "v2"]);
+    expect(v.cantidad).toEqual({ vencidos: 2, todos: 4 });
+    expect(v.restantes).toBe(0);
+  });
+
+  it("sin nada vencido arranca en Todos", () => {
+    const v = vistaQuienDebe([cliente("t1", 0)], undefined, undefined);
+    expect(v.pestana).toBe("todos");
+    expect(v.cantidad.vencidos).toBe(0);
+  });
+
+  it("respeta la pestaña elegida", () => {
+    expect(vistaQuienDebe(conVencidos, "todos", undefined).lista).toHaveLength(4);
+    expect(vistaQuienDebe(conVencidos, "vencidos", undefined).lista).toHaveLength(2);
+  });
+
+  it("si piden Vencidos y no hay ninguno, muestra Todos", () => {
+    expect(vistaQuienDebe([cliente("t1", 0)], "vencidos", undefined).pestana).toBe("todos");
+  });
+
+  it("un valor raro en la dirección se ignora", () => {
+    expect(vistaQuienDebe(conVencidos, "cualquiercosa", undefined).pestana).toBe("vencidos");
+    expect(vistaQuienDebe(conVencidos, ["todos", "vencidos"], undefined).pestana).toBe("todos");
+  });
+
+  it("muestra 10 y cuenta los restantes; con 'completo' muestra todos", () => {
+    const muchos = Array.from({ length: 23 }, (_, i) => cliente(`c${i}`, 0));
+    const corta = vistaQuienDebe(muchos, "todos", undefined);
+    expect(corta.lista).toHaveLength(10);
+    expect(corta.restantes).toBe(13);
+    const completa = vistaQuienDebe(muchos, "todos", "1");
+    expect(completa.lista).toHaveLength(23);
+    expect(completa.restantes).toBe(0);
+  });
+
+  it("con justo 10 no ofrece ver más", () => {
+    const diez = Array.from({ length: 10 }, (_, i) => cliente(`c${i}`, 0));
+    expect(vistaQuienDebe(diez, "todos", undefined).restantes).toBe(0);
+  });
+
+  it("deuda en dos monedas cuenta como un solo cliente vencido", () => {
+    const mixto = { ...cliente("m", 0), vencido: { USD: 100 }, deuda: { ARS: 5, USD: 100 } };
+    expect(vistaQuienDebe([mixto], undefined, undefined).cantidad).toEqual({ vencidos: 1, todos: 1 });
   });
 });

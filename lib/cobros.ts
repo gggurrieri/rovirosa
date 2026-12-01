@@ -177,3 +177,39 @@ export function resumenPorCliente(filas: FilaSaldoCliente[]): ResumenCliente[] {
       a.nombre.localeCompare(b.nombre, "es"),
   );
 }
+
+// -----------------------------------------------------------------------------
+// Pantalla Cobros: pestañas "Vencidos" y "Todos" y tope de la lista
+// -----------------------------------------------------------------------------
+
+export type PestanaCobros = "vencidos" | "todos";
+
+/** Cuántos clientes se muestran antes de "Ver los N restantes". */
+export const TOPE_QUIEN_DEBE = 10;
+
+const tieneVencido = (c: Pick<ResumenCliente, "vencido">) => Object.values(c.vencido).some((v) => (v ?? 0) > 0);
+
+/**
+ * Qué muestra "Quién me debe". Sin pestaña elegida, arranca en lo vencido (lo urgente para
+ * reclamar); si no hay nada vencido, en todos. Lo que viene de la dirección se valida: un valor
+ * desconocido es como no haber elegido.
+ */
+export function vistaQuienDebe<C extends ResumenCliente>(
+  clientes: C[],
+  ver: string | string[] | undefined,
+  completo: string | string[] | undefined,
+) {
+  const vencidos = clientes.filter(tieneVencido);
+  const pedido = Array.isArray(ver) ? ver[0] : ver;
+  const pestana: PestanaCobros =
+    vencidos.length === 0 ? "todos" : pedido === "todos" ? "todos" : "vencidos";
+  const base = pestana === "vencidos" ? vencidos : clientes;
+  const sinTope = (Array.isArray(completo) ? completo[0] : completo) === "1";
+  const lista = sinTope ? base : base.slice(0, TOPE_QUIEN_DEBE);
+  return {
+    pestana,
+    lista,
+    restantes: base.length - lista.length,
+    cantidad: { vencidos: vencidos.length, todos: clientes.length },
+  };
+}

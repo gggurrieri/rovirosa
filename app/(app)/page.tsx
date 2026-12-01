@@ -66,7 +66,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             celular angosto o con letra ancha entra igual en un renglón, sin cortar el número. */}
         <section className="order-1 grid grid-cols-2 gap-3 lg:order-none">
           <Link
-            href="/cobros"
+            href="/cobros?ver=todos"
             className="@container min-w-0 rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50"
           >
             <p className="text-sm font-medium text-slate-600">Por cobrar</p>
@@ -75,7 +75,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             </p>
           </Link>
           <Link
-            href="/cobros"
+            href="/cobros?ver=vencidos"
             className={`@container min-w-0 rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50 ${tieneMonto(vencido) ? "border-l-4 border-red-600" : ""}`}
           >
             <p className="text-sm font-medium text-slate-600">Vencido</p>
