@@ -5,11 +5,14 @@ import { usePathname } from "next/navigation";
 import { SECCIONES } from "./BarraInferior";
 
 /** Menú de la computadora (1024 px o más). En el celular se usa la barra inferior. */
-export function MenuLateral({ empresa }: { empresa: string }) {
+export function MenuLateral({ empresa, conEtiqueta = false }: { empresa: string; conEtiqueta?: boolean }) {
   const ruta = usePathname();
   return (
     <aside className="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col bg-sky-800 text-white lg:flex">
-      <p className="px-6 py-6 text-lg font-semibold leading-tight">{empresa}</p>
+      <p className="px-6 py-6 text-lg font-semibold leading-tight">
+        {conEtiqueta && <span className="block text-sm font-normal text-sky-100">Empresa</span>}
+        {empresa}
+      </p>
       <nav aria-label="Secciones (computadora)">
         <ul className="flex flex-col gap-1 px-3">
           {SECCIONES.map(({ href, texto, icono }) => {
