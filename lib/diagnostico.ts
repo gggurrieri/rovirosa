@@ -32,6 +32,7 @@ export async function medirPantallaTipica(supabase: ClienteSupabase) {
   const sesion = await medir("Verificar la sesión", () => supabase.auth.getClaims(), (r) => (r.data?.claims ? "ok" : "sin sesión"));
   const perfil = await medir("Leer tu perfil", async () => supabase.from("perfiles").select("nombre").limit(1));
   const datos = await medir("Leer datos (como la pantalla Cobros)", async () => supabase.from("v_items_saldo").select("id", { count: "exact", head: true }));
-  const otraVez = await medir("La misma consulta otra vez", async () => supabase.from("v_items_saldo").select("id", { count: "exact", head: true }));
+  // Otra consulta distinta (Next.js reutiliza una idéntica dentro de la misma página): con la conexión ya abierta.
+  const otraVez = await medir("Otra consulta (conexión ya abierta)", async () => supabase.from("v_items_saldo").select("id", { count: "exact", head: true }).eq("vencido", true));
   return { mediciones: [sesion.m, perfil.m, datos.m, otraVez.m], total: Math.round(performance.now() - t0) };
 }
