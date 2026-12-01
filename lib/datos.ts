@@ -55,7 +55,11 @@ export type Acceso = "activo" | "desactivado" | "sin_invitacion" | "sin_confirma
  * tomar una invitación pendiente para su email (primer ingreso de un invitado);
  * si no hay, perfil = null y "acceso" dice por qué.
  */
-/** El "sub" (id de usuario) de un token, sin verificar la firma: solo para adelantar una consulta. */
+/**
+ * El "sub" (id de usuario) de un token, SIN verificar la firma: solo para adelantar una consulta
+ * cuyo resultado se descarta si no coincide con el id verificado por getClaims().
+ * NUNCA usarlo para decidir permisos ni para elegir qué datos mostrar.
+ */
 export function subSinVerificar(token: string | undefined): string | undefined {
   try {
     const sub = JSON.parse(Buffer.from(token?.split(".")[1] ?? "", "base64url").toString("utf8")).sub;
@@ -67,9 +71,10 @@ export function subSinVerificar(token: string | undefined): string | undefined {
 
 type ClienteServidor = Awaited<ReturnType<typeof crearClienteServidor>>;
 
-async function leerFilaPerfil(supabase: ClienteServidor, userId: string, soloActivo = false) {
+async function leerFilaPerfil(supabase: ClienteServidor, userId: string, soloActivo = false, tolerante = false) {
   const consulta = supabase.from("perfiles").select("nombre, rol, empresa_id, empresas(nombre, bloqueo_minutos_dueno, bloqueo_minutos_administrativo)").eq("user_id", userId);
   const { data: fila, error } = await (soloActivo ? consulta.eq("activo", true) : consulta).maybeSingle();
+  if (error && tolerante) return undefined; // la lectura adelantada no rompe: se vuelve a leer después de verificar
   if (error) fallo("tu perfil", error);
   return fila;
 }
@@ -84,7 +89,7 @@ export const obtenerSesion = cache(async () => {
   const idSinVerificar = subSinVerificar(guardada.session?.access_token);
   const [{ data }, adelantado] = await Promise.all([
     supabase.auth.getClaims(),
-    idSinVerificar ? leerFilaPerfil(supabase, idSinVerificar) : Promise.resolve(null),
+    idSinVerificar ? leerFilaPerfil(supabase, idSinVerificar, false, true) : Promise.resolve(undefined),
   ]);
   const userId = data?.claims?.sub;
   if (!userId) redirect("/login");
@@ -94,7 +99,7 @@ export const obtenerSesion = cache(async () => {
   // una consulta idéntica dentro de la misma carga de página, y después de aceptar la
   // invitación hay que leer el perfil recién creado, no el "sin perfil" de antes.
   const leerPerfil = async (otraVez = false): Promise<Perfil | null> => {
-    const fila = !otraVez && idSinVerificar === userId ? await adelantado : await leerFilaPerfil(supabase, userId, otraVez);
+    const fila = !otraVez && idSinVerificar === userId && adelantado !== undefined ? adelantado : await leerFilaPerfil(supabase, userId, otraVez);
     return fila
       ? {
           nombre: fila.nombre,
