@@ -5,6 +5,7 @@ import { ChipEtapa } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
 import { Aviso, Boton, EstadoVacio } from "@/components/ui";
 import { agruparPendientes } from "@/lib/cobranza";
+import { type PestanaCobros, vistaQuienDebe } from "@/lib/cobros";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
 import {
   obtenerSaldosClientes,
@@ -19,12 +20,13 @@ const tieneMonto = (m: Record<string, number | undefined>) =>
   Object.values(m).some((v) => (v ?? 0) > 0);
 
 export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
-  const { registrado, anulado, comprobante, usado } = await searchParams;
+  const { registrado, anulado, comprobante, usado, ver, completo } = await searchParams;
   const [clientes, pagos, cobranza] = await Promise.all([
     obtenerSaldosClientes(),
     obtenerUltimosPagos(),
     obtenerCobranza(),
   ]);
+  const vista = vistaQuienDebe(clientes, ver, completo);
   const { recordar, llamar } = agruparPendientes(cobranza);
   const etapaPendiente = new Map([...recordar, ...llamar].map((f) => [f.cliente_id, f.etapa]));
 
@@ -51,60 +53,71 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
           {clientes.length === 0 ? (
             <EstadoVacio icono="🎉" texto="Nadie te debe nada." />
           ) : (
-            <ul className="flex flex-col gap-3">
-              {clientes.map((c) => {
-                const conVencido = tieneMonto(c.vencido);
-                return (
-                  <li key={c.cliente_id}>
-                    <Link
-                      href={`/cobros/nuevo?cliente=${c.cliente_id}`}
-                      className={`block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50 ${conVencido ? "border-l-4 border-red-600" : ""}`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="min-w-0 text-base font-semibold break-words">
-                          {c.nombre}
+            <>
+              <Pestanas pestana={vista.pestana} cantidad={vista.cantidad} />
+              <ul className="flex flex-col gap-3">
+                {vista.lista.map((c) => {
+                  const conVencido = tieneMonto(c.vencido);
+                  return (
+                    <li key={c.cliente_id}>
+                      <Link
+                        href={`/cobros/nuevo?cliente=${c.cliente_id}`}
+                        className={`block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50 ${conVencido ? "border-l-4 border-red-600" : ""}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="min-w-0 text-base font-semibold break-words">
+                            {c.nombre}
+                          </p>
+                          <p className="shrink-0 text-right text-lg font-bold tabular-nums">
+                            <Montos montos={c.deuda} />
+                          </p>
+                        </div>
+                        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                          <span>
+                            {c.autos} {c.autos === 1 ? "auto pendiente" : "autos pendientes"}
+                          </span>
+                          {etapaPendiente.has(c.cliente_id) && <ChipEtapa etapa={etapaPendiente.get(c.cliente_id)!} />}
                         </p>
-                        <p className="shrink-0 text-right text-lg font-bold tabular-nums">
-                          <Montos montos={c.deuda} />
-                        </p>
-                      </div>
-                      <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                        <span>
-                          {c.autos} {c.autos === 1 ? "auto pendiente" : "autos pendientes"}
-                        </span>
-                        {etapaPendiente.has(c.cliente_id) && <ChipEtapa etapa={etapaPendiente.get(c.cliente_id)!} />}
-                      </p>
-                      {conVencido && (
-                        <p className="mt-1 text-sm font-medium text-red-700">
-                          Vencido: <Montos montos={c.vencido} />
-                        </p>
-                      )}
-                      {tieneMonto(c.aFavor) && (
-                        <p className="mt-1 text-sm text-amber-800">
-                          A favor: <Montos montos={c.aFavor} />
-                        </p>
-                      )}
-                      <p className="mt-2 text-sm font-medium text-sky-700">
-                        Registrar pago →
-                      </p>
-                    </Link>
-                    <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3">
-                      <BotonRecordar clienteId={c.cliente_id} />
-                      <div className="flex items-center gap-3">
-                        {tieneMonto(c.aFavor) && (
-                          <Link href={`/cobros/usar?cliente=${c.cliente_id}`} className="flex min-h-11 items-center px-2 text-sm font-medium text-amber-800">
-                            Usar saldo a favor →
-                          </Link>
+                        {conVencido && (
+                          <p className="mt-1 text-sm font-medium text-red-700">
+                            Vencido: <Montos montos={c.vencido} />
+                          </p>
                         )}
-                        <Link href={`/clientes/${c.cliente_id}`} className="flex min-h-11 items-center px-2 text-sm font-medium text-sky-700">
-                          Ficha →
-                        </Link>
+                        {tieneMonto(c.aFavor) && (
+                          <p className="mt-1 text-sm text-amber-800">
+                            A favor: <Montos montos={c.aFavor} />
+                          </p>
+                        )}
+                        <p className="mt-2 text-sm font-medium text-sky-700">
+                          Registrar pago →
+                        </p>
+                      </Link>
+                      <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3">
+                        <BotonRecordar clienteId={c.cliente_id} />
+                        <div className="flex items-center gap-3">
+                          {tieneMonto(c.aFavor) && (
+                            <Link href={`/cobros/usar?cliente=${c.cliente_id}`} className="flex min-h-11 items-center px-2 text-sm font-medium text-amber-800">
+                              Usar saldo a favor →
+                            </Link>
+                          )}
+                          <Link href={`/clientes/${c.cliente_id}`} className="flex min-h-11 items-center px-2 text-sm font-medium text-sky-700">
+                            Ficha →
+                          </Link>
+                        </div>
                       </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+              {vista.restantes > 0 && (
+                <Link
+                  href={`/cobros?ver=${vista.pestana}&completo=1`}
+                  className="flex min-h-toque items-center justify-center rounded-2xl border border-borde-campo bg-white px-4 text-base font-medium text-sky-700 active:bg-slate-50"
+                >
+                  Ver {vista.restantes === 1 ? "el cliente restante" : `los ${vista.restantes} restantes`}
+                </Link>
+              )}
+            </>
           )}
         </section>
 
@@ -125,6 +138,40 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Vencidos / Todos. Es un link: la pestaña queda en la dirección (atrás y compartir funcionan). */
+function Pestanas({ pestana, cantidad }: { pestana: PestanaCobros; cantidad: Record<PestanaCobros, number> }) {
+  const opciones: [PestanaCobros, string][] = [
+    ["vencidos", "Vencidos"],
+    ["todos", "Todos"],
+  ];
+  const clase = "flex min-h-toque items-center rounded-full border px-4 text-sm font-medium tabular-nums";
+  return (
+    <nav aria-label="Qué clientes ver" className="flex gap-2">
+      {opciones.map(([v, t]) => {
+        const texto = `${t} (${cantidad[v]})`;
+        if (cantidad[v] === 0) {
+          return (
+            <span key={v} aria-disabled="true" className={`${clase} border-borde-campo bg-slate-100 text-slate-500`}>
+              {texto}
+            </span>
+          );
+        }
+        const activa = pestana === v;
+        return (
+          <Link
+            key={v}
+            href={`/cobros?ver=${v}`}
+            aria-current={activa ? "page" : undefined}
+            className={`${clase} ${activa ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-700 active:bg-slate-50"}`}
+          >
+            {texto}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
