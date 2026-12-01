@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const MARGENES = [0, 1, 2, 3, 7];
+const MARGENES = [0, 1, 2, 3, 7, 15];
 
 /**
  * "Fecha que pidió el cliente" de un auto, con su margen. Arranca cerrado para no sumar
@@ -50,7 +50,7 @@ export function CampoPedido({
       </div>
       {fecha !== "" && (
         <div role="radiogroup" aria-label={`Margen de la fecha, auto ${numero}`} className="flex flex-wrap gap-2">
-          {MARGENES.map((m) => (
+          {[...new Set([...MARGENES, flexibilidad])].sort((a, b) => a - b).map((m) => (
             <button
               key={m}
               type="button"

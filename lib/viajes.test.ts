@@ -259,4 +259,16 @@ describe("Fecha que pidió el cliente", () => {
     expect(avisosFechaPedida("2026-12-03", [autos[0]])).toEqual([]);
     expect(avisosFechaPedida("", autos)).toEqual([]);
   });
+  it("dos autos del mismo cliente con la misma fecha: un solo aviso", () => {
+    const dos = [
+      { cliente: "Juan Pérez", fecha_deseada: "2026-12-09", flexibilidad: 0 },
+      { cliente: "Juan Pérez", fecha_deseada: "2026-12-09", flexibilidad: 0 },
+    ];
+    expect(avisosFechaPedida("2026-12-01", dos)).toHaveLength(1);
+  });
+  it("fechas fuera de 2020 a 2100 no se aceptan", () => {
+    for (const fecha_deseada of ["1999-12-31", "2101-01-01", "0001-01-01"]) {
+      expect(armarViaje(borrador({ autos: [auto({ fecha_deseada })] }))).toEqual({ ok: false, error: "Auto 1: revisá la fecha que pidió el cliente." });
+    }
+  });
 });

@@ -5,7 +5,11 @@
 --   1. crear_viaje y editar_viaje las reciben en cada auto ("fecha_deseada",
 --      "flexibilidad_dias"), y editar_viaje acepta "pedidos": [{item_id,
 --      fecha_deseada, flexibilidad_dias}] para corregirlas después.
---   2. La base valida: fecha real, margen entero de 0 a 30 días, y sin fecha no hay margen.
+--   2. La base valida: fecha real (entre 2020 y 2100), margen entero de 0 a 30 días,
+--      y sin fecha no hay margen. Esas reglas también valen en la tabla (CHECK), así
+--      que un UPDATE directo por la API no las saltea.
+--   3. En un auto o un viaje cancelado no se cambian la fecha pedida ni "Se entrega en"
+--      (trigger), tampoco por fuera de editar_viaje.
 --   No hay tablas ni columnas nuevas: se agregan dos funciones de ayuda y se
 --   reemplazan crear_viaje y editar_viaje (copiadas de 20261206000000_entrega_por_auto.sql,
 --   con solo estos agregados). Se puede volver a correr sin error.
@@ -28,6 +32,9 @@ begin
     raise exception 'Revisá la fecha que pidió el cliente' using errcode = '22023';
   end if;
   begin
+    if v_texto::date not between date '2020-01-01' and date '2100-12-31' then
+      raise exception 'fuera de rango';
+    end if;
     return v_texto::date;
   exception when others then
     raise exception 'Revisá la fecha que pidió el cliente' using errcode = '22023';
@@ -404,3 +411,38 @@ $$;
 
 revoke execute on function public.fecha_pedida(jsonb), public.flexibilidad_pedida(jsonb) from public, anon;
 grant  execute on function public.fecha_pedida(jsonb), public.flexibilidad_pedida(jsonb) to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- Las mismas reglas en la tabla: valen aunque se actualice items_viaje directo
+-- -----------------------------------------------------------------------------
+alter table public.items_viaje drop constraint if exists items_viaje_fecha_pedida;
+alter table public.items_viaje add constraint items_viaje_fecha_pedida check (
+  flexibilidad_dias between 0 and 30
+  and (fecha_deseada is not null or flexibilidad_dias = 0)
+  and (fecha_deseada is null or fecha_deseada between date '2020-01-01' and date '2100-12-31')
+) not valid;
+alter table public.items_viaje validate constraint items_viaje_fecha_pedida;
+
+-- En un auto cancelado, o de un viaje cancelado, no se cambian los datos de su entrega
+create or replace function public.proteger_datos_auto_cancelado()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.fecha_deseada is not distinct from old.fecha_deseada
+     and new.flexibilidad_dias is not distinct from old.flexibilidad_dias
+     and new.entrega_direccion is not distinct from old.entrega_direccion then
+    return new;
+  end if;
+  if old.cancelado or exists (select 1 from public.viajes where id = old.viaje_id and estado = 'cancelado') then
+    raise exception 'El auto o el viaje está cancelado: no se cambian sus datos' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_proteger_datos_auto_cancelado on public.items_viaje;
+create trigger trg_proteger_datos_auto_cancelado
+  before update of fecha_deseada, flexibilidad_dias, entrega_direccion on public.items_viaje
+  for each row execute function public.proteger_datos_auto_cancelado();

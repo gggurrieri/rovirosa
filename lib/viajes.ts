@@ -139,6 +139,9 @@ export function esFechaReal(texto: string): boolean {
   return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d;
 }
 
+/** Fecha que pidió el cliente: real y entre 2020 y 2100 (un año mal tipeado, 2062, igual pasa: avisa el rango). */
+const esFechaPedidaValida = (texto: string) => esFechaReal(texto) && texto >= "2020-01-01" && texto <= "2100-12-31";
+
 /** Fecha que pidió el cliente: null = sin fecha; o el error para mostrar (sin el prefijo del auto). */
 export function validarPedido(
   fecha: string | null | undefined,
@@ -146,7 +149,7 @@ export function validarPedido(
 ): { ok: true; pedido: { fecha_deseada: string; flexibilidad_dias: number } | null } | { ok: false; error: string } {
   const f = (fecha ?? "").trim();
   if (f === "") return { ok: true, pedido: null };
-  if (!esFechaReal(f)) return { ok: false, error: "revisá la fecha que pidió el cliente." };
+  if (!esFechaPedidaValida(f)) return { ok: false, error: "revisá la fecha que pidió el cliente." };
   const margen = flexibilidad ?? 0;
   if (!Number.isInteger(margen) || margen < 0 || margen > MAXIMO_FLEXIBILIDAD) {
     return { ok: false, error: `el margen va de 0 a ${MAXIMO_FLEXIBILIDAD} días.` };
@@ -184,7 +187,7 @@ export function avisosFechaPedida(
       `${a.cliente} lo pidió para el ${textoPedido(v.pedido.fecha_deseada, v.pedido.flexibilidad_dias)} y el viaje sale ${dif < 0 ? "antes" : "después"}, el ${ddmmaaaa(fechaSalida)}.`,
     );
   }
-  return avisos;
+  return [...new Set(avisos)];
 }
 
 /** Valida un auto del formulario y lo deja listo para la base. n: número de auto (para los mensajes). */

@@ -242,6 +242,11 @@ export function FormularioViaje({
             ⚠️ {aviso} Podés guardar igual.
           </p>
         ))}
+        {avisosPedido.map((aviso) => (
+          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+            ⚠️ {aviso} Podés guardar igual.
+          </p>
+        ))}
       </section>
 
       </div>
@@ -261,11 +266,6 @@ export function FormularioViaje({
             onCambiar={(cambios) => cambiarAuto(a.key, cambios)}
             onQuitar={autos.length > 1 ? () => setAutos((lista) => lista.filter((x) => x.key !== a.key)) : null}
           />
-        ))}
-        {avisosPedido.map((aviso) => (
-          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
-            ⚠️ {aviso} Podés guardar igual.
-          </p>
         ))}
         <button
           type="button"

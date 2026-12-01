@@ -136,11 +136,32 @@ begin
   item := (select id from public.items_viaje where viaje_id = v);
   perform pg_temp.espera_error(format('select public.editar_viaje(%L, public.version_viaje(%L), %L)', v, v,
     jsonb_build_object('pedidos', jsonb_build_array(jsonb_build_object('item_id', item, 'fecha_deseada', '2026-12-10')))),
-    '', '5');
+    'El viaje está cancelado: solo se pueden cambiar las notas', '5');
+  -- Tampoco por un UPDATE directo (trigger en la tabla)
+  perform pg_temp.espera_error(format('update public.items_viaje set fecha_deseada = %L where id = %L', '2026-12-10', item),
+    'El auto o el viaje está cancelado', '5b');
+  perform pg_temp.espera_error(format('update public.items_viaje set entrega_direccion = %L where id = %L', 'Otra', item),
+    'El auto o el viaje está cancelado', '5c');
   if (select fecha_deseada from public.items_viaje where id = item) <> '2026-12-03'::date then
     raise exception 'FALLA 5: cambió la fecha de un viaje cancelado';
   end if;
-  raise notice 'OK 5: en un viaje cancelado no se cambia la fecha pedida';
+  raise notice 'OK 5: en un viaje cancelado no se cambia la fecha pedida ni dónde se entrega, ni por la función ni directo';
+end $$;
+
+-- 7 (antes de cambiar de usuario). La tabla valida aunque se actualice directo por la API
+do $$
+declare
+  item uuid := (select id from public.items_viaje where viaje_id = '99999999-2222-4000-8000-000000000001' and not cancelado order by id limit 1);
+begin
+  perform pg_temp.espera_error(format('update public.items_viaje set flexibilidad_dias = 500 where id = %L', item), 'new row for relation', '7a');
+  perform pg_temp.espera_error(format('update public.items_viaje set fecha_deseada = null, flexibilidad_dias = 3 where id = %L', item), 'new row for relation', '7b');
+  perform pg_temp.espera_error(format('update public.items_viaje set fecha_deseada = %L where id = %L', '0001-01-01', item), 'new row for relation', '7c');
+  perform pg_temp.espera_error(format('select public.crear_viaje(%L, public.hoy_ar(), null, %L, %L, null, %L, %L, null, null, %L)',
+    '99999999-2222-4000-8000-000000000009', 'A', 'B', 'ARS', (select id from public.unidades where nombre = 'Camioneta'),
+    jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'X'), 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'),
+      'precio_centavos', 1, 'fecha_deseada', '2101-01-01'))),
+    'Revisá la fecha que pidió el cliente', '7d');
+  raise notice 'OK 7: margen de 0 a 30, sin fecha no hay margen y años 2020 a 2100, también en un UPDATE directo';
 end $$;
 
 -- 6. Otra empresa no toca los autos de Rovirosa (id real, guardado antes de cambiar de usuario)
@@ -155,7 +176,15 @@ begin
   perform pg_temp.espera_error(format('select public.editar_viaje(%L, %L, %L)', v, 'x',
     jsonb_build_object('pedidos', jsonb_build_array(jsonb_build_object('item_id', item, 'fecha_deseada', '2027-01-01')))),
     'No se encontró el viaje', '6');
-  raise notice 'OK 6: otra empresa no puede cambiar la fecha pedida de un auto ajeno';
+  -- Su propio viaje, pero con el id real de un auto de Rovirosa
+  insert into public.unidades (nombre, tipo, capacidad_autos) values ('Otra camioneta', 'camioneta_carro', 1);
+  perform public.crear_viaje('99999999-3333-4000-8000-000000000001', public.hoy_ar() + 3, null, 'Córdoba', 'Salta', null, 'ARS',
+    (select id from public.unidades where nombre = 'Otra camioneta'), null, null,
+    jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Otra'), 'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', 'Cronos'), 'precio_centavos', 1)));
+  perform pg_temp.espera_error(format('select public.editar_viaje(%L, public.version_viaje(%L), %L)', '99999999-3333-4000-8000-000000000001', '99999999-3333-4000-8000-000000000001',
+    jsonb_build_object('pedidos', jsonb_build_array(jsonb_build_object('item_id', item, 'fecha_deseada', '2027-01-01')))),
+    'El auto no es de este viaje', '6b');
+  raise notice 'OK 6: otra empresa no puede cambiar la fecha pedida de un auto ajeno, ni desde su propio viaje';
 end $$;
 reset role;
 do $$

@@ -134,7 +134,7 @@ export function FormularioEdicion({
         )
       : [];
   // Fuera de lo que pidió algún cliente: avisa, no bloquea (los autos que se quitan no cuentan).
-  const avisosPedido = avisosFechaPedida(fechaSalida, [
+  const avisosPedido = !puede("fecha_salida") ? [] : avisosFechaPedida(fechaSalida, [
     ...original.autos
       .filter((a) => !quitar.includes(a.item_id))
       .map((a) => ({ cliente: a.nombre, fecha_deseada: pedidos[a.item_id]?.fecha_deseada, flexibilidad: pedidos[a.item_id]?.flexibilidad })),
@@ -206,6 +206,11 @@ export function FormularioEdicion({
           </select>
         </label>
         {avisos.map((aviso) => (
+          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+            ⚠️ {aviso} Podés guardar igual.
+          </p>
+        ))}
+        {avisosPedido.map((aviso) => (
           <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
             ⚠️ {aviso} Podés guardar igual.
           </p>
@@ -304,11 +309,6 @@ export function FormularioEdicion({
             onCambiar={(cambios) => cambiarAuto(a.key, cambios)}
             onQuitar={() => setAgregar((lista) => lista.filter((x) => x.key !== a.key))}
           />
-        ))}
-        {avisosPedido.map((aviso) => (
-          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
-            ⚠️ {aviso} Podés guardar igual.
-          </p>
         ))}
         {puedeCambiarAutos(original.estado) && (
           <button
