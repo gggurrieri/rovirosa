@@ -90,6 +90,8 @@ Modelo comercial (para tenerlo en cuenta en el diseño, no se construye antes de
 
 Subagentes en `.claude/agents/`: `arquitecto`, `disenador`, `desarrollador`, `qa`, `seguridad`. Flujo de cada historia: Arquitecto (si toca la base) → Diseño → Desarrollo → QA → Seguridad → revisión de Gabi y publicación. Arquitecto, Diseño, QA y Seguridad no modifican código. Un hallazgo crítico de Seguridad frena la publicación.
 
+Skill de diseño **Impeccable** (v4.9.1, Apache 2.0) en `.claude/skills/impeccable`, sin hooks y con la telemetría apagada (`.impeccable/config.json`). **No aplicarlo a toda la app**: primero se prueba en una pantalla, Gabi la aprueba y recién después se extiende. Para cambiar de versión, copiar una etiqueta `skill-v*` con al menos dos semanas de publicada.
+
 ## Cómo trabajar
 
 - Una funcionalidad por pedido, con su criterio de aceptación. Antes de programar algo grande, proponé un plan y esperá el OK.
