@@ -31,11 +31,12 @@ export default async function LayoutAutenticado({
         className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-60"
       >
         <header className="sticky top-0 z-10 bg-sky-700 px-4 pt-[env(safe-area-inset-top)] text-white shadow lg:hidden">
-          <p className="mx-auto flex h-14 max-w-md items-center truncate text-lg font-semibold">
-            {empresa}
+          <p className="mx-auto flex h-14 max-w-md items-center gap-1.5 truncate text-lg font-semibold">
+            {perfil && <span className="font-normal text-sky-100">Empresa:</span>}
+            <span className="truncate">{empresa}</span>
           </p>
         </header>
-        <MenuLateral empresa={empresa} />
+        <MenuLateral empresa={empresa} conEtiqueta={Boolean(perfil)} />
         <main className="mx-auto w-full max-w-md px-4 py-5 lg:max-w-6xl lg:px-8 lg:py-8">
           {puedeVerOperacion(perfil) ? (
             <>
