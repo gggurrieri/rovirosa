@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Skills de terceros (Impeccable): no es código de la app.
+    ".claude/skills/**",
   ]),
 ]);
 
