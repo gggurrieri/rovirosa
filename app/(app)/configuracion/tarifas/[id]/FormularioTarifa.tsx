@@ -7,6 +7,7 @@ import { formatearPlata } from "@/lib/formato";
 import { calcularKm, type Estado, guardarTarifa } from "../../actions";
 import { campo, ErrorForm } from "../../componentes";
 import { CampoLugar } from "@/components/CampoLugar";
+import { CampoPlata } from "@/components/CampoPlata";
 
 export function FormularioTarifa({ tarifa, calculoAutomatico, lugaresUsados }: { tarifa: TarifaConfig | null; calculoAutomatico: boolean; lugaresUsados: string[] }) {
   const [estado, accion, enviando] = useActionState<Estado, FormData>(guardarTarifa, { error: null });
@@ -93,9 +94,8 @@ export function FormularioTarifa({ tarifa, calculoAutomatico, lugaresUsados }: {
         </div>
         <label className="col-span-2 flex flex-col gap-1">
           <span className="text-sm text-slate-600">Precio por auto</span>
-          <input
+          <CampoPlata
             name="precio"
-            inputMode="decimal"
             required
             defaultValue={tarifa ? formatearPlata(tarifa.precio_base_centavos, tarifa.moneda).replace(/^(US)?\$ /, "") : ""}
             placeholder="950.000"
