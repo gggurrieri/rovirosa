@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { SECCIONES } from "./BarraInferior";
 
 /** Menú de la computadora (1024 px o más). En el celular se usa la barra inferior. */
-export function MenuLateral({ empresa, conEtiqueta = false }: { empresa: string; conEtiqueta?: boolean }) {
+/** La configuración es del dueño: al administrativo no se le muestra. */
+export function MenuLateral({ empresa, conEtiqueta = false, esDueno = false }: { empresa: string; conEtiqueta?: boolean; esDueno?: boolean }) {
   const ruta = usePathname();
   return (
     <aside className="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col bg-sky-800 text-white lg:flex">
@@ -15,7 +16,7 @@ export function MenuLateral({ empresa, conEtiqueta = false }: { empresa: string;
       </p>
       <nav aria-label="Secciones (computadora)">
         <ul className="flex flex-col gap-1 px-3">
-          {SECCIONES.map(({ href, texto, icono }) => {
+          {SECCIONES.filter((s) => esDueno || !s.soloDueno).map(({ href, texto, icono }) => {
             const activa = href === "/" ? ruta === "/" : ruta.startsWith(href);
             return (
               <li key={href}>

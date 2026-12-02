@@ -140,6 +140,7 @@ Cada cambio de base viene en un archivo nuevo dentro de `supabase/migrations/`, 
 | `20261211000000_exportacion.sql` | Exportar todos los datos (solo el dueño): la auditoría deja de guardar tokens y limpia los que tenía, vistas de exportación sin firma, tokens ni emails, y `registrar_exportacion()` (queda en el historial, hasta 10 por hora) |
 | `20261212000000_constancias_sin_firma.sql` | La firma de una constancia ya no se puede leer por la API (ni el dueño ni el administrativo): solo la usa el PDF, adentro de su función |
 | `20261213000000_fecha_pedida.sql` | Fecha que pidió el cliente y su margen (0 a 30 días) por auto: `crear_viaje` y `editar_viaje` la reciben (en `editar_viaje`, con "pedidos" para corregirla) y la base la valida |
+| `20261214000000_configuracion_solo_dueno.sql` | Configuración solo para el dueño (especificación, roles): las funciones de tarifas, unidades, choferes, empresa e importar lo exigen, y RLS no deja escribir esas tablas al administrativo (las sigue leyendo para cargar viajes) |
 
 Para aplicar una (sirve desde el celular):
 
