@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   type AutoBorrador,
   armarViaje,
+  avisosFechaPedida,
   avisosDisponibilidad,
+  textoPedido,
   clientesParecidos,
   estadoAnterior,
   parsearPrecio,
@@ -204,5 +206,69 @@ describe("Se entrega en (viajes con varias paradas)", () => {
   it("más de 120 letras no", () => {
     const r = armarViaje(borrador({ autos: [auto({ entrega: "x".repeat(121) })] }));
     expect(r).toEqual({ ok: false, error: "Auto 1: el lugar de entrega es muy largo (hasta 120 letras)." });
+  });
+});
+
+describe("Fecha que pidió el cliente", () => {
+  it("cada auto manda su fecha y su margen; sin fecha no se manda nada", () => {
+    const r = armarViaje(
+      borrador({ autos: [auto({ fecha_deseada: "2026-12-05", flexibilidad: 2 }), auto({ fecha_deseada: "", flexibilidad: 7 }), auto()] }),
+    );
+    expect(r.ok && r.items.map((i) => [i.fecha_deseada, i.flexibilidad_dias])).toEqual([
+      ["2026-12-05", 2],
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
+  });
+  it("fecha que no existe o mal escrita: error con el número de auto", () => {
+    expect(armarViaje(borrador({ autos: [auto({ fecha_deseada: "2026-02-30" })] }))).toEqual({
+      ok: false,
+      error: "Auto 1: revisá la fecha que pidió el cliente.",
+    });
+    expect(armarViaje(borrador({ autos: [auto(), auto({ fecha_deseada: "05/12/2026" })] }))).toEqual({
+      ok: false,
+      error: "Auto 2: revisá la fecha que pidió el cliente.",
+    });
+  });
+  it("el margen va de 0 a 30 días enteros", () => {
+    for (const flexibilidad of [-1, 31, 2.5]) {
+      expect(armarViaje(borrador({ autos: [auto({ fecha_deseada: "2026-12-05", flexibilidad })] }))).toEqual({
+        ok: false,
+        error: "Auto 1: el margen va de 0 a 30 días.",
+      });
+    }
+  });
+  it("texto: día exacto, ±1 día, ±N días", () => {
+    expect(textoPedido("2026-12-05", 0)).toBe("05/12/2026 (día exacto)");
+    expect(textoPedido("2026-12-05", 1)).toBe("05/12/2026 (±1 día)");
+    expect(textoPedido("2026-12-05", 7)).toBe("05/12/2026 (±7 días)");
+  });
+  it("avisa a cada cliente fuera de lo que pidió; dentro del margen no", () => {
+    const autos = [
+      { cliente: "Concesionaria Norte", fecha_deseada: "2026-12-05", flexibilidad: 2 },
+      { cliente: "Juan Pérez", fecha_deseada: "2026-12-09", flexibilidad: 0 },
+      { cliente: "Sin fecha", fecha_deseada: null, flexibilidad: 0 },
+    ];
+    expect(avisosFechaPedida("2026-12-07", autos)).toEqual([
+      "Juan Pérez lo pidió para el 09/12/2026 (día exacto) y el viaje sale antes, el 07/12/2026.",
+    ]);
+    expect(avisosFechaPedida("2026-12-08", autos)).toEqual([
+      "Concesionaria Norte lo pidió para el 05/12/2026 (±2 días) y el viaje sale después, el 08/12/2026.",
+      "Juan Pérez lo pidió para el 09/12/2026 (día exacto) y el viaje sale antes, el 08/12/2026.",
+    ]);
+    expect(avisosFechaPedida("2026-12-03", [autos[0]])).toEqual([]);
+    expect(avisosFechaPedida("", autos)).toEqual([]);
+  });
+  it("dos autos del mismo cliente con la misma fecha: un solo aviso", () => {
+    const dos = [
+      { cliente: "Juan Pérez", fecha_deseada: "2026-12-09", flexibilidad: 0 },
+      { cliente: "Juan Pérez", fecha_deseada: "2026-12-09", flexibilidad: 0 },
+    ];
+    expect(avisosFechaPedida("2026-12-01", dos)).toHaveLength(1);
+  });
+  it("fechas fuera de 2020 a 2100 no se aceptan", () => {
+    for (const fecha_deseada of ["1999-12-31", "2101-01-01", "0001-01-01"]) {
+      expect(armarViaje(borrador({ autos: [auto({ fecha_deseada })] }))).toEqual({ ok: false, error: "Auto 1: revisá la fecha que pidió el cliente." });
+    }
   });
 });

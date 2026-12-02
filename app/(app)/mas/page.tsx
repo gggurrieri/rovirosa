@@ -42,9 +42,9 @@ export default async function Mas() {
         </GrupoMenu>
       )}
 
-      {perfil && (
+      {dueno && (
         <GrupoMenu titulo="Empresa">
-          <ItemMenu href="/configuracion" icono="⚙️" titulo="Configuración" detalle="Tarifas, unidades y choferes" className="lg:hidden" />
+          {dueno && <ItemMenu href="/configuracion" icono="⚙️" titulo="Configuración" detalle="Tarifas, unidades y choferes" className="lg:hidden" />}
           {dueno && <ItemMenu href="/mas/usuarios" icono="👥" titulo="Usuarios" detalle="Invitar y desactivar" />}
           {dueno && <ItemMenu href="/mas/exportar" icono="⬇️" titulo="Exportar todos los datos" detalle="Un .zip con planillas de Excel" />}
         </GrupoMenu>

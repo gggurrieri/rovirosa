@@ -163,3 +163,50 @@ describe("armarCambios: Se entrega en", () => {
     expect(r.ok && r.cambios.entregas).toBeUndefined();
   });
 });
+
+describe("armarCambios: fecha que pidió el cliente", () => {
+  const conFecha: ViajeOriginal = {
+    ...original,
+    autos: [{ ...original.autos[0], fecha_deseada: "2026-12-05", flexibilidad: 2 }, original.autos[1]],
+  };
+  it("sin tocar nada, no hay cambios", () => {
+    expect(armarCambios(conFecha, con({}, conFecha))).toEqual({ ok: true, cambios: {}, cantidad: 0, autosEnCero: 0 });
+  });
+  it("cambiar, cargar y borrar la fecha de autos que ya están", () => {
+    const r = armarCambios(
+      conFecha,
+      con({ pedidos: { i1: { fecha_deseada: "", flexibilidad: 2 }, i2: { fecha_deseada: "2026-12-10", flexibilidad: 3 } } }, conFecha),
+    );
+    expect(r).toEqual({
+      ok: true,
+      cambios: {
+        pedidos: [
+          { item_id: "i1", fecha_deseada: null, flexibilidad_dias: 0 },
+          { item_id: "i2", fecha_deseada: "2026-12-10", flexibilidad_dias: 3 },
+        ],
+      },
+      cantidad: 2,
+      autosEnCero: 0,
+    });
+  });
+  it("solo el margen cambió: también es un cambio", () => {
+    const r = armarCambios(conFecha, con({ pedidos: { i1: { fecha_deseada: "2026-12-05", flexibilidad: 7 } } }, conFecha));
+    expect(r.ok && r.cambios.pedidos).toEqual([{ item_id: "i1", fecha_deseada: "2026-12-05", flexibilidad_dias: 7 }]);
+  });
+  it("fecha o margen inválidos: error con el nombre del auto", () => {
+    expect(armarCambios(conFecha, con({ pedidos: { i1: { fecha_deseada: "2026-13-01", flexibilidad: 0 } } }, conFecha))).toEqual({
+      ok: false,
+      error: "Audi R8 (Juan): revisá la fecha que pidió el cliente.",
+    });
+    expect(armarCambios(conFecha, con({ pedidos: { i1: { fecha_deseada: "2026-12-05", flexibilidad: 40 } } }, conFecha))).toEqual({
+      ok: false,
+      error: "Audi R8 (Juan): el margen va de 0 a 30 días.",
+    });
+  });
+  it("un auto que se quita no manda su fecha; en un viaje cancelado no se cambia", () => {
+    const r = armarCambios(conFecha, con({ quitar: ["i2"], pedidos: { i2: { fecha_deseada: "2026-12-10", flexibilidad: 0 } } }, conFecha));
+    expect(r.ok && r.cambios.pedidos).toBeUndefined();
+    const cancelado = { ...conFecha, estado: "cancelado" as const };
+    expect(armarCambios(cancelado, con({ pedidos: { i2: { fecha_deseada: "2026-12-10", flexibilidad: 0 } } }, cancelado)).ok).toBe(false);
+  });
+});

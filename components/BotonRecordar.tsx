@@ -5,7 +5,18 @@ import { useActionState } from "react";
 import { type EstadoAccion, recordar } from "@/app/(app)/clientes/actions";
 
 /** "Recordar por WhatsApp": registra el recordatorio y abre WhatsApp con el mensaje listo. */
-export function BotonRecordar({ clienteId, grande = false }: { clienteId: string; grande?: boolean }) {
+export function BotonRecordar({
+  clienteId,
+  grande = false,
+  clase,
+  contenido,
+}: {
+  clienteId: string;
+  grande?: boolean;
+  /** Estilo propio (la muestra de diseño): reemplaza al de la app. */
+  clase?: string;
+  contenido?: React.ReactNode;
+}) {
   const [estado, accion, enviando] = useActionState<EstadoAccion, FormData>(recordar, { error: null });
   return (
     <form action={accion} className="flex flex-col gap-1">
@@ -14,12 +25,13 @@ export function BotonRecordar({ clienteId, grande = false }: { clienteId: string
         type="submit"
         disabled={enviando}
         className={
-          grande
+          clase ??
+          (grande
             ? "flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-lg font-semibold text-white active:bg-emerald-800 disabled:opacity-60"
-            : "flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-emerald-800 disabled:opacity-60"
+            : "flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-emerald-800 disabled:opacity-60")
         }
       >
-        {enviando ? "Abriendo WhatsApp…" : "📲 Recordar por WhatsApp"}
+        {enviando ? "Abriendo WhatsApp…" : (contenido ?? "📲 Recordar por WhatsApp")}
       </button>
       {estado.error && (
         <p role="alert" className="text-sm text-red-700">

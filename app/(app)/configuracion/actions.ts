@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parsearPlata } from "@/lib/cobros";
 import { parsearCSVTarifas } from "@/lib/configuracion";
-import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
+import { obtenerSesion } from "@/lib/datos";
 import { calcularDistancia, type Conocidos, coordenadasValidas, type ResultadoDistancia } from "@/lib/distancias";
 import { configORS } from "@/lib/ors";
 import { mensajeDeBase } from "@/lib/errores";
@@ -12,10 +12,18 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type Estado = { error: string | null };
 
+/** La configuración es del dueño (la base también lo exige): se corta antes de consultar nada. */
+async function noEsDueno(): Promise<boolean> {
+  const { perfil } = await obtenerSesion();
+  return perfil?.rol !== "dueno";
+}
+const SOLO_DUENO = { error: "Solo el dueño puede cambiar la configuración." };
+
 const idOpcional = z.union([z.literal("nueva"), z.guid()]).transform((v) => (v === "nueva" ? null : v));
 const texto = (max: number) => z.string().trim().max(max);
 
 export async function guardarTarifa(_anterior: Estado, formData: FormData): Promise<Estado> {
+  if (await noEsDueno()) return SOLO_DUENO;
   const precio = parsearPlata(String(formData.get("precio") ?? ""));
   if (!precio.ok && String(formData.get("precio") ?? "").trim() !== "0") return { error: `Precio: ${precio.error}` };
   const v = z
@@ -44,6 +52,7 @@ export async function guardarTarifa(_anterior: Estado, formData: FormData): Prom
 }
 
 export async function guardarUnidad(_anterior: Estado, formData: FormData): Promise<Estado> {
+  if (await noEsDueno()) return SOLO_DUENO;
   const v = z
     .object({
       id: idOpcional,
@@ -79,6 +88,7 @@ export async function guardarUnidad(_anterior: Estado, formData: FormData): Prom
 }
 
 export async function guardarChofer(_anterior: Estado, formData: FormData): Promise<Estado> {
+  if (await noEsDueno()) return SOLO_DUENO;
   const v = z
     .object({ id: idOpcional, nombre: texto(80), telefono: texto(30), activo: z.boolean() })
     .safeParse({
@@ -95,6 +105,7 @@ export async function guardarChofer(_anterior: Estado, formData: FormData): Prom
 }
 
 export async function guardarEmpresa(_anterior: Estado, formData: FormData): Promise<Estado> {
+  if (await noEsDueno()) return SOLO_DUENO;
   const v = z
     .object({ nombre: texto(120), cuit: texto(20), dias: z.coerce.number().int() })
     .safeParse({ nombre: String(formData.get("nombre") ?? ""), cuit: String(formData.get("cuit") ?? ""), dias: formData.get("dias") });
@@ -109,6 +120,7 @@ export type VistaPrevia = { actual: { autos: number; ars: number; usd: number };
 
 export async function previsualizarVencimiento(dias: number): Promise<VistaPrevia> {
   if (!Number.isInteger(dias) || dias < 0 || dias > 180) return null;
+  if (await noEsDueno()) return null;
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("vista_previa_vencimiento", { p_dias: dias });
   if (error) return null;
@@ -118,6 +130,7 @@ export async function previsualizarVencimiento(dias: number): Promise<VistaPrevi
 }
 
 export async function importarTarifas(_anterior: Estado, formData: FormData): Promise<Estado> {
+  if (await noEsDueno()) return SOLO_DUENO;
   const texto = String(formData.get("csv") ?? "");
   if (texto.length > 200_000) return { error: "El archivo es muy grande (hasta 500 tarifas por vez)." };
   // Se vuelve a leer acá: no se confía en lo que mostró el navegador.
@@ -133,8 +146,7 @@ export async function importarTarifas(_anterior: Estado, formData: FormData): Pr
 
 /** "Calcular km" de una tarifa: consulta OpenRouteService desde el servidor (la clave no sale de acá). */
 export async function calcularKm(origen: string, destino: string, conocidos: Conocidos = {}): Promise<ResultadoDistancia> {
-  const { perfil } = await obtenerSesion();
-  if (!puedeVerOperacion(perfil)) return { ok: false, error: "No tenés permiso para calcular distancias." };
+  if (await noEsDueno()) return { ok: false, error: "Solo el dueño puede cambiar la configuración." };
   return calcularDistancia(String(origen).slice(0, 80), String(destino).slice(0, 80), configORS(), {
     origen: coordenadasValidas(conocidos?.origen) ? conocidos.origen : null,
     destino: coordenadasValidas(conocidos?.destino) ? conocidos.destino : null,

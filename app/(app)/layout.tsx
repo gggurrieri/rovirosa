@@ -36,7 +36,7 @@ export default async function LayoutAutenticado({
             <span className="truncate">{empresa}</span>
           </p>
         </header>
-        <MenuLateral empresa={empresa} conEtiqueta={Boolean(perfil)} />
+        <MenuLateral empresa={empresa} conEtiqueta={Boolean(perfil)} esDueno={perfil?.rol === "dueno"} />
         <main className="mx-auto w-full max-w-md px-4 py-5 lg:max-w-6xl lg:px-8 lg:py-8">
           {puedeVerOperacion(perfil) ? (
             <>

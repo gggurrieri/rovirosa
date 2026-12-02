@@ -1,0 +1,67 @@
+/*
+ * Muestra de diseño "Billete" (solo /muestra). No toca el resto de la app.
+ * Mundo: billete argentino. Tinta calcográfica verde petróleo, papel con velo verde agua,
+ * guilloche solo detrás del total, numerales anchos como denominación, rojo de sello para lo vencido.
+ * Contraste verificado (WCAG AA): blanco/tinta 12,4:1 · blanco/acción 7,9:1 · texto/papel billete 12,4:1 ·
+ * secundario/blanco 6,9:1 · rojo/blanco 7,8:1 · ámbar/blanco 6,8:1.
+ */
+.billete {
+  --b-tinta: #0b3b3a;
+  --b-tinta-suave: #b9d3cc;
+  --b-accion: #0d5c54;
+  --b-accion-fuerte: #094740;
+  --b-papel: #f4f7f6;
+  --b-superficie: #ffffff;
+  --b-velo: #e4efea;
+  --b-texto: #0b2e2d;
+  --b-texto-2: #4a5e5b;
+  --b-linea: #d5e1dd;
+  --b-sello: #a4161a;
+  --b-ambar: #8a4b00;
+
+  background: var(--b-papel);
+  color: var(--b-texto);
+  font-family: var(--font-billete), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  min-height: 100dvh;
+}
+
+.billete ::selection {
+  background: var(--b-tinta-suave);
+  color: var(--b-tinta);
+}
+
+.billete :focus-visible {
+  outline: 3px solid var(--b-accion);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.billete a {
+  text-underline-offset: 3px;
+}
+
+/* Numerales de denominación: la misma letra, más ancha y más pesada. */
+.billete .denominacion {
+  font-stretch: 125%;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.billete .ancho {
+  font-stretch: 112%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .billete .aparece {
+    animation: billete-aparece 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes billete-aparece {
+  from {
+    transform: translateY(6px);
+    opacity: 0.6;
+  }
+}

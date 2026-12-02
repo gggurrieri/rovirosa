@@ -36,7 +36,7 @@ end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 set role authenticated;
-set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';   -- el administrativo también configura
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';   -- la configuración es del dueño
 
 do $$ declare t uuid; antes bigint; begin
   t := public.guardar_tarifa(null, 'Buenos Aires', 'Bahía Blanca', 650, 120000000, 'ARS', true);
@@ -80,7 +80,7 @@ do $$ declare p jsonb; esperado int; begin
   perform public.guardar_empresa('Rovirosa (demo)', '20-12345678-9', 30);
   if (select count(*) from public.v_items_saldo where vencido) <> (p -> 'nuevo' ->> 'autos')::int then raise exception 'FALLA 4: no recalculó'; end if;
   perform public.guardar_empresa('Rovirosa (demo)', '20-12345678-9', 7);
-  raise notice 'OK 4: la vista previa de los días para vencer coincide con lo que pasa al guardarlos (el administrativo también puede)';
+  raise notice 'OK 4: la vista previa de los días para vencer coincide con lo que pasa al guardarlos ';
 end $$;
 
 do $$ declare r1 jsonb; begin
@@ -98,10 +98,46 @@ end $$;
 
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
 do $$ begin
-  perform pg_temp.espera_error($q$select public.guardar_chofer(null, 'Nuevo', null, true)$q$, 'No tenés permiso', '6');
-  perform pg_temp.espera_error($q$select public.guardar_empresa('X', null, 7)$q$, 'No tenés permiso', '6b');
+  perform pg_temp.espera_error($q$select public.guardar_chofer(null, 'Nuevo', null, true)$q$, 'Solo el dueño puede cambiar la configuración', '6');
+  perform pg_temp.espera_error($q$select public.guardar_empresa('X', null, 7)$q$, 'Solo el dueño puede cambiar la configuración', '6b');
   raise notice 'OK 6: el chofer no cambia la configuración';
 end $$;
+
+-- El administrativo ve la configuración (la necesita para cargar viajes) pero no la cambia
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
+do $$ declare n_antes int; begin
+  if (select count(*) from public.tarifas) = 0 or (select count(*) from public.unidades) = 0 or (select count(*) from public.choferes) = 0 then
+    raise exception 'FALLA 6c: el administrativo no ve tarifas, unidades o choferes';
+  end if;
+  perform pg_temp.espera_error($q$select public.guardar_tarifa(null, 'Mar del Plata', 'Tandil', 170, 1, 'ARS', true)$q$, 'Solo el dueño puede cambiar la configuración', '6d');
+  perform pg_temp.espera_error(format($q$select public.guardar_unidad(%L, 'Mosquito 1', null, 'mosquito', 4, null, true)$q$, (select mosquito1 from r)), 'Solo el dueño puede cambiar la configuración', '6e');
+  perform pg_temp.espera_error(format($q$select public.guardar_chofer(%L, 'Chofer A', null, true)$q$, (select chofer_a from r)), 'Solo el dueño puede cambiar la configuración', '6f');
+  perform pg_temp.espera_error($q$select public.guardar_empresa('Rovirosa (demo)', null, 30)$q$, 'Solo el dueño puede cambiar la configuración', '6g');
+  perform pg_temp.espera_error($q$select public.importar_tarifas('[{"origen":"Salta","destino":"Jujuy","km":100,"precio_centavos":1,"moneda":"ARS"}]')$q$, 'Solo el dueño puede cambiar la configuración', '6h');
+  -- Directo por la API tampoco: el UPDATE no toca filas y el INSERT lo frena RLS
+  update public.tarifas set precio_base_centavos = 1 where id = (select tarifa_cba from r);
+  if (select precio_base_centavos from public.tarifas where id = (select tarifa_cba from r)) = 1 then
+    raise exception 'FALLA 6i: el administrativo cambió una tarifa directo';
+  end if;
+  perform pg_temp.espera_error($q$insert into public.choferes (nombre) values ('Colado')$q$, 'new row violates row-level security', '6j');
+  perform pg_temp.espera_error(format($q$insert into public.unidades (nombre, tipo, capacidad_autos) values ('Colada', 'mosquito', 3)$q$), 'new row violates row-level security', '6k');
+  perform pg_temp.espera_error(format($q$insert into public.tarifas_consumo (tarifa_id, unidad_id, litros_esperados) values (%L, %L, 1)$q$, (select tarifa_cba from r), (select mosquito1 from r)), 'new row violates row-level security', '6l');
+  update public.unidades set capacidad_autos = 1 where id = (select mosquito1 from r);
+  update public.tarifas_consumo set litros_esperados = 1;
+  update public.empresas set dias_vencimiento = 1;
+  raise notice 'OK 6c: el administrativo ve tarifas, unidades y choferes pero no cambia la configuración, ni por las funciones ni directo';
+end $$;
+reset role;
+do $$ begin
+  -- Con los ids reales y sin RLS: nada de lo que intentó el administrativo cambió
+  if (select capacidad_autos from public.unidades where id = (select mosquito1 from r)) = 1
+     or exists (select 1 from public.tarifas_consumo where litros_esperados = 1)
+     or (select dias_vencimiento from public.empresas where id = '00000000-0000-4000-8000-000000000001') = 1 then
+    raise exception 'FALLA 6m: el administrativo cambió unidades, consumo o la empresa directo';
+  end if;
+  raise notice 'OK 6m: el UPDATE directo del administrativo sobre unidades, consumo y empresa no cambia nada';
+end $$;
+set role authenticated;
 
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
 do $$ begin
@@ -133,7 +169,7 @@ reset role;
 do $$ begin
   -- (La auditoría solo la ve el dueño: se revisa acá, sin RLS.)
   if not exists (select 1 from public.auditoria where tabla = 'tarifas' and registro_id = (select tarifa_cba from r) and accion = 'UPDATE'
-                 and usuario = 'aaaaaaaa-0000-4000-8000-000000000005') then
+                 and usuario = 'aaaaaaaa-0000-4000-8000-000000000001') then
     raise exception 'FALLA 1e: el cambio de tarifa no quedó en la auditoría';
   end if;
 end $$;

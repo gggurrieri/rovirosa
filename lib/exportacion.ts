@@ -92,10 +92,10 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
     },
     {
       nombre: "autos.csv",
-      encabezado: ["Viaje", "Salida", "Origen", "Destino", "Cliente", "Auto", "Moneda", "Precio", "Cobrado", "Saldo", "Estado de cobro", "Vencido", "Entregado el", "Cancelado", "Retiro: dirección", "Retiro: contacto", "Se entrega en", "Entrega: contacto", "Fecha deseada", "Notas", "Id del auto en el viaje"],
+      encabezado: ["Viaje", "Salida", "Origen", "Destino", "Cliente", "Auto", "Moneda", "Precio", "Cobrado", "Saldo", "Estado de cobro", "Vencido", "Entregado el", "Cancelado", "Retiro: dirección", "Retiro: contacto", "Se entrega en", "Entrega: contacto", "Fecha que pidió el cliente", "Margen (días)", "Notas", "Id del auto en el viaje"],
       filas: d.items.map((i) => {
         const s = saldos.get(String(i.id)) ?? {};
-        return [texto(s.viaje_numero ? `#${s.viaje_numero}` : buscar(viajes, i.viaje_id)), fecha(s.fecha_salida), texto(s.origen), texto(s.destino), buscar(clientes, i.cliente_id), buscar(vehiculos, i.vehiculo_id), moneda(i.moneda), plata(i.precio_centavos), plata(s.cobrado_centavos), i.cancelado ? null : plata(s.saldo_centavos), NOMBRE_COBRO[s.estado_cobro as keyof typeof NOMBRE_COBRO] ?? texto(s.estado_cobro), texto(s.vencido), fecha(i.fecha_entrega), texto(i.cancelado), texto(i.retiro_direccion), texto(i.retiro_contacto), texto(i.entrega_direccion), texto(i.entrega_contacto), fecha(i.fecha_deseada), texto(i.notas), texto(i.id)];
+        return [texto(s.viaje_numero ? `#${s.viaje_numero}` : buscar(viajes, i.viaje_id)), fecha(s.fecha_salida), texto(s.origen), texto(s.destino), buscar(clientes, i.cliente_id), buscar(vehiculos, i.vehiculo_id), moneda(i.moneda), plata(i.precio_centavos), plata(s.cobrado_centavos), i.cancelado ? null : plata(s.saldo_centavos), NOMBRE_COBRO[s.estado_cobro as keyof typeof NOMBRE_COBRO] ?? texto(s.estado_cobro), texto(s.vencido), fecha(i.fecha_entrega), texto(i.cancelado), texto(i.retiro_direccion), texto(i.retiro_contacto), texto(i.entrega_direccion), texto(i.entrega_contacto), fecha(i.fecha_deseada), i.fecha_deseada ? texto(i.flexibilidad_dias) : null, texto(i.notas), texto(i.id)];
       }),
     },
     {

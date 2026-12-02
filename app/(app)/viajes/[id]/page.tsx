@@ -8,7 +8,7 @@ import { obtenerHistorial } from "@/lib/datos-historial";
 import { obtenerViaje } from "@/lib/datos-viajes";
 import { formatearFecha, formatearPlata, hoyEnArgentina } from "@/lib/formato";
 import { formatearMomento, type LineaHistorial } from "@/lib/historial";
-import { NOMBRE_ESTADO } from "@/lib/viajes";
+import { NOMBRE_ESTADO, textoPedido } from "@/lib/viajes";
 import { linkGoogleCalendar } from "@/lib/ics";
 import { urlBase } from "@/lib/url-base";
 import { progresoEntrega, totalCobrado } from "@/lib/entregas";
@@ -120,6 +120,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
                     </Link>
                     <p className="text-sm text-slate-600">{a.vehiculo ?? "Auto sin datos"}</p>
                     {a.entrega && <p className="text-sm font-medium break-words text-slate-700">📍 Se entrega en {a.entrega}</p>}
+                    {a.fecha_deseada && <p className="text-sm text-slate-700">Lo pidió para el {textoPedido(a.fecha_deseada, a.flexibilidad)}</p>}
                   </div>
                   <p className={`shrink-0 text-sm ${cobro?.clases ?? ""}`}>{cobro?.texto}</p>
                 </div>

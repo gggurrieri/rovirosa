@@ -4,7 +4,7 @@
 
 import type { Anticipo } from "./entregas";
 import { formatearPlata, type Moneda } from "./formato";
-import { type AutoBorrador, armarItem, type EstadoViaje, type ItemNuevo, limpiarEntrega, MAXIMO_ENTREGA, parsearPrecio, validarCapacidad } from "./viajes";
+import { type AutoBorrador, armarItem, type EstadoViaje, type ItemNuevo, limpiarEntrega, MAXIMO_ENTREGA, parsearPrecio, validarCapacidad, validarPedido } from "./viajes";
 
 export type CampoViaje = "fecha_salida" | "fecha_llegada" | "origen" | "destino" | "unidad_id" | "chofer_id" | "notas";
 
@@ -48,6 +48,9 @@ export type AutoOriginal = {
   cobrado_centavos: number;
   /** Dónde se entrega ese auto (null = el destino del viaje). */
   entrega?: string | null;
+  /** Fecha que pidió el cliente y su margen en días. */
+  fecha_deseada?: string | null;
+  flexibilidad?: number;
 };
 
 export type ViajeOriginal = {
@@ -76,6 +79,8 @@ export type EdicionBorrador = {
   precios: Record<string, string>;
   /** "Se entrega en" escrito por item_id. */
   entregas?: Record<string, string>;
+  /** Fecha que pidió el cliente por item_id ("" = sin fecha). */
+  pedidos?: Record<string, { fecha_deseada: string; flexibilidad: number }>;
   quitar: string[];
   /** Qué pasa con lo cobrado de cada auto con pagos que se quita. */
   anticipos?: Record<string, Anticipo>;
@@ -90,6 +95,7 @@ export type CambiosViaje = {
   viaje?: Partial<Record<CampoViaje, string | null>>;
   precios?: { item_id: string; precio_centavos: number }[];
   entregas?: { item_id: string; entrega: string | null }[];
+  pedidos?: { item_id: string; fecha_deseada: string | null; flexibilidad_dias: number }[];
   /** El id del auto, o { item_id, anticipo } si tiene pagos. */
   quitar?: (string | { item_id: string; anticipo: Anticipo })[];
   agregar?: ItemNuevo[];
@@ -115,6 +121,7 @@ export function borradorDesde(v: ViajeOriginal): Omit<EdicionBorrador, "capacida
     notas: v.notas ?? "",
     precios: Object.fromEntries(v.autos.map((a) => [a.item_id, sinSimbolo(a.precio_centavos, a.moneda)])),
     entregas: Object.fromEntries(v.autos.map((a) => [a.item_id, a.entrega ?? ""])),
+    pedidos: Object.fromEntries(v.autos.map((a) => [a.item_id, { fecha_deseada: a.fecha_deseada ?? "", flexibilidad: a.flexibilidad ?? 0 }])),
     quitar: [],
     agregar: [],
     motivo: "",
@@ -200,6 +207,22 @@ export function armarCambios(o: ViajeOriginal, b: EdicionBorrador): CambiosArmad
   if (entregas.length > 0) {
     cambios.entregas = entregas;
     cantidad += entregas.length;
+  }
+
+  // 2c. Fecha que pidió el cliente (se puede corregir siempre, salvo en un viaje cancelado)
+  const pedidos: NonNullable<CambiosViaje["pedidos"]> = [];
+  for (const a of o.autos) {
+    if (b.quitar.includes(a.item_id) || !b.pedidos || !(a.item_id in b.pedidos)) continue;
+    const v = validarPedido(b.pedidos[a.item_id].fecha_deseada, b.pedidos[a.item_id].flexibilidad);
+    if (!v.ok) return falla(`${a.nombre}: ${v.error}`);
+    const nuevo = { fecha_deseada: v.pedido?.fecha_deseada ?? null, flexibilidad_dias: v.pedido?.flexibilidad_dias ?? 0 };
+    if (nuevo.fecha_deseada === (a.fecha_deseada ?? null) && nuevo.flexibilidad_dias === (a.fecha_deseada ? (a.flexibilidad ?? 0) : 0)) continue;
+    if (o.estado === "cancelado") return falla(mensajeEdicion(o.estado));
+    pedidos.push({ item_id: a.item_id, ...nuevo });
+  }
+  if (pedidos.length > 0) {
+    cambios.pedidos = pedidos;
+    cantidad += pedidos.length;
   }
 
   // 3. Quitar y agregar autos

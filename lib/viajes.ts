@@ -81,6 +81,9 @@ export type AutoBorrador = {
   precio: string;
   /** "Se entrega en": ciudad o dirección donde se deja ESE auto (viajes con varias paradas). */
   entrega?: string;
+  /** Fecha que pidió el cliente ("AAAA-MM-DD"; "" = sin fecha) y su margen en días. */
+  fecha_deseada?: string;
+  flexibilidad?: number;
 };
 
 export type ViajeBorrador = {
@@ -105,6 +108,8 @@ export type ItemNuevo = {
   vehiculo?: { marca: string; modelo: string };
   precio_centavos: number;
   entrega?: string;
+  fecha_deseada?: string;
+  flexibilidad_dias?: number;
 };
 
 export type ViajeArmado =
@@ -122,6 +127,67 @@ export function limpiarEntrega(texto: string | null | undefined): string | null 
   const t = (texto ?? "").trim().replace(/\s+/g, " ");
   if (t === "") return null;
   return t.length > MAXIMO_ENTREGA ? false : t;
+}
+
+export const MAXIMO_FLEXIBILIDAD = 30;
+
+/** Una fecha "AAAA-MM-DD" que existe en el calendario (no 30/02). */
+export function esFechaReal(texto: string): boolean {
+  if (!FECHA.test(texto)) return false;
+  const [a, m, d] = texto.split("-").map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d;
+}
+
+/** Fecha que pidió el cliente: real y entre 2020 y 2100 (un año mal tipeado, 2062, igual pasa: avisa el rango). */
+const esFechaPedidaValida = (texto: string) => esFechaReal(texto) && texto >= "2020-01-01" && texto <= "2100-12-31";
+
+/** Fecha que pidió el cliente: null = sin fecha; o el error para mostrar (sin el prefijo del auto). */
+export function validarPedido(
+  fecha: string | null | undefined,
+  flexibilidad: number | undefined,
+): { ok: true; pedido: { fecha_deseada: string; flexibilidad_dias: number } | null } | { ok: false; error: string } {
+  const f = (fecha ?? "").trim();
+  if (f === "") return { ok: true, pedido: null };
+  if (!esFechaPedidaValida(f)) return { ok: false, error: "revisá la fecha que pidió el cliente." };
+  const margen = flexibilidad ?? 0;
+  if (!Number.isInteger(margen) || margen < 0 || margen > MAXIMO_FLEXIBILIDAD) {
+    return { ok: false, error: `el margen va de 0 a ${MAXIMO_FLEXIBILIDAD} días.` };
+  }
+  return { ok: true, pedido: { fecha_deseada: f, flexibilidad_dias: margen } };
+}
+
+const ddmmaaaa = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
+
+/** "05/12/2026 (±2 días)". */
+export function textoPedido(fecha: string, flexibilidad: number): string {
+  const margen = flexibilidad === 0 ? "día exacto" : `±${flexibilidad} ${flexibilidad === 1 ? "día" : "días"}`;
+  return `${ddmmaaaa(fecha)} (${margen})`;
+}
+
+/** Días entre dos fechas "AAAA-MM-DD" (b − a). */
+const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * Avisos (no bloquean) cuando el viaje sale fuera de lo que pidió algún cliente.
+ * Los autos sin fecha o con datos inválidos no avisan nada.
+ */
+export function avisosFechaPedida(
+  fechaSalida: string,
+  autos: { cliente: string; fecha_deseada: string | null | undefined; flexibilidad: number | undefined }[],
+): string[] {
+  if (!esFechaReal(fechaSalida)) return [];
+  const avisos: string[] = [];
+  for (const a of autos) {
+    const v = validarPedido(a.fecha_deseada, a.flexibilidad);
+    if (!v.ok || !v.pedido) continue;
+    const dif = diasEntre(v.pedido.fecha_deseada, fechaSalida);
+    if (Math.abs(dif) <= v.pedido.flexibilidad_dias) continue;
+    avisos.push(
+      `${a.cliente} lo pidió para el ${textoPedido(v.pedido.fecha_deseada, v.pedido.flexibilidad_dias)} y el viaje sale ${dif < 0 ? "antes" : "después"}, el ${ddmmaaaa(fechaSalida)}.`,
+    );
+  }
+  return [...new Set(avisos)];
 }
 
 /** Valida un auto del formulario y lo deja listo para la base. n: número de auto (para los mensajes). */
@@ -158,6 +224,9 @@ export function armarItem(a: AutoBorrador, n: number): { ok: true; item: ItemNue
   const entrega = limpiarEntrega(a.entrega);
   if (entrega === false) return falla(`Auto ${n}: el lugar de entrega es muy largo (hasta ${MAXIMO_ENTREGA} letras).`);
   if (entrega) item.entrega = entrega;
+  const pedido = validarPedido(a.fecha_deseada, a.flexibilidad);
+  if (!pedido.ok) return falla(`Auto ${n}: ${pedido.error}`);
+  if (pedido.pedido) Object.assign(item, pedido.pedido);
   return { ok: true, item: item as ItemNuevo };
 }
 

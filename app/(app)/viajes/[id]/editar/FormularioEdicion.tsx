@@ -17,8 +17,9 @@ import {
 import { type Anticipo, textoAnticipo } from "@/lib/entregas";
 import { formatearPlata } from "@/lib/formato";
 import { CampoEntrega } from "@/components/CampoEntrega";
+import { CampoPedido } from "@/components/CampoPedido";
 import { CampoLugar } from "@/components/CampoLugar";
-import { avisosDisponibilidad } from "@/lib/viajes";
+import { avisosDisponibilidad, avisosFechaPedida } from "@/lib/viajes";
 import { editarViaje, type EstadoFormulario } from "../../actions";
 import { type AutoUI, autoVacio, TarjetaAuto } from "../../nuevo/FormularioViaje";
 
@@ -71,6 +72,7 @@ export function FormularioEdicion({
   const [notas, setNotas] = useState(inicial.notas);
   const [precios, setPrecios] = useState(inicial.precios);
   const [entregas, setEntregas] = useState(inicial.entregas ?? {});
+  const [pedidos, setPedidos] = useState(inicial.pedidos ?? {});
   const [quitar, setQuitar] = useState<string[]>([]);
   const [anticipos, setAnticipos] = useState<Record<string, Anticipo>>({});
   const [agregar, setAgregar] = useState<AutoUI[]>([]);
@@ -89,9 +91,10 @@ export function FormularioEdicion({
     notas,
     precios,
     entregas,
+    pedidos,
     quitar,
     anticipos,
-    agregar: agregar.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega }) => ({
+    agregar: agregar.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad }) => ({
       cliente_id,
       cliente_nuevo,
       vehiculo_id,
@@ -99,6 +102,8 @@ export function FormularioEdicion({
       modelo,
       precio,
       entrega,
+      fecha_deseada,
+      flexibilidad,
     })),
     motivo,
   };
@@ -128,6 +133,17 @@ export function FormularioEdicion({
           opciones.bloqueos,
         )
       : [];
+  // Fuera de lo que pidió algún cliente: avisa, no bloquea (los autos que se quitan no cuentan).
+  const avisosPedido = !puede("fecha_salida") ? [] : avisosFechaPedida(fechaSalida, [
+    ...original.autos
+      .filter((a) => !quitar.includes(a.item_id))
+      .map((a) => ({ cliente: a.nombre, fecha_deseada: pedidos[a.item_id]?.fecha_deseada, flexibilidad: pedidos[a.item_id]?.flexibilidad })),
+    ...agregar.map((a, i) => ({
+      cliente: clientes.find((c) => c.id === a.cliente_id)?.nombre ?? (a.cliente_nuevo?.nombre.trim() || `El cliente del auto ${original.autos.length + i + 1}`),
+      fecha_deseada: a.fecha_deseada,
+      flexibilidad: a.flexibilidad,
+    })),
+  ]);
   const activos = original.autos.length - quitar.length + agregar.length;
   const lleno = unidad !== null && activos >= unidad.capacidad_autos;
   const necesitaConfirmar = armado.ok && armado.autosEnCero > 0;
@@ -190,6 +206,11 @@ export function FormularioEdicion({
           </select>
         </label>
         {avisos.map((aviso) => (
+          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+            ⚠️ {aviso} Podés guardar igual.
+          </p>
+        ))}
+        {avisosPedido.map((aviso) => (
           <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
             ⚠️ {aviso} Podés guardar igual.
           </p>
@@ -261,7 +282,17 @@ export function FormularioEdicion({
                 </label>
               )}
               {!quitar.includes(a.item_id) && (
-                <CampoEntrega numero={a.nombre} valor={entregas[a.item_id] ?? ""} onCambiar={(t) => setEntregas((x) => ({ ...x, [a.item_id]: t }))} />
+                <>
+                  <CampoEntrega numero={a.nombre} valor={entregas[a.item_id] ?? ""} onCambiar={(t) => setEntregas((x) => ({ ...x, [a.item_id]: t }))} />
+                  {original.estado !== "cancelado" && (
+                    <CampoPedido
+                      numero={a.nombre}
+                      fecha={pedidos[a.item_id]?.fecha_deseada ?? ""}
+                      flexibilidad={pedidos[a.item_id]?.flexibilidad ?? 0}
+                      onCambiar={(p) => setPedidos((x) => ({ ...x, [a.item_id]: p }))}
+                    />
+                  )}
+                </>
               )}
             </div>
           );
