@@ -7,6 +7,7 @@ import type { ItemPendienteDetalle } from "@/lib/datos-cobros";
 import { formatearFecha, formatearPlata, type Moneda } from "@/lib/formato";
 import { ZonaComprobante } from "@/components/ZonaComprobante";
 import { type EstadoFormulario, registrarPago } from "../actions";
+import { CampoPlata } from "@/components/CampoPlata";
 
 type ClienteOpcion = { id: string; nombre: string; deuda: number };
 
@@ -149,15 +150,13 @@ export function FormularioPago({
           ¿Cuánto pagó?
         </label>
         <div className="flex gap-2">
-          <input
+          <CampoPlata
             id="monto"
             name="monto"
-            inputMode="decimal"
-            autoComplete="off"
             placeholder="0"
             value={montoTexto}
-            onChange={(e) => {
-              setMontoTexto(e.target.value);
+            onCambiar={(texto) => {
+              setMontoTexto(texto);
               setManualesTexto({});
             }}
             className="h-14 min-w-0 flex-1 rounded-xl border border-borde-campo bg-white px-4 text-2xl font-semibold tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
@@ -229,11 +228,10 @@ export function FormularioPago({
                     {incluido && centavos > 0 && (
                       <div className="mt-3 flex items-center justify-between gap-3 pl-9">
                         <span className="text-sm text-slate-600">Aplicar</span>
-                        <input
-                          inputMode="decimal"
+                        <CampoPlata
                           aria-label={`Monto para el viaje ${item.viaje_numero}`}
                           value={manualesTexto[item.item_id] ?? sinSimbolo(aplicado, moneda)}
-                          onChange={(e) => setManualesTexto((actual) => ({ ...actual, [item.item_id]: e.target.value }))}
+                          onCambiar={(texto) => setManualesTexto((actual) => ({ ...actual, [item.item_id]: texto }))}
                           className="h-12 w-36 rounded-lg border border-borde-campo px-3 text-right text-lg tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
                         />
                       </div>

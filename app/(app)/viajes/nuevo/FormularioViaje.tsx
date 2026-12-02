@@ -9,6 +9,7 @@ import { CampoEntrega } from "@/components/CampoEntrega";
 import { CampoPedido } from "@/components/CampoPedido";
 import { CampoLugar } from "@/components/CampoLugar";
 import { crearViaje, type EstadoFormulario } from "../actions";
+import { CampoPlata } from "@/components/CampoPlata";
 
 export type AutoUI = AutoBorrador & { key: number; busqueda: string; modoNuevo: boolean; precioEditado: boolean };
 
@@ -479,12 +480,11 @@ export function TarjetaAuto({
       {/* Precio */}
       <label className="flex items-center justify-between gap-3">
         <span className="shrink-0 text-base text-slate-700">Precio ({moneda === "ARS" ? "$" : "US$"})</span>
-        <input
+        <CampoPlata
           aria-label={`Precio del auto ${numero}`}
-          inputMode="decimal"
           placeholder="0"
           value={auto.precio}
-          onChange={(e) => onCambiar({ precio: e.target.value, precioEditado: true })}
+          onCambiar={(precio) => onCambiar({ precio, precioEditado: true })}
           className={`${campo} max-w-40 text-right text-lg tabular-nums`}
         />
       </label>

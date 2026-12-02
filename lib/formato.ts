@@ -76,3 +76,43 @@ export function sumarDias(fechaIso: string, dias: number): string {
   const fecha = new Date(Date.UTC(+partes[1], +partes[2] - 1, +partes[3] + dias));
   return fecha.toISOString().slice(0, 10);
 }
+
+/** 13 dígitos enteros: el máximo en pesos que entra en centavos sin perder precisión. */
+const MAXIMO_ENTEROS = 13;
+
+/**
+ * Formatea un monto mientras se escribe: "5000000" → "5.000.000", "1250,5" → "1.250,5".
+ * Los puntos son siempre de miles (se rearman solos); la coma es la decimal, con dos como máximo.
+ * Un punto recién tipeado al final, o un monto pegado como "1500.50", se toma como coma decimal:
+ * así nadie carga cien veces más por escribir el decimal con punto. `anterior` es lo que había
+ * antes del cambio, para distinguir tipear de borrar.
+ */
+export function formatearMontoEscrito(nuevo: string, anterior = ""): string {
+  let texto = nuevo.replace(/[^\d.,]/g, "");
+  if (!texto.includes(",") && nuevo.length > anterior.length) {
+    if (texto.endsWith(".")) texto = `${texto.slice(0, -1)},`;
+    else if (/^\d+\.\d{1,2}$/.test(texto)) texto = texto.replace(".", ",");
+  }
+  const coma = texto.indexOf(",");
+  const conComa = coma !== -1;
+  const entero = (conComa ? texto.slice(0, coma) : texto)
+    .replace(/\D/g, "")
+    .replace(/^0+(?=\d)/, "")
+    .slice(0, MAXIMO_ENTEROS);
+  const decimales = conComa ? texto.slice(coma + 1).replace(/\D/g, "").slice(0, 2) : "";
+  if (entero === "" && !conComa) return "";
+  const agrupado = (entero || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return conComa ? `${agrupado},${decimales}` : agrupado;
+}
+
+/** Dónde dejar el cursor después de formatear: detrás del mismo dígito que tenía a la izquierda. */
+export function cursorDespuesDeFormatear(crudo: string, cursor: number, formateado: string): number {
+  if (cursor >= crudo.length) return formateado.length;
+  const significativos = crudo.slice(0, cursor).replace(/[^\d,]/g, "").length;
+  if (significativos === 0) return 0;
+  let contados = 0;
+  for (let i = 0; i < formateado.length; i++) {
+    if (/[\d,]/.test(formateado[i]) && ++contados === significativos) return i + 1;
+  }
+  return formateado.length;
+}

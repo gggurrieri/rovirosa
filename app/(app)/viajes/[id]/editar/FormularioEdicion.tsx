@@ -22,6 +22,7 @@ import { CampoLugar } from "@/components/CampoLugar";
 import { avisosDisponibilidad, avisosFechaPedida } from "@/lib/viajes";
 import { editarViaje, type EstadoFormulario } from "../../actions";
 import { type AutoUI, autoVacio, TarjetaAuto } from "../../nuevo/FormularioViaje";
+import { CampoPlata } from "@/components/CampoPlata";
 
 const estadoInicial: EstadoFormulario = { error: null };
 
@@ -271,12 +272,11 @@ export function FormularioEdicion({
               ) : (
                 <label className="flex items-center justify-between gap-3">
                   <span className="shrink-0 text-base text-slate-700">Precio ({a.moneda === "ARS" ? "$" : "US$"})</span>
-                  <input
+                  <CampoPlata
                     aria-label={`Precio del ${a.nombre}`}
-                    inputMode="decimal"
                     value={precios[a.item_id] ?? ""}
                     disabled={!puedeCambiarPrecios(original.estado)}
-                    onChange={(e) => setPrecios((p) => ({ ...p, [a.item_id]: e.target.value }))}
+                    onCambiar={(texto) => setPrecios((p) => ({ ...p, [a.item_id]: texto }))}
                     className={`${campo} max-w-40 text-right text-lg tabular-nums`}
                   />
                 </label>
