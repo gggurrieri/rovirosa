@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatearDNI, mensajeCliente } from "@/lib/constancias";
 import { formatearFecha, hoyEnArgentina } from "@/lib/formato";
 import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
@@ -113,14 +114,12 @@ export async function Constancias({
                 )}
                 <div className="flex flex-wrap gap-x-4">
                   {linkVigente && (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link
+                      href={`/viajes/${viajeId}/constancias/${c.numero}`}
                       className="flex min-h-11 items-center text-sm font-medium text-sky-700"
                     >
-                      📄 Ver PDF
-                    </a>
+                      📄 Ver constancia
+                    </Link>
                   )}
                   {linkVigente && (
                     <a
