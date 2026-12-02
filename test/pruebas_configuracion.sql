@@ -120,8 +120,24 @@ do $$ declare n_antes int; begin
     raise exception 'FALLA 6i: el administrativo cambió una tarifa directo';
   end if;
   perform pg_temp.espera_error($q$insert into public.choferes (nombre) values ('Colado')$q$, 'new row violates row-level security', '6j');
+  perform pg_temp.espera_error(format($q$insert into public.unidades (nombre, tipo, capacidad_autos) values ('Colada', 'mosquito', 3)$q$), 'new row violates row-level security', '6k');
+  perform pg_temp.espera_error(format($q$insert into public.tarifas_consumo (tarifa_id, unidad_id, litros_esperados) values (%L, %L, 1)$q$, (select tarifa_cba from r), (select mosquito1 from r)), 'new row violates row-level security', '6l');
+  update public.unidades set capacidad_autos = 1 where id = (select mosquito1 from r);
+  update public.tarifas_consumo set litros_esperados = 1;
+  update public.empresas set dias_vencimiento = 1;
   raise notice 'OK 6c: el administrativo ve tarifas, unidades y choferes pero no cambia la configuración, ni por las funciones ni directo';
 end $$;
+reset role;
+do $$ begin
+  -- Con los ids reales y sin RLS: nada de lo que intentó el administrativo cambió
+  if (select capacidad_autos from public.unidades where id = (select mosquito1 from r)) = 1
+     or exists (select 1 from public.tarifas_consumo where litros_esperados = 1)
+     or (select dias_vencimiento from public.empresas where id = '00000000-0000-4000-8000-000000000001') = 1 then
+    raise exception 'FALLA 6m: el administrativo cambió unidades, consumo o la empresa directo';
+  end if;
+  raise notice 'OK 6m: el UPDATE directo del administrativo sobre unidades, consumo y empresa no cambia nada';
+end $$;
+set role authenticated;
 
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
 do $$ begin
