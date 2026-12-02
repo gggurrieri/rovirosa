@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { BotonPDF } from "./BotonPDF";
 import { type AutoAEntregar, agruparPorCliente, validarEntrega } from "@/lib/constancias";
 import { Firma } from "./Firma";
 import { Boton, ErrorFormulario, estiloCampo, estiloTextarea } from "@/components/ui";
@@ -16,10 +18,13 @@ export function FormularioEntrega({
   autos,
   empresa,
   registrar,
+  viajeId,
 }: {
   autos: AutoAEntregar[];
   empresa: string;
   registrar: (d: DatosEntrega) => Promise<ResultadoEntrega>;
+  /** Desde la app: la constancia se ve en su pantalla, con "Volver al viaje". */
+  viajeId?: string;
 }) {
   // Si queda un solo cliente por entregar, el formulario ya viene abierto: un toque menos.
   const [abierto, setAbierto] = useState<string | null>(() => {
@@ -38,9 +43,15 @@ export function FormularioEntrega({
           <p className="font-semibold">
             ✅ Entregado{h.autos > 1 ? `s ${h.autos} autos` : ""} a {h.cliente}. Constancia N° {h.numero}.
           </p>
-          <a href={`/constancia/${h.token}`} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block font-medium underline">
-            Ver la constancia (PDF)
-          </a>
+          {viajeId ? (
+            <Link href={`/viajes/${viajeId}/constancias/${h.numero}`} className="mt-1 inline-flex min-h-11 items-center font-medium underline">
+              Ver la constancia
+            </Link>
+          ) : (
+            <BotonPDF token={h.token} numero={h.numero} variante="texto" tamano="compacto">
+              Ver la constancia (PDF)
+            </BotonPDF>
+          )}
         </div>
       ))}
       {pendientes.length === 0 && (

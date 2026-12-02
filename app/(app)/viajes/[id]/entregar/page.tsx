@@ -39,7 +39,7 @@ export default async function EntregarConFirma({ params }: PageProps<"/viajes/[i
       {viaje.estado === "cerrado" || viaje.estado === "cancelado" ? (
         <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">El viaje está {viaje.estado}: ya no se registran entregas.</p>
       ) : (
-        <FormularioEntrega autos={autos as AutoAEntregar[]} empresa={perfil?.empresa ?? ""} registrar={registrar} />
+        <FormularioEntrega autos={autos as AutoAEntregar[]} empresa={perfil?.empresa ?? ""} registrar={registrar} viajeId={id} />
       )}
     </div>
   );
