@@ -36,7 +36,7 @@ async function firmar(page, grupo) {
   await grupo.locator("input").nth(1).fill("Juan Pérez");
   await grupo.locator("input[inputmode=numeric]").fill("30.123.456");
   await firmar(cel, grupo);
-  await grupo.locator("button:has-text('Guardar entrega')").click();
+  await c.deslizar(cel, "Guardar entrega", grupo);
   const hecho = cel.locator("[role=status]:has-text('Constancia N°')");
   await hecho.waitFor();
 

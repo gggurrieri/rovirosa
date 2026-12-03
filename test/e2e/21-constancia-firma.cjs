@@ -48,11 +48,11 @@ async function firmar(page, grupo) {
   await grupo.locator("button:has-text('Entregar con firma')").click();
   await grupo.locator("input").nth(1).fill("Juan Pérez"); // [0] es el checkbox del auto
   await grupo.locator("input[inputmode=numeric]").fill("30.123.456");
-  await grupo.locator("button:has-text('Guardar entrega')").click();
+  await c.deslizar(chofer, "Guardar entrega", grupo);
   c.ok((await grupo.locator("[role=alert]").innerText()).includes("Falta la firma"), "Sin firma: avisa y no guarda");
   await firmar(chofer, grupo);
   await chofer.screenshot({ path: `${c.CAPTURAS}/constancia-1-firma.png`, fullPage: true });
-  await grupo.locator("button:has-text('Guardar entrega')").click();
+  await c.deslizar(chofer, "Guardar entrega", grupo);
   const hecho = chofer.locator("[role=status]:has-text('Constancia N°')");
   await hecho.waitFor();
   const segundos = Math.round((Date.now() - inicio) / 1000);
@@ -96,7 +96,7 @@ async function firmar(page, grupo) {
   await pendiente.locator("input").nth(1).fill("Ana Gómez");
   await pendiente.locator("input[inputmode=numeric]").fill("27888999");
   await firmar(cel, pendiente);
-  await pendiente.locator("button:has-text('Guardar entrega')").click();
+  await c.deslizar(cel, "Guardar entrega", pendiente);
   await cel.waitForSelector("text=Todos los autos de este viaje están entregados");
   c.ok(c.sql(`select estado from public.viajes where id = '${V12}'`) === "entregado", "Con todos los autos entregados, el viaje pasa solo a \"Entregado\"");
   c.ok(c.sql(`select count(*) from public.constancias where viaje_id = '${V12}' and registrado_por is not null`) === "1", "La entrega desde la app queda a nombre de quien la hizo");

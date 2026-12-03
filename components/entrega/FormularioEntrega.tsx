@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BotonPDF } from "./BotonPDF";
 import { type AutoAEntregar, agruparPorCliente, validarEntrega } from "@/lib/constancias";
 import { Firma } from "./Firma";
-import { Boton, ErrorFormulario, estiloCampo, estiloTextarea } from "@/components/ui";
+import { Boton, Deslizar, ErrorFormulario, estiloCampo, estiloTextarea } from "@/components/ui";
 
 export type DatosEntrega = { items: string[]; nombre: string; dni: string; observaciones: string; firma: string };
 export type ResultadoEntrega = { ok: true; numero: number; token: string; viajeEntregado: boolean } | { ok: false; error: string };
@@ -226,9 +226,12 @@ function Grupo({
             />
           </div>
           <ErrorFormulario error={error} />
-          <Boton onClick={guardar} variante="exito" tamano="accion" ancho enviando={guardando}>
-            {`Guardar entrega (${[...elegidos].filter((id) => disponibles.some((a) => a.item_id === id)).length})`}
-          </Boton>
+          <Deslizar
+            texto={`Guardar entrega (${[...elegidos].filter((id) => disponibles.some((a) => a.item_id === id)).length})`}
+            onConfirmar={guardar}
+            variante="exito"
+            enviando={guardando}
+          />
           <Boton onClick={cerrar} variante="texto" className="text-tinta-3">
             Cancelar
           </Boton>

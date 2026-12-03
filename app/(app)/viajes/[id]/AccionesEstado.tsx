@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Boton, ErrorFormulario, estiloCampo } from "@/components/ui";
+import { Boton, Deslizar, ErrorFormulario, estiloCampo } from "@/components/ui";
 import { estadoAnterior, NOMBRE_ESTADO, type EstadoViaje } from "@/lib/viajes";
 import { cambiarEstado, type EstadoFormulario } from "../actions";
 import { EntregaAuto } from "./EntregaAuto";
@@ -50,9 +50,7 @@ export function AccionesEstado({
       {arranca && (
         <form action={accion}>
           {ocultos("en_viaje")}
-          <Boton type="submit" tamano="accion" ancho enviando={enviando}>
-            🚚 Empezó el viaje
-          </Boton>
+          <Deslizar texto="🚚 Empezó el viaje" enviando={enviando} />
         </form>
       )}
       {estado === "en_viaje" && (
@@ -78,9 +76,7 @@ export function AccionesEstado({
             {estado !== "en_viaje" && (
               <form action={accion}>
                 {ocultos("en_retiro")}
-                <Boton type="submit" variante="secundario" ancho enviando={enviando}>
-                  Marcar en retiro (todavía cargando autos)
-                </Boton>
+                <Deslizar texto="Marcar en retiro (todavía cargando autos)" variante="secundario" enviando={enviando} />
               </form>
             )}
             {estado === "en_viaje" && (
@@ -96,9 +92,11 @@ export function AccionesEstado({
                     </span>
                     <input type="date" name="fecha_entrega" defaultValue={hoy < salida ? salida : hoy} min={salida} max={hoy} required className={estiloCampo} />
                   </label>
-                  <Boton type="submit" variante="secundario" ancho enviando={enviando}>
-                    {pendientes.length > 1 ? "Marcar entregado sin firma (todos)" : "Marcar entregado sin firma"}
-                  </Boton>
+                  <Deslizar
+                    texto={pendientes.length > 1 ? "Marcar entregado sin firma (todos)" : "Marcar entregado sin firma"}
+                    variante="secundario"
+                    enviando={enviando}
+                  />
                 </form>
                 {pendientes.length > 1 && (
                   <div className="flex flex-col gap-1">

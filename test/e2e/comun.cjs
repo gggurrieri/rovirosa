@@ -91,4 +91,16 @@ function terminar() {
   process.exit(fallas ? 1 : 0);
 }
 
-module.exports = { APP, CAPTURAS, sql, hoyAR, dias, plata, porCobrar, vencido, ok, abrirNavegador, nuevaPagina, entrar, texto, sinScrollHorizontal, terminar };
+/** En el celular las confirmaciones se deslizan: arrastra la manija de la acción hasta el final. */
+async function deslizar(page, texto, dentro = page) {
+  const manija = dentro.locator(`button[aria-label*="${texto}"][aria-label$="para confirmar"]`).locator("visible=true").first();
+  await manija.scrollIntoViewIfNeeded();
+  const m = await manija.boundingBox();
+  const pista = await manija.locator("xpath=..").boundingBox();
+  await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(pista.x + pista.width - 4, m.y + m.height / 2, { steps: 10 });
+  await page.mouse.up();
+}
+
+module.exports = { deslizar, APP, CAPTURAS, sql, hoyAR, dias, plata, porCobrar, vencido, ok, abrirNavegador, nuevaPagina, entrar, texto, sinScrollHorizontal, terminar };

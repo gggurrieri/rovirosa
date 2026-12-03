@@ -1,6 +1,7 @@
 "use client";
 
 import { claseBoton } from "@/components/ui/Boton";
+import { Deslizar } from "@/components/ui/Deslizar";
 import { useActionState } from "react";
 import { accionRapida, type EstadoAccion } from "@/app/(app)/acciones-hoy";
 
@@ -35,6 +36,9 @@ export function BotonAccionRapida({
       <input type="hidden" name="desde" value={desde} />
       <input type="hidden" name="hacia" value={hacia} />
       {mes && <input type="hidden" name="mes" value={mes} />}
+      {variante === "principal" && !clase ? (
+        <Deslizar texto={texto} enviando={enviando} />
+      ) : (
       <button
         type="submit"
         disabled={enviando}
@@ -47,6 +51,7 @@ export function BotonAccionRapida({
       >
         {enviando ? "Guardando…" : texto}
       </button>
+      )}
       {estado.error && (
         <p role="alert" className="text-sm text-red-700">
           {estado.error}
