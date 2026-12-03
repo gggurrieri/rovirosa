@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoInvitacion, linkWhatsApp, mensajeInvitacion, textoVence } from "./usuarios";
+import { bandejaDeEntrada, estadoInvitacion, linkWhatsApp, mensajeInvitacion, textoVence } from "./usuarios";
 
 const ahora = new Date("2026-11-26T12:00:00Z");
 const base = { vence_en: "2026-12-03T12:00:00Z", aceptada_en: null, anulada_en: null };
@@ -31,5 +31,20 @@ describe("invitación por WhatsApp", () => {
 
   it("el link de WhatsApp codifica el texto (sin número: elegís el contacto)", () => {
     expect(linkWhatsApp("Hola & chau")).toBe("https://wa.me/?text=Hola%20%26%20chau");
+  });
+});
+
+describe("bandejaDeEntrada", () => {
+  it("reconoce los correos más usados", () => {
+    expect(bandejaDeEntrada("trakroad.ar@gmail.com")).toEqual({ nombre: "Gmail", url: "https://mail.google.com/" });
+    expect(bandejaDeEntrada("Rodrigo@Hotmail.com.ar")?.nombre).toBe("Outlook");
+    expect(bandejaDeEntrada(" ana@yahoo.com.ar ")?.nombre).toBe("Yahoo Mail");
+    expect(bandejaDeEntrada("x@icloud.com")?.nombre).toBe("iCloud Mail");
+  });
+
+  it("con un dominio propio o un email roto no ofrece botón", () => {
+    expect(bandejaDeEntrada("admin@rovirosa.com.ar")).toBeNull();
+    expect(bandejaDeEntrada("sin-arroba")).toBeNull();
+    expect(bandejaDeEntrada("")).toBeNull();
   });
 });

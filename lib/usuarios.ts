@@ -33,3 +33,17 @@ export function mensajeInvitacion(d: { nombre: string; email: string; empresa: s
 export function linkWhatsApp(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }
+
+const BANDEJAS: { dominios: string[]; nombre: string; url: string }[] = [
+  { dominios: ["gmail.com", "googlemail.com"], nombre: "Gmail", url: "https://mail.google.com/" },
+  { dominios: ["hotmail.com", "hotmail.com.ar", "outlook.com", "outlook.com.ar", "live.com", "live.com.ar"], nombre: "Outlook", url: "https://outlook.live.com/mail/" },
+  { dominios: ["yahoo.com", "yahoo.com.ar"], nombre: "Yahoo Mail", url: "https://mail.yahoo.com/" },
+  { dominios: ["icloud.com", "me.com", "mac.com"], nombre: "iCloud Mail", url: "https://www.icloud.com/mail/" },
+];
+
+/** Para el botón "Abrir Gmail" después de registrarse: la bandeja de entrada según el email, si es conocida. */
+export function bandejaDeEntrada(email: string): { nombre: string; url: string } | null {
+  const dominio = email.trim().toLowerCase().split("@")[1] ?? "";
+  const b = BANDEJAS.find((x) => x.dominios.includes(dominio));
+  return b ? { nombre: b.nombre, url: b.url } : null;
+}
