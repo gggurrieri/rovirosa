@@ -57,7 +57,7 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   await cel.click("summary:has-text('Otras opciones')");
   c.ok((await c.texto(cel)).includes("¿Cuándo se entregaron los autos que faltan?"), "\"Marcar entregado sin firma\" aclara que completa los que faltan");
   await cel.fill("input[name=fecha_entrega]", c.hoyAR);
-  await Promise.all([cel.waitForURL(/estado=entregado/), cel.click("text=Marcar entregado sin firma")]);
+  await Promise.all([cel.waitForURL(/estado=entregado/), c.deslizar(cel, "Marcar entregado sin firma")]);
   c.ok(estado(EN_RUTA) === "entregado" && entrega(1) === c.dias(-2) && entrega(2) === c.hoyAR && entrega(3) === c.hoyAR,
     "Marcar entregado respeta la fecha del auto ya entregado y completa el resto con hoy");
 
@@ -65,7 +65,7 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   c.ok(estado(EN_RUTA) === "en_viaje" && entrega(2) === "" && (await c.texto(cel)).includes("2 de 3 entregados"),
     "Deshacer la entrega de un auto vuelve el viaje a En viaje");
   await cel.click("summary:has-text('Otras opciones')");
-  await Promise.all([cel.waitForURL(/estado=entregado/), cel.click("text=Marcar entregado sin firma")]);
+  await Promise.all([cel.waitForURL(/estado=entregado/), c.deslizar(cel, "Marcar entregado sin firma")]);
   c.ok(estado(EN_RUTA) === "entregado", "Al entregar el último auto, el viaje pasa a Entregado solo");
 
   // ---------------------------------------------------------------------------

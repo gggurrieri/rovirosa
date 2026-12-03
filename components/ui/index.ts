@@ -2,6 +2,7 @@
 export { Aviso, ErrorFormulario, type TonoAviso } from "./Aviso";
 export { BarraAcciones } from "./BarraAcciones";
 export { Boton, claseBoton, type TamanoBoton, type VarianteBoton } from "./Boton";
+export { Deslizar } from "./Deslizar";
 export { Campo, estiloCampo, estiloTextarea } from "./Campo";
 export { Chip, type TonoChip } from "./Chip";
 export { EncabezadoPagina, LinkVolver } from "./EncabezadoPagina";

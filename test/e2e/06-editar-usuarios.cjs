@@ -124,6 +124,13 @@ const fecha = (iso) => iso.split("-").reverse().join("/");
   await nueva.click("button:has-text('Crear mi usuario')");
   await nueva.waitForSelector("text=Revisá tu email");
   c.ok(await c.sinScrollHorizontal(nueva), "Registro sin scroll horizontal a 375 px");
+  await nueva.screenshot({ path: `${c.CAPTURAS}/registro-revisa-email.png`, fullPage: true });
+  const tRevisa = await nueva.locator("main").innerText();
+  c.ok(tRevisa.includes("admin@demo.com") && !tRevisa.includes("Crear tu usuario") && (await nueva.locator("a:has-text('Ya confirmé: entrar')").getAttribute("href")) === "/login",
+    "Después de registrarse, la pantalla muestra solo el aviso con el email y el botón para entrar");
+  c.ok((await nueva.locator("a:has-text('Abrir ')").count()) === 0, "Con un dominio desconocido no ofrece abrir un correo");
+  await nueva.click("button:has-text('Corregilo')");
+  c.ok((await nueva.inputValue("input[name=email]")) === "admin@demo.com", "\"Corregilo\" vuelve al formulario con el email cargado");
   await c.entrar(nueva, "admin@demo.com", "clave-segura-1");
   c.ok((await nueva.locator("form [role=alert]").innerText()).includes("Tu email todavía no está confirmado"), "Sin confirmar el email no entra");
   c.sql("update auth.users set email_confirmed_at = now() where email = 'admin@demo.com'");

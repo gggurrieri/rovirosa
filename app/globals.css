@@ -92,3 +92,24 @@ html[data-oculta] [data-contenido-app] {
     visibility: hidden;
   }
 }
+
+/* Deslizar para confirmar: la manija "empuja" hacia la derecha y las flechitas guían el gesto */
+@keyframes deslizar-empujar {
+  0%,
+  55%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: 14px 0;
+  }
+}
+@keyframes deslizar-guia {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}

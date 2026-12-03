@@ -160,6 +160,19 @@ Para que funcione, una sola vez en Supabase:
 
 El envío de mails del plan gratis de Supabase tiene un límite bajo (unos pocos por hora): alcanza para sumar de a una persona.
 
+## Mails de TrakRoad (SMTP propio, una vez)
+
+El servidor de mails que trae Supabase **solo manda a los miembros del equipo del proyecto** y no es para producción: el mail de confirmación de Rodrigo o del administrativo no llegaría. Se usa la cuenta de Gmail de TrakRoad como servidor (gratis, hasta unos 500 mails por día):
+
+1. En la cuenta de Google de TrakRoad: **Seguridad → Verificación en dos pasos** (activala) y después **Contraseñas de aplicaciones** → creá una llamada "Supabase". Google muestra una clave de 16 letras: copiala (no la pegues en ningún chat).
+2. En Supabase: **Authentication → Emails → SMTP Settings** → activá **Enable custom SMTP** y completá:
+   - Sender email: el Gmail de TrakRoad · Sender name: `TrakRoad`
+   - Host: `smtp.gmail.com` · Port: `587` · Username: el Gmail de TrakRoad · Password: la clave de 16 letras
+3. En **Authentication → Emails → Templates → Confirm signup**: asunto `Confirmá tu usuario de TrakRoad` y como cuerpo el contenido de `supabase/plantillas/confirmar-registro.html`.
+4. Probalo registrando un email que no sea del equipo de Supabase.
+
+Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia en **Authentication → Rate Limits**); alcanza de sobra.
+
 ## Arrancar la empresa real (una vez)
 
 `supabase/admin/arrancar_empresa_real.sql` crea la empresa limpia (sin datos de prueba), copia si querés las unidades y choferes de la demo, y pasa tu usuario a la empresa nueva como dueño. No es una migración: se corre a mano en el SQL Editor.
