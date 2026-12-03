@@ -40,8 +40,26 @@ async function nuevaPagina(navegador, { ancho = 375 } = {}) {
     isMobile: movil,
     hasTouch: movil,
     locale: "es-AR",
+    // Sin animaciones decorativas (motion-safe): Playwright espera que un elemento esté quieto
+    // antes de tocarlo, y la manija de Deslizar se mueve sola para invitar a deslizar.
+    reducedMotion: "reduce",
   });
   const page = await ctx.newPage();
+  if (movil) {
+    // Una captura de página completa (fullPage) reinicia la emulación y el celular deja de ser
+    // "pointer: coarse" (dedo): sin esto, el deslizable desaparece después de cada captura.
+    const cdp = await ctx.newCDPSession(page);
+    const tactil = () => cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await tactil();
+    const capturar = page.screenshot.bind(page);
+    page.screenshot = async (...args) => {
+      try {
+        return await capturar(...args);
+      } finally {
+        await tactil();
+      }
+    };
+  }
   // Cada pantalla muestra primero un esqueleto de carga (loading.tsx): después de cambiar de
   // dirección, las pruebas esperan el contenido de verdad antes de leerlo.
   const esperarUrl = page.waitForURL.bind(page);

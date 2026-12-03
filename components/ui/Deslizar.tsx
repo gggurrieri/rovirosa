@@ -60,9 +60,9 @@ export function Deslizar({
   const fraccion = maximo > 0 ? desplazamiento / maximo : 0;
 
   const color = {
-    principal: { pista: "bg-primario-suave", relleno: "bg-primario", manija: "bg-primario text-white", texto: "text-primario-fuerte" },
-    exito: { pista: "bg-exito-suave", relleno: "bg-exito", manija: "bg-exito text-white", texto: "text-exito-fuerte" },
-    secundario: { pista: "bg-fondo border border-borde-campo", relleno: "bg-tinta-3", manija: "bg-tinta-2 text-white", texto: "text-tinta-2" },
+    principal: { pista: "bg-primario-suave border-primario/40", relleno: "bg-primario", manija: "bg-primario text-white", texto: "text-primario-fuerte" },
+    exito: { pista: "bg-exito-suave border-exito/40", relleno: "bg-exito", manija: "bg-exito text-white", texto: "text-exito-fuerte" },
+    secundario: { pista: "bg-superficie border-borde-campo", relleno: "bg-tinta-3", manija: "bg-tinta-2 text-white", texto: "text-tinta-2" },
   }[variante];
 
   return (
@@ -84,22 +84,53 @@ export function Deslizar({
 
       {/* Celular (dedo): deslizar para confirmar */}
       <div className="hidden flex-col gap-1 pointer-coarse:flex">
-        <div ref={pista} className={`relative h-14 w-full overflow-hidden rounded-control select-none ${color.pista} ${bloqueado ? "opacity-70" : ""}`}>
-          <div aria-hidden className={`absolute inset-y-0 left-0 ${color.relleno} opacity-25`} style={{ width: desplazamiento + 52 }} />
+        <div
+          ref={pista}
+          className={`relative h-16 w-full overflow-hidden rounded-full border-2 select-none ${color.pista} ${bloqueado ? "opacity-70" : ""}`}
+        >
+          {/* Lo recorrido se pinta detrás de la manija */}
+          <div aria-hidden className={`absolute inset-y-0 left-0 rounded-full ${color.relleno} opacity-30`} style={{ width: desplazamiento + 60 }} />
           <span
             aria-hidden
-            className={`pointer-events-none absolute inset-0 flex items-center justify-center pl-14 pr-3 text-center text-base font-semibold ${color.texto}`}
-            style={{ opacity: enviando ? 1 : Math.max(0.15, 1 - fraccion * 1.4) }}
+            className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center pr-12 pl-16 text-center leading-tight ${color.texto}`}
+            style={{ opacity: enviando ? 1 : Math.max(0, 1 - fraccion * 1.6) }}
           >
-            {enviando ? textoEnviando : `${texto} »`}
+            <span className="text-base font-semibold">{enviando ? textoEnviando : texto}</span>
+            {!enviando && <span className="text-xs font-medium tracking-wide uppercase opacity-80">Deslizá para confirmar</span>}
           </span>
+          {/* Flechitas que muestran hacia dónde deslizar */}
+          {!enviando && (
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute inset-y-0 right-4 flex items-center ${color.texto}`}
+              style={{ opacity: Math.max(0, 1 - fraccion * 2) }}
+            >
+              {[0, 1, 2].map((i) => (
+                <svg
+                  key={i}
+                  viewBox="0 0 24 24"
+                  className="-ml-2 h-5 w-5 motion-safe:animate-[deslizar-guia_1.4s_ease-in-out_infinite]"
+                  style={{ animationDelay: `${i * 0.2}s` }}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              ))}
+            </span>
+          )}
           <button
             ref={manija}
             type="button"
             disabled={bloqueado}
             aria-label={`${texto}: deslizá hasta el final para confirmar`}
-            className={`absolute top-1 left-1 flex h-12 w-12 touch-none items-center justify-center rounded-[0.6rem] text-2xl shadow-md ${color.manija} ${
+            className={`absolute top-1 left-1 flex h-[3.25rem] w-[3.25rem] cursor-grab touch-none items-center justify-center rounded-full shadow-lg ring-4 ring-white/70 active:cursor-grabbing ${color.manija} ${
               arrastrando ? "" : "transition-transform duration-200"
+            } ${
+              desplazamiento === 0 && !arrastrando && !bloqueado ? "motion-safe:animate-[deslizar-empujar_2.4s_ease-in-out_infinite]" : ""
             } focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario`}
             style={{ transform: `translateX(${desplazamiento}px)` }}
             onPointerDown={(e) => {
@@ -142,7 +173,13 @@ export function Deslizar({
               confirmar();
             }}
           >
-            <span aria-hidden>{enviando ? "…" : "→"}</span>
+            {enviando ? (
+              <span aria-hidden className="text-xl">…</span>
+            ) : (
+              <svg aria-hidden viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12h13M13 6l6 6-6 6" />
+              </svg>
+            )}
           </button>
         </div>
         {aviso && (
