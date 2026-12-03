@@ -47,7 +47,7 @@ export function FormularioRegistro() {
   );
 }
 
-const PASOS = ["Abrí el mail “Confirm Your Signup”. Llega en uno o dos minutos.", "Tocá el link para confirmar tu email.", "Volvé y entrá con tu email y contraseña."];
+const PASOS = ["Abrí el mail de confirmación. Llega en uno o dos minutos.", "Tocá el link para confirmar tu email.", "Volvé y entrá con tu email y contraseña."];
 
 /** Después de crear el usuario: una sola tarea en pantalla, ir al mail y confirmar. */
 function RevisaTuEmail({ email, corregir }: { email: string; corregir: () => void }) {
