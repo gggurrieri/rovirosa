@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { FormularioEntrega } from "@/components/entrega/FormularioEntrega";
+import { type GastoChofer, GastosChofer } from "@/components/gastos/GastosChofer";
 import type { AutoAEntregar } from "@/lib/constancias";
 import { formatearFecha } from "@/lib/formato";
 import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
-import { entregarConLink } from "./actions";
+import { anularGastoConLink, entregarConLink, gastoConLink } from "./actions";
 
-export const metadata: Metadata = { title: "Entregas del viaje · TrakRoad", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Viaje del chofer · TrakRoad", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 type Viaje = {
@@ -16,10 +17,13 @@ type Viaje = {
   fecha_salida: string;
   unidad: string | null;
   chofer: string | null;
-  autos: AutoAEntregar[];
+  /** null: ya no quedan autos por entregar (no se muestran direcciones ni contactos). */
+  autos: AutoAEntregar[] | null;
+  gastos: GastoChofer[];
+  hoy: string;
 };
 
-/** Link de entrega para el chofer: sin usuario, solo su viaje y sin precios ni cobros. */
+/** Link del chofer: sin usuario, solo su viaje y sin precios ni cobros. Entregas con firma y gastos. */
 export default async function EntregaChofer({ params }: PageProps<"/entrega/[token]">) {
   const { token } = await params;
   const viaje = TOKEN_SECRETO.test(token) ? await leer(token) : null;
@@ -28,7 +32,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
         <p className="text-5xl">🔗</p>
-        <h1 className="text-2xl font-bold">Este link de entrega no sirve</h1>
+        <h1 className="text-2xl font-bold">Este link del viaje no sirve</h1>
         <p className="text-base text-slate-600">Puede haber vencido, o la oficina lo anuló. Pedile un link nuevo a quien te mandó el viaje.</p>
       </main>
     );
@@ -37,6 +41,14 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
   async function registrar(d: Parameters<typeof entregarConLink>[1]) {
     "use server";
     return entregarConLink(token, d);
+  }
+  async function registrarGasto(d: Parameters<typeof gastoConLink>[1]) {
+    "use server";
+    return gastoConLink(token, d);
+  }
+  async function anularGasto(id: string) {
+    "use server";
+    return anularGastoConLink(token, id);
   }
 
   return (
@@ -52,16 +64,30 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
           {viaje.chofer && ` · ${viaje.chofer}`}
         </p>
       </header>
-      <p className="rounded-xl bg-sky-50 px-4 py-3 text-base text-sky-900">
-        En cada entrega: tocá <strong>Entregar con firma</strong>, cargá nombre y DNI de quien recibe y pedile que firme en la pantalla.
-      </p>
-      <FormularioEntrega autos={viaje.autos} empresa={viaje.empresa} registrar={registrar} />
+      {viaje.autos?.some((a) => !a.entregado) ? (
+        <>
+          <p className="rounded-xl bg-sky-50 px-4 py-3 text-base text-sky-900">
+            En cada entrega: tocá <strong>Entregar con firma</strong>, cargá nombre y DNI de quien recibe y pedile que firme en la pantalla.
+          </p>
+          <FormularioEntrega autos={viaje.autos} empresa={viaje.empresa} registrar={registrar} />
+        </>
+      ) : (
+        <p className="rounded-2xl bg-white p-5 text-center text-lg font-semibold shadow-sm">🎉 Todos los autos de este viaje están entregados.</p>
+      )}
+      <GastosChofer
+        gastos={viaje.gastos}
+        hoy={viaje.hoy}
+        salida={viaje.fecha_salida}
+        registrar={registrarGasto}
+        anular={anularGasto}
+        claveBorrador={`gasto-sin-mandar-${token.slice(0, 16)}`}
+      />
     </main>
   );
 }
 
 async function leer(token: string): Promise<Viaje | null> {
-  const { data, error } = await crearClienteAnonimo().rpc("entrega_por_link", { p_token: token });
+  const { data, error } = await crearClienteAnonimo().rpc("chofer_por_link", { p_token: token });
   if (error) throw new Error(`No se pudo leer el viaje: ${error.message}`);
   return (data as Viaje | null) ?? null;
 }

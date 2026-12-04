@@ -7,7 +7,7 @@ import { archivosExportacion, type DatosExportacion, fechaHora, nombreZip } from
 const vacio: DatosExportacion = {
   empresa: { nombre: "Rovirosa (demo)", dias_vencimiento: 30 },
   viajes: [], items: [], saldos: [], clientes: [], vehiculos: [], pagos: [], aplicaciones: [], recordatorios: [],
-  constancias: [], constanciaItems: [], choferes: [], unidades: [], tarifas: [], tarifasConsumo: [], bloqueos: [], usuarios: [], auditoria: [],
+  constancias: [], constanciaItems: [], choferes: [], unidades: [], tarifas: [], tarifasConsumo: [], bloqueos: [], gastos: [], usuarios: [], auditoria: [],
 };
 
 const datos: DatosExportacion = {
@@ -38,7 +38,8 @@ describe("archivosExportacion", () => {
     const nombres = archivosExportacion(vacio, new Date()).map((a) => a.nombre);
     expect(nombres[0]).toBe("LEEME.txt");
     expect(nombres).toEqual(expect.arrayContaining(["viajes.csv", "autos.csv", "pagos.csv", "aplicaciones_pago.csv", "constancias.csv", "historial_de_cambios.csv", "usuarios.csv"]));
-    expect(nombres.length).toBe(18);
+    expect(nombres.length).toBe(19);
+    expect(nombres).toContain("gastos.csv");
     for (const n of nombres) expect(n).toMatch(/^[a-z_A-Z.]+$/);
   });
 

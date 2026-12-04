@@ -38,7 +38,7 @@ Todo lo que se construye tiene que servir a los dos objetivos.
 
 - **Rodrigo (dueño)**: poco amigo de la tecnología. Usa el **celular** para consultar resultados y viajes, y para acciones rápidas (comienzo y fin de viaje). La carga la hace el administrativo. Si algo le lleva más de 30 segundos, deja de usarlo. **La adopción es el riesgo número uno del proyecto.**
 - **Administrativo**: gestiona desde la **computadora**: carga y edita viajes, registra cobros con su comprobante, controla con grillas y filtros.
-- **Choferes**: antes de la demo no tienen usuario. Para la constancia con firma reciben un **link de entrega sin login**, válido solo para ese viaje, que no muestra precios ni cobros. La app completa del chofer viene después del piloto.
+- **Choferes**: no tienen usuario. Reciben un **link del viaje sin login** (entregas con firma y gastos con foto del ticket), válido solo para ese viaje, que no muestra precios ni cobros. La app completa del chofer viene después del piloto.
 - **Clientes** (con los primeros ingresos): link de seguimiento sin login.
 
 ## Stack
@@ -70,6 +70,8 @@ Todo lo que se construye tiene que servir a los dos objetivos.
 
 Tablas de la fase 1: `empresas`, `perfiles` (usuario → empresa y rol), `clientes`, `vehiculos`, `choferes`, `unidades`, `tarifas`, `tarifas_consumo`, `viajes`, `items_viaje`, `pagos`, `aplicaciones_pago`, `bloqueos_disponibilidad`, `auditoria`. Vista: `v_items_saldo`.
 
+Después: `links_entrega`, `constancias` y `constancia_items` (entrega con firma), `gastos` y `gastos_fotos` (gastos de viaje: se escriben solo con funciones; la foto del ticket va en la base porque el chofer no tiene usuario para subir a Storage).
+
 Estados de viaje: `programado → en_retiro → en_viaje → entregado → cerrado`, más `reprogramado` y `cancelado`.
 Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y `vencido` si pasaron más de `empresas.dias_vencimiento` días desde la entrega sin cobrar todo.
 
@@ -77,12 +79,12 @@ Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y
 
 Lógica: primero recuperar plata, después controlar gastos, después automatizar y al final diferenciarse para vender.
 
-1. **Antes de la demo (15/02/2027) — ahora:** viajes, clientes, cobros con conciliación, cobranza con un toque por WhatsApp (recordatorios escalonados a los 7 y 15 días y aviso al dueño a los 30), calendario, tablero, inicio de sesión con Face ID (passkeys, bloqueo por inactividad configurable por empresa y rol) y constancia de entrega con firma (link sin login para el chofer).
-2. **Justo después del piloto:** fotos guiadas, mantenimiento con avisos de service y control de combustible por chofer.
+1. **Antes de la demo — hecho (Rodrigo ya vio la demo y le gustó):** viajes, clientes, cobros con conciliación, cobranza con un toque por WhatsApp (recordatorios escalonados a los 7 y 15 días y aviso al dueño a los 30), calendario, tablero, inicio de sesión con Face ID (passkeys, bloqueo por inactividad configurable por empresa y rol) y constancia de entrega con firma (link sin login para el chofer).
+2. **Ahora, con el piloto en marcha:** control de gastos y combustible por chofer (en curso, por entregas: A carga y revisión de gastos, B combustible esperado contra real, C ganancia real por viaje), fotos guiadas, mantenimiento con avisos de service y ubicación al confirmar retiro y entrega.
 3. **Con los primeros ingresos:** asistente por WhatsApp con IA, link de seguimiento para el dueño del auto, mapa y retornos vacíos.
 4. **Para escalar:** pasaporte del auto, reseñas de clientes, detección de daños con IA y bolsa de cargas.
 
-**No construir nada fuera del punto 1 hasta que Rodrigo vea la demo.**
+**No construir nada de los puntos 3 y 4 hasta que el piloto muestre que se usa** (viajes cargados, cobros registrados, plata recuperada).
 
 Modelo comercial (para tenerlo en cuenta en el diseño, no se construye antes de la demo): prueba gratis de 30 días o 10 viajes, lo que pase después; luego suscripción mensual por unidad (camión USD 25 a 30; camioneta con carro, la mitad). Si no paga, la cuenta queda en solo lectura, aplicado en la base (RLS), y nunca se borran datos.
 

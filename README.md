@@ -173,6 +173,14 @@ El servidor de mails que trae Supabase **solo manda a los miembros del equipo de
 
 Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia en **Authentication → Rate Limits**); alcanza de sobra.
 
+## Gastos de viaje (combustible, peajes, viáticos)
+
+- **El chofer** los carga desde el **link del viaje** (el mismo de las entregas con firma, ahora "Link del chofer (entregas y gastos)"): tipo, monto, fecha, foto del ticket y, si es combustible, litros y km del tablero (opcionales). El link sirve también después de entregar (la vuelta gasta), hasta que vence o el viaje se cierra. Puede anular lo que cargó mal mientras la oficina no lo revisó.
+- **La oficina** los ve en **Gastos** (menú lateral; en el celular, desde Más) y en cada viaje: aprueba, observa con una nota o anula con motivo, ve el ticket y exporta a Excel. También carga gastos a mano desde el viaje.
+- Avisos: posible duplicado (mismo viaje, tipo, día y monto) y monto inusual (posible cero de más). Si se corta la señal, el gasto queda en el celular y se reintenta sin duplicarse.
+- **La foto del ticket** se achica en el celular (JPEG de unos 150 KB) y se guarda en la base (`gastos_fotos`), no en Storage: el chofer no tiene usuario y Storage no se puede escribir sin la service role key. Topes del link: 30 gastos por día y 150 por link. Con 15 viajes por mes son unos 20 MB por mes; cuando se pase al plan pago, mover las fotos a Storage.
+- Por ahora no calcula cuánto devolverle al chofer (se define con Rodrigo en el piloto). Próximas entregas: combustible esperado contra real, y ganancia real por viaje.
+
 ## Arrancar la empresa real (una vez)
 
 `supabase/admin/arrancar_empresa_real.sql` crea la empresa limpia (sin datos de prueba), copia si querés las unidades y choferes de la demo, y pasa tu usuario a la empresa nueva como dueño. No es una migración: se corre a mano en el SQL Editor.
