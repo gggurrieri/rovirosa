@@ -58,6 +58,7 @@ describe("mensajes", () => {
     const t = mensajeChofer({ chofer: "Carlos Gómez", numero: 12, origen: "Buenos Aires", destino: "Mar del Plata", link: "https://x/entrega/abc" });
     expect(t).toMatch(/^Hola Carlos, este es el link para las entregas del viaje #12 \(Buenos Aires → Mar del Plata\)/);
     expect(t).toContain("nombre y DNI de quien recibe");
+    expect(t).toContain("gastos (combustible, peajes, viáticos) con la foto del ticket");
     expect(t.endsWith("https://x/entrega/abc")).toBe(true);
   });
   it("al cliente: sin la aclaración del nombre, con su auto o la cantidad", () => {

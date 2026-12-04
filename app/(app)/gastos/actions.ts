@@ -1,0 +1,42 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { mensajeDeBase } from "@/lib/errores";
+import { type DatosGasto, type ResultadoGasto, registrarGasto } from "@/lib/gastos-servidor";
+import { crearClienteServidor } from "@/lib/supabase/server";
+
+type Resultado = { ok: true } | { ok: false; error: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** La oficina carga un gasto de un viaje (RLS y la función validan empresa y permisos). */
+export async function cargarGasto(viajeId: string, d: DatosGasto): Promise<ResultadoGasto> {
+  if (!UUID.test(String(viajeId))) return { ok: false, error: "No se encontró el viaje." };
+  const supabase = await crearClienteServidor();
+  const r = await registrarGasto((fn, args) => supabase.rpc(fn, args), "registrar_gasto", { p_viaje_id: viajeId }, d);
+  if (r.ok) {
+    revalidatePath(`/viajes/${viajeId}`);
+    revalidatePath("/gastos");
+  }
+  return r;
+}
+
+export async function revisarGasto(id: string, revision: "pendiente" | "aprobado" | "observado", nota = ""): Promise<Resultado> {
+  if (!UUID.test(String(id))) return { ok: false, error: "No se encontró el gasto." };
+  if (!["pendiente", "aprobado", "observado"].includes(revision)) return { ok: false, error: "Revisión inválida." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("revisar_gasto", { p_id: id, p_revision: revision, p_nota: String(nota).slice(0, 300) });
+  if (error) return { ok: false, error: mensajeDeBase(error) };
+  revalidatePath("/gastos");
+  revalidatePath("/viajes/[id]", "page");
+  return { ok: true };
+}
+
+export async function anularGasto(id: string, motivo: string): Promise<Resultado> {
+  if (!UUID.test(String(id))) return { ok: false, error: "No se encontró el gasto." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("anular_gasto", { p_id: id, p_motivo: String(motivo).slice(0, 300) });
+  if (error) return { ok: false, error: mensajeDeBase(error) };
+  revalidatePath("/gastos");
+  revalidatePath("/viajes/[id]", "page");
+  return { ok: true };
+}

@@ -24,7 +24,7 @@ async function firmar(page, grupo) {
   await pc.goto(`${c.APP}/viajes/${V12}`);
   const seccion = pc.locator("section[aria-label='Entregas con firma']");
   c.ok((await seccion.innerText()).includes("Todavía no hay constancias"), "El viaje muestra \"Entregas con firma\", todavía sin constancias");
-  await seccion.locator("button:has-text('Link de entrega para el chofer')").click();
+  await seccion.locator("button:has-text('Link del chofer')").click();
   const wa = seccion.locator("a:has-text('Mandar por WhatsApp')");
   await wa.waitFor();
   const textoWa = decodeURIComponent(new URL(await wa.getAttribute("href")).searchParams.get("text") ?? "");
@@ -78,11 +78,11 @@ async function firmar(page, grupo) {
   c.ok(alCliente.includes("constancia de entrega") && alCliente.includes("/constancia/"), "\"Mandar al cliente\" abre WhatsApp con el link de la constancia");
 
   // 6. Anular el link (por ejemplo, cambió el chofer): deja de servir
-  await seccion.locator("button:has-text('Link de entrega para el chofer')").click();
+  await seccion.locator("button:has-text('Link del chofer')").click();
   await seccion.locator("button:has-text('Anular link')").click();
   await pc.waitForSelector("[role=status]:has-text('Link anulado')");
   await chofer.goto(link);
-  c.ok((await chofer.locator("main").innerText()).includes("Este link de entrega no sirve"), "Con el link anulado, el chofer ve que no sirve y a quién pedirle otro");
+  c.ok((await chofer.locator("main").innerText()).includes("Este link del viaje no sirve"), "Con el link anulado, el chofer ve que no sirve y a quién pedirle otro");
 
   // 7. Rodrigo entrega el otro auto desde la app (como con la Amarok): el viaje queda entregado
   const cel = await c.nuevaPagina(navegador);

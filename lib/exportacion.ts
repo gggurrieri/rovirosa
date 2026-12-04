@@ -29,6 +29,7 @@ export type DatosExportacion = {
   tarifas: Fila[];
   tarifasConsumo: Fila[];
   bloqueos: Fila[];
+  gastos: Fila[];
   usuarios: Fila[];
   auditoria: Fila[];
 };
@@ -56,7 +57,7 @@ const NOMBRE_TABLA: Record<string, string> = {
   viajes: "Viaje", items_viaje: "Auto del viaje", pagos: "Pago", aplicaciones_pago: "Aplicación de pago", tarifas: "Tarifa",
   unidades: "Unidad", choferes: "Chofer", empresas: "Empresa", perfiles: "Usuario", invitaciones: "Invitación",
   recordatorios: "Recordatorio", bloqueos_disponibilidad: "Bloqueo", calendario_tokens: "Calendario en Google",
-  links_entrega: "Link del chofer", constancias: "Constancia", exportacion: "Exportación de datos",
+  links_entrega: "Link del chofer", constancias: "Constancia", gastos: "Gasto", exportacion: "Exportación de datos",
 };
 const NOMBRE_ACCION: Record<string, string> = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Baja", EXPORTAR: "Exportación" };
 
@@ -160,6 +161,16 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
       nombre: "bloqueos.csv",
       encabezado: ["Desde", "Hasta", "Unidad", "Chofer", "Motivo", "Notas", "Cargado por", "Alta", "Anulado el", "Motivo de anulación", "Anulado por"],
       filas: d.bloqueos.map((b) => [fecha(b.desde), fecha(b.hasta), buscar(unidades, b.unidad_id), buscar(choferes, b.chofer_id), NOMBRE_MOTIVO[b.motivo as MotivoBloqueo] ?? texto(b.motivo), texto(b.notas), buscar(usuarios, b.creado_por), fechaHora(b.creado_en), fechaHora(b.anulado_en), texto(b.anulado_motivo), buscar(usuarios, b.anulado_por)]),
+    },
+    {
+      nombre: "gastos.csv",
+      encabezado: ["Fecha", "Viaje", "Unidad", "Chofer", "Tipo", "Monto", "Litros", "Km tablero", "Detalle", "Cargado por", "Revisión", "Nota de revisión", "Alta", "Anulado el", "Motivo de anulación"],
+      filas: (d.gastos ?? []).map((g) => [
+        fecha(g.fecha), buscar(viajes, g.viaje_id), buscar(unidades, g.unidad_id), buscar(choferes, g.chofer_id), texto(g.tipo),
+        plata(g.monto_centavos), decimal(g.litros as number | null), texto(g.km_tablero), texto(g.detalle),
+        g.link_id ? "Chofer (link)" : buscar(usuarios, g.registrado_por), texto(g.revision), texto(g.revision_nota),
+        fechaHora(g.creado_en), fechaHora(g.anulado_en), texto(g.anulado_motivo),
+      ]),
     },
     {
       nombre: "usuarios.csv",

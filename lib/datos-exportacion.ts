@@ -30,6 +30,8 @@ const FUENTES: Record<keyof DatosExportacion, Fuente> = {
   tarifas: { tabla: "tarifas", columnas: "*", orden: ["id"] },
   tarifasConsumo: { tabla: "tarifas_consumo", columnas: "tarifa_id,unidad_id,litros_esperados", orden: ["tarifa_id", "unidad_id"] },
   bloqueos: { tabla: "bloqueos_disponibilidad", columnas: "*", orden: ["id"] },
+  // Sin la foto del ticket (pesa; queda en la app)
+  gastos: { tabla: "gastos", columnas: "*", orden: ["id"] },
   // Sin email (minimización): el nombre alcanza para saber quién hizo qué.
   usuarios: { tabla: "perfiles", columnas: "user_id,nombre,rol,activo,creado_en", orden: ["user_id"] },
   // Vista sin tokens ni firmas (solo el dueño la ve).

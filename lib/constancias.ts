@@ -75,7 +75,7 @@ export function validarEntrega(d: { items: string[]; nombre: string; dni: string
 /** Mensaje para mandarle el link al chofer. */
 export function mensajeChofer(d: { chofer: string | null; numero: number; origen: string; destino: string; link: string }): string {
   const saludo = d.chofer ? `Hola ${d.chofer.split(" ")[0]}` : "Hola";
-  return `${saludo}, este es el link para las entregas del viaje #${d.numero} (${d.origen} → ${d.destino}). En cada entrega, marcá los autos, cargá nombre y DNI de quien recibe y que firme en la pantalla:\n${d.link}`;
+  return `${saludo}, este es el link para las entregas del viaje #${d.numero} (${d.origen} → ${d.destino}). En cada entrega, marcá los autos, cargá nombre y DNI de quien recibe y que firme en la pantalla. Ahí mismo cargá los gastos (combustible, peajes, viáticos) con la foto del ticket:\n${d.link}`;
 }
 
 /** Mensaje para mandarle la constancia al cliente. */

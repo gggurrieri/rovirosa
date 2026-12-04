@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { anularLinkChofer, type EstadoLink, linkChofer } from "./entregar/actions";
 
-/** Link de entrega para el chofer: se arma y se manda por WhatsApp; se puede anular. */
+/** Link del chofer (entregas con firma y gastos): se arma y se manda por WhatsApp; se puede anular. */
 export function LinkChofer({ viajeId }: { viajeId: string }) {
   const [estado, pedir, pidiendo] = useActionState<EstadoLink, FormData>(linkChofer, { error: null });
   const [anulado, anular, anulando] = useActionState<EstadoLink, FormData>(anularLinkChofer, { error: null });
@@ -21,7 +21,7 @@ export function LinkChofer({ viajeId }: { viajeId: string }) {
           onClick={() => setVisto(null)}
           className="flex h-12 w-full items-center justify-center rounded-xl border border-borde-campo px-5 text-base font-medium text-slate-800 active:bg-slate-50 disabled:opacity-60"
         >
-          {pidiendo ? "Armando el link…" : "📲 Link de entrega para el chofer"}
+          {pidiendo ? "Armando el link…" : "📲 Link del chofer (entregas y gastos)"}
         </button>
       </form>
       {estado.error && (
