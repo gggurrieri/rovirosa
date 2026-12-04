@@ -1,14 +1,20 @@
 import { ListaGastos } from "@/components/gastos/ListaGastos";
+import { TarjetaCombustible } from "@/components/gastos/TarjetaCombustible";
+import { compararCombustible } from "@/lib/combustible";
+import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { gastosDelViaje } from "@/lib/datos-gastos";
 import { formatearPlata } from "@/lib/formato";
 import { formatearLitros, resumirGastos } from "@/lib/gastos";
 import { CargarGasto } from "./CargarGasto";
 
 /** Gastos del viaje: total, detalle con revisión, y cargar uno desde la oficina. */
-export async function GastosViaje({ viajeId, estado, salida, hoy }: { viajeId: string; estado: string; salida: string; hoy: string }) {
-  const gastos = await gastosDelViaje(viajeId);
+export async function GastosViaje({ viajeId, estado, salida, hoy, esDueno }: { viajeId: string; estado: string; salida: string; hoy: string; esDueno: boolean }) {
+  const [gastos, [combustible], umbrales] = await Promise.all([gastosDelViaje(viajeId), combustibleDeViajes({ viajeId }), umbralesCombustible()]);
   const r = resumirGastos(gastos);
   const abierto = estado !== "cerrado" && estado !== "cancelado";
+  const comparacion = combustible ? compararCombustible(combustible, umbrales) : null;
+  // Un viaje sin salir y sin cargas no necesita la tarjeta
+  const conTarjeta = comparacion && !(comparacion.estado === "en_curso" && comparacion.litros === 0 && ["programado", "reprogramado"].includes(estado));
   return (
     <section aria-label="Gastos del viaje" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -23,6 +29,7 @@ export async function GastosViaje({ viajeId, estado, salida, hoy }: { viajeId: s
           {r.sin_revisar > 0 && ` · ${r.sin_revisar} sin revisar`}
         </p>
       )}
+      {conTarjeta && <TarjetaCombustible c={comparacion} esDueno={esDueno} />}
       {gastos.length > 0 ? (
         <ListaGastos gastos={gastos} conViaje={false} />
       ) : (

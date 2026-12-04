@@ -179,7 +179,14 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 - **La oficina** los ve en **Gastos** (menú lateral; en el celular, desde Más) y en cada viaje: aprueba, observa con una nota o anula con motivo, ve el ticket y exporta a Excel. También carga gastos a mano desde el viaje.
 - Avisos: posible duplicado (mismo viaje, tipo, día y monto) y monto inusual (posible cero de más). Si se corta la señal, el gasto queda en el celular y se reintenta sin duplicarse.
 - **La foto del ticket** se achica en el celular (JPEG de unos 150 KB) y se guarda en la base (`gastos_fotos`), no en Storage: el chofer no tiene usuario y Storage no se puede escribir sin la service role key. Topes del link: 30 gastos por día y 150 por link. Con 15 viajes por mes son unos 20 MB por mes; cuando se pase al plan pago, mover las fotos a Storage.
-- Por ahora no calcula cuánto devolverle al chofer (se define con Rodrigo en el piloto). Próximas entregas: combustible esperado contra real, y ganancia real por viaje.
+- Por ahora no calcula cuánto devolverle al chofer (se define con Rodrigo en el piloto). Próxima entrega: ganancia real por viaje.
+
+### Combustible esperado contra real
+
+- **Configuración → Combustible** (solo el dueño): litros **ida y vuelta** por ruta y unidad (lo más preciso), litros cada 100 km por unidad (respaldo para viajes sin ruta o sin litros de esa ruta) y el semáforo (amarillo desde +10 %, rojo desde +20 %, configurable). Vacío = "no lo sé": no se compara.
+- **En el viaje**, tarjeta ⛽ Combustible: esperado, cargado con tickets y desvío con color. Se compara recién cuando el viaje está entregado o cerrado (antes falta la vuelta). Si no hay consumo cargado, alguna carga no tiene litros o no hay tickets, lo dice en vez de mostrar un porcentaje. Mucho menos de lo esperado avisa que pueden faltar tickets.
+- **En Gastos**: combustible por unidad y por chofer (viajes que salieron en el período), con el peor desvío arriba y los litros cada 100 km medidos con los km del tablero entre cargas (suponiendo tanque lleno).
+- **En Inicio, solo el dueño**: "Combustible de más" cuando la misma unidad o el mismo chofer da rojo en sus 2 últimos viajes comparables (uno solo puede ser el tanque lleno del viaje anterior).
 
 ## Arrancar la empresa real (una vez)
 

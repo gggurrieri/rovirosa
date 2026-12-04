@@ -3,11 +3,13 @@ import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { ListaParaLlamar, ListaParaReclamar } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
 import { Boton } from "@/components/ui";
-import { obtenerItemsSaldo } from "@/lib/datos";
+import { type Alerta, alertasRepetidas, formatearDesvio } from "@/lib/combustible";
+import { obtenerItemsSaldo, obtenerSesion } from "@/lib/datos";
+import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { agruparPendientes } from "@/lib/cobranza";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
 import { obtenerResultados, obtenerViajesHoy } from "@/lib/datos-hoy";
-import { formatearFecha, hoyEnArgentina } from "@/lib/formato";
+import { formatearFecha, hoyEnArgentina, sumarDias } from "@/lib/formato";
 import {
   clasificarViajesHoy,
   esMesFuturo,
@@ -34,11 +36,17 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const mes: Mes = pedido && !esMesFuturo(pedido, hoy) ? pedido : mesDe(hoy);
   const mesTexto = pedido ? mesATexto(mes) : null;
 
-  const [resultados, items, viajes, cobranza] = await Promise.all([
+  const { perfil } = await obtenerSesion();
+  const esDueno = perfil?.rol === "dueno";
+  const [resultados, items, viajes, cobranza, alertasCombustible] = await Promise.all([
     obtenerResultados(mes),
     obtenerItemsSaldo(),
     obtenerViajesHoy(hoy),
     obtenerCobranza(),
+    // Combustible de más en 2 viajes seguidos (últimos 90 días): solo para el dueño
+    esDueno
+      ? Promise.all([combustibleDeViajes({ desde: sumarDias(hoy, -90), hasta: hoy }), umbralesCombustible()]).then(([v, u]) => alertasRepetidas(v, u))
+      : Promise.resolve([] as Alerta[]),
   ]);
   // Cobranza escalonada: los recordatorios que tocan hoy (los 3 más atrasados) y las llamadas del dueño.
   const { recordar, llamar } = agruparPendientes(cobranza);
@@ -149,6 +157,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           <span className="text-sm font-normal text-slate-600">Unidades por día →</span>
         </Link>
 
+        <AlertasCombustible alertas={alertasCombustible} />
+
         <ListaParaReclamar filas={recordar.slice(0, 3)} total={recordar.length} clase="order-3 lg:order-none" />
         <ListaParaLlamar filas={llamar.slice(0, 3)} total={llamar.length} clase="order-3 lg:order-none" />
       </div>
@@ -184,6 +194,30 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         />
       </div>
     </div>
+  );
+}
+
+/** "Gastó de más" en 2 viajes seguidos: un toque lleva al último viaje. */
+function AlertasCombustible({ alertas }: { alertas: Alerta[] }) {
+  if (alertas.length === 0) return null;
+  return (
+    <section aria-label="Avisos de combustible" className="order-2 flex flex-col gap-3 lg:order-none">
+      <h2 className="text-lg font-semibold text-red-800">⛽ Combustible de más</h2>
+      <ul className="flex flex-col gap-3">
+        {alertas.map((a) => (
+          <li key={a.clave}>
+            <Link href={`/viajes/${a.viajes[0].id}`} className="block rounded-2xl border-l-4 border-red-600 bg-white p-4 shadow-sm active:bg-slate-50">
+              <p className="text-lg font-semibold break-words">{a.quien}</p>
+              <p className="text-base text-slate-700">
+                Gastó más de lo esperado en {a.viajes.length} viajes seguidos:{" "}
+                {a.viajes.map((v) => `#${v.numero} (${formatearDesvio(v.desvio)})`).join(", ")}
+              </p>
+              <p className="mt-1 text-sm font-medium text-sky-700">Ver el último viaje →</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
