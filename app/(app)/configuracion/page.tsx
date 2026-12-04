@@ -23,6 +23,7 @@ export default async function Configuracion() {
         <ItemMenu href="/configuracion/tarifas" icono="💲" titulo="Tarifas" detalle={`${tarifas.filter((t) => t.activa).length} rutas activas · importar desde Excel`} />
         <ItemMenu href="/configuracion/unidades" icono="🚚" titulo="Unidades" detalle={`${unidades.filter((u) => u.activa).length} activas`} />
         <ItemMenu href="/configuracion/choferes" icono="🧑‍✈️" titulo="Choferes" detalle={`${choferes.filter((c) => c.activo).length} activos`} />
+        <ItemMenu href="/configuracion/combustible" icono="⛽" titulo="Combustible esperado" detalle="Litros por ruta y por unidad · semáforo" />
       </GrupoMenu>
       <GrupoMenu titulo="Empresa y cobros">
         <ItemMenu href="/configuracion/empresa" icono="🏢" titulo="Empresa" detalle={`${empresa.nombre} · vence a los ${empresa.dias_vencimiento} días`} />

@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ListaGastos } from "@/components/gastos/ListaGastos";
+import { ResumenCombustible } from "@/components/gastos/ResumenCombustible";
 import { EstadoVacio, estiloCampo } from "@/components/ui";
+import { consumoPorTablero, resumirPorGrupo } from "@/lib/combustible";
+import { obtenerSesion } from "@/lib/datos";
+import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { leerGastos, opcionesFiltrosGastos } from "@/lib/datos-gastos";
 import { formatearFecha, formatearPlata, hoyEnArgentina } from "@/lib/formato";
 import { filtrosGastosAURL, filtrosGastosDesdeURL, formatearLitros, NOMBRE_REVISION, resumirGastos, TIPOS_GASTO } from "@/lib/gastos";
@@ -11,8 +15,21 @@ export const metadata: Metadata = { title: "Gastos · TrakRoad" };
 /** Gastos de los viajes: controlar, aprobar u observar, y exportar a Excel. */
 export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
   const filtros = filtrosGastosDesdeURL(await searchParams, hoyEnArgentina());
-  const [gastos, opciones] = await Promise.all([leerGastos(filtros), opcionesFiltrosGastos()]);
+  const conCombustible = filtros.tipo === null || filtros.tipo === "combustible";
+  const [gastos, opciones, viajes, umbrales, { perfil }] = await Promise.all([
+    leerGastos(filtros),
+    opcionesFiltrosGastos(),
+    conCombustible ? combustibleDeViajes({ desde: filtros.desde, hasta: filtros.hasta }) : Promise.resolve([]),
+    umbralesCombustible(),
+    obtenerSesion(),
+  ]);
   const r = resumirGastos(gastos);
+  // Combustible esperado contra real: viajes que salieron en el período (con los filtros de unidad y chofer)
+  const viajesFiltrados = viajes.filter(
+    (v) => (!filtros.unidad || v.unidad_id === filtros.unidad) && (!filtros.chofer || v.chofer_id === filtros.chofer) && (v.cargas > 0 || v.estado === "entregado" || v.estado === "cerrado"),
+  );
+  const consumoReal = consumoPorTablero(gastos.filter((g) => g.tipo === "combustible" && !g.anulado_en));
+  const esDueno = perfil?.rol === "dueno";
   const qs = filtrosGastosAURL(filtros);
   const campoChico = `${estiloCampo} lg:w-auto`;
 
@@ -105,6 +122,13 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
         <Dato titulo="Sin revisar" valor={String(r.sin_revisar)} detalle={r.observados ? `${r.observados} observado${r.observados === 1 ? "" : "s"}` : "Ninguno observado"} alerta={r.sin_revisar > 0} />
         <Dato titulo="Sin foto del ticket" valor={String(r.sin_foto)} detalle="Pedí el comprobante" alerta={r.sin_foto > 0} />
       </section>
+
+      {viajesFiltrados.length > 0 && (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <ResumenCombustible titulo="⛽ Combustible por unidad" grupos={resumirPorGrupo(viajesFiltrados, "unidad", umbrales)} consumoReal={consumoReal} esDueno={esDueno} />
+          <ResumenCombustible titulo="⛽ Combustible por chofer" grupos={resumirPorGrupo(viajesFiltrados, "chofer", umbrales)} esDueno={esDueno} />
+        </div>
+      )}
 
       {gastos.length === 0 ? (
         <EstadoVacio

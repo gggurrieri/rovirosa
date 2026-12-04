@@ -10,7 +10,9 @@ export type FilaGasto = {
   viaje_numero: number;
   origen: string;
   destino: string;
+  unidad_id: string | null;
   unidad: string | null;
+  chofer_id: string | null;
   chofer: string | null;
   tipo: TipoGasto;
   fecha: string;

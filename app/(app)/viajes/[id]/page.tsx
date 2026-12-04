@@ -168,7 +168,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         </ul>
       </section>
 
-      <GastosViaje viajeId={viaje.id} estado={viaje.estado} salida={viaje.fecha_salida} hoy={hoy} />
+      <GastosViaje viajeId={viaje.id} estado={viaje.estado} salida={viaje.fecha_salida} hoy={hoy} esDueno={perfil?.rol === "dueno"} />
 
       {/* Acciones de oficina, al final: lo frecuente (arriba) no queda tapado por lo ocasional */}
       <section aria-label="Más acciones del viaje" className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">

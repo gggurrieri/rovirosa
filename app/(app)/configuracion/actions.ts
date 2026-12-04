@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parsearPlata } from "@/lib/cobros";
+import { parsearConsumo } from "@/lib/combustible";
 import { parsearCSVTarifas } from "@/lib/configuracion";
 import { obtenerSesion } from "@/lib/datos";
 import { calcularDistancia, type Conocidos, coordenadasValidas, type ResultadoDistancia } from "@/lib/distancias";
@@ -142,6 +143,39 @@ export async function importarTarifas(_anterior: Estado, formData: FormData): Pr
   if (error) return { error: mensajeDeBase(error) };
   const r = data as { creadas: number; actualizadas: number };
   redirect(`/configuracion/tarifas?creadas=${r.creadas}&actualizadas=${r.actualizadas}`);
+}
+
+/**
+ * Consumo esperado (Configuración → Combustible): litros cada 100 km por unidad (`u:<unidad>`),
+ * litros ida y vuelta por ruta y unidad (`r:<tarifa>:<unidad>`) y el semáforo. Vacío = "no lo sé".
+ */
+export async function guardarConsumo(_anterior: Estado, formData: FormData): Promise<Estado> {
+  if (await noEsDueno()) return SOLO_DUENO;
+  const unidades: { unidad_id: string; litros_cada_100km: number | null }[] = [];
+  const rutas: { tarifa_id: string; unidad_id: string; litros: number | null }[] = [];
+  const id = z.guid();
+  for (const [clave, valor] of formData.entries()) {
+    if (typeof valor !== "string") continue;
+    const partes = clave.split(":");
+    if (partes[0] === "u" && partes.length === 2 && id.safeParse(partes[1]).success) {
+      const r = parsearConsumo(valor, 200);
+      if (!r.ok) return { error: `Litros cada 100 km: ${r.error}` };
+      unidades.push({ unidad_id: partes[1], litros_cada_100km: r.valor });
+    } else if (partes[0] === "r" && partes.length === 3 && id.safeParse(partes[1]).success && id.safeParse(partes[2]).success) {
+      const r = parsearConsumo(valor, 10000);
+      if (!r.ok) return { error: `Litros de una ruta: ${r.error}` };
+      rutas.push({ tarifa_id: partes[1], unidad_id: partes[2], litros: r.valor });
+    }
+  }
+  const umbrales = z
+    .object({ amarillo: z.coerce.number().int().min(1).max(100), rojo: z.coerce.number().int().min(2).max(200) })
+    .safeParse({ amarillo: formData.get("amarillo"), rojo: formData.get("rojo") });
+  if (!umbrales.success) return { error: "Revisá los porcentajes del semáforo (números enteros)." };
+  if (umbrales.data.rojo <= umbrales.data.amarillo) return { error: "El rojo tiene que ser un porcentaje mayor que el amarillo." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("guardar_consumo", { p_unidades: unidades, p_rutas: rutas, p_amarillo: umbrales.data.amarillo, p_rojo: umbrales.data.rojo });
+  if (error) return { error: mensajeDeBase(error) };
+  redirect("/configuracion/combustible?guardado=1");
 }
 
 /** "Calcular km" de una tarifa: consulta OpenRouteService desde el servidor (la clave no sale de acá). */
