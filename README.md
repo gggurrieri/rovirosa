@@ -188,6 +188,18 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 - **En Gastos**: combustible por unidad y por chofer (viajes que salieron en el período), con el peor desvío arriba y los litros cada 100 km medidos con los km del tablero entre cargas (suponiendo tanque lleno).
 - **En Inicio, solo el dueño**: "Combustible de más" cuando la misma unidad o el mismo chofer da rojo en sus 2 últimos viajes comparables (uno solo puede ser el tanque lleno del viaje anterior).
 
+### Mantenimiento con avisos
+
+- **Mantenimiento** (menú de la compu; en el celular, en Más), para dueño y administración. Cada unidad muestra sus **km del tablero**: salen solos de los tickets de combustible, la salida y el regreso de los viajes y los mantenimientos; una lectura que baja o que salta más de lo posible (1.500 km por día) no se usa, y **Corregir km** a mano siempre manda.
+- **Plan por unidad** (lo arma el dueño): plantillas sugeridas (service cada 20.000 km o 12 meses, o el intervalo de la unidad; RTO/VTV, seguro y habilitación de carga cada 12 meses; cubiertas y frenos por km) y controles libres. Se carga el último hecho antes de usar la app y cuándo avisar. Un control se apaga, no se borra.
+- **Registrar** (dueño y administración): qué se hizo (un control o una reparación), fecha, km, costo, taller y foto de la factura. Se anula con motivo. La unidad muestra lo gastado en los últimos 12 meses y el costo por km.
+- **En Inicio, solo el dueño**: 🔧 Mantenimiento con lo vencido primero y lo que se acerca; un toque lleva a la unidad.
+
+### Gastos en otra moneda
+
+- **Gastos → Cotizaciones** (dueño y administración): cuántos pesos vale USD, CLP, BRL, UYU, PYG y BOB. Solo las monedas con cotización le aparecen al chofer (sin el valor).
+- El chofer (o la oficina) carga el ticket en su moneda; se guarda el monto original, la cotización del día y el equivalente en pesos, que es lo que suman los totales. En la revisión se ve "5.000 CLP × 1,3" y la cotización de cada gasto se puede corregir. El Excel trae las tres columnas.
+
 ## Arrancar la empresa real (una vez)
 
 `supabase/admin/arrancar_empresa_real.sql` crea la empresa limpia (sin datos de prueba), copia si querés las unidades y choferes de la demo, y pasa tu usuario a la empresa nueva como dueño. No es una migración: se corre a mano en el SQL Editor.

@@ -48,7 +48,7 @@ const filas = (csv) => csv.replace(/^﻿/, "").split("\r\n").length - 1;
   // 2. Adentro: LEEME y un CSV por tema, completos
   const a = leerZip(zip);
   const nombres = Object.keys(a);
-  c.ok(nombres[0] === "LEEME.txt" && nombres.length === 19, `El ZIP trae LEEME y 18 planillas (${nombres.length - 1})`);
+  c.ok(nombres[0] === "LEEME.txt" && nombres.length === 22, `El ZIP trae LEEME y 21 planillas (${nombres.length - 1})`);
   const viajes = Number(c.sql("select count(*) from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001'"));
   const autos = Number(c.sql("select count(*) from public.items_viaje where empresa_id = '00000000-0000-4000-8000-000000000001'"));
   const pagos = Number(c.sql("select count(*) from public.pagos where empresa_id = '00000000-0000-4000-8000-000000000001'"));

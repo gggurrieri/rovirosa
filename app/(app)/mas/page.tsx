@@ -39,6 +39,7 @@ export default async function Mas() {
         <GrupoMenu titulo="Cobros, clientes y gastos">
           <ItemMenu href="/clientes" icono="🧑‍💼" titulo="Clientes" detalle="Fichas, saldos y recordatorios" className="lg:hidden" />
           <ItemMenu href="/gastos" icono="🧾" titulo="Gastos" detalle="Combustible, peajes y viáticos de los viajes" className="lg:hidden" />
+          <ItemMenu href="/mantenimiento" icono="🔧" titulo="Mantenimiento" detalle="Service, vencimientos y reparaciones" className="lg:hidden" />
           {dueno && <ItemMenu href="/mas/datos-cobro" icono="💳" titulo="Datos para cobrar" detalle="Alias, CBU, mensajes y plazos" />}
         </GrupoMenu>
       )}

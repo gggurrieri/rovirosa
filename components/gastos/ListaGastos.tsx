@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { anularGasto, revisarGasto } from "@/app/(app)/gastos/actions";
+import { anularGasto, corregirCotizacionGasto, revisarGasto } from "@/app/(app)/gastos/actions";
 import { Chip, estiloCampo, type TonoChip } from "@/components/ui";
 import type { FilaGasto } from "@/lib/datos-gastos";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { emojiTipo, formatearKm, formatearLitros, NOMBRE_REVISION, nombreTipo, type Revision } from "@/lib/gastos";
+import { formatearEnMoneda } from "@/lib/monedas";
 
 const TONO: Record<Revision, TonoChip> = { pendiente: "advertencia", aprobado: "exito", observado: "peligro" };
 
@@ -15,12 +16,20 @@ function EstadoGasto({ g }: { g: FilaGasto }) {
   return <Chip tono={TONO[g.revision]}>{NOMBRE_REVISION[g.revision]}</Chip>;
 }
 
+const cotizacionTexto = (c: number) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 6 }).format(c);
+
+/** "5.000 CLP × 1,3": de dónde salen los pesos de un ticket en otra moneda. */
+const enMoneda = (g: FilaGasto) =>
+  g.moneda !== "ARS" && g.monto_moneda_centavos !== null && g.cotizacion !== null
+    ? `${formatearEnMoneda(g.monto_moneda_centavos, g.moneda)} × ${cotizacionTexto(g.cotizacion)}`
+    : null;
+
 const detalleDe = (g: FilaGasto) =>
   [g.litros !== null ? formatearLitros(g.litros) : null, g.km_tablero !== null ? formatearKm(g.km_tablero) : null, g.detalle].filter(Boolean).join(" · ");
 
 /** Aprobar, observar con nota, anular con motivo y ver el ticket. */
 function AccionesGasto({ g }: { g: FilaGasto }) {
-  const [pidiendo, setPidiendo] = useState<null | "observar" | "anular">(null);
+  const [pidiendo, setPidiendo] = useState<null | "observar" | "anular" | "cotizacion">(null);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, iniciar] = useTransition();
@@ -65,6 +74,20 @@ function AccionesGasto({ g }: { g: FilaGasto }) {
                 Deshacer
               </button>
             )}
+            {g.moneda !== "ARS" && (
+              <button
+                type="button"
+                disabled={enviando}
+                onClick={() => {
+                  setPidiendo("cotizacion");
+                  setTexto(g.cotizacion !== null ? cotizacionTexto(g.cotizacion) : "");
+                }}
+                className={`${boton} text-primario`}
+                aria-label={`Corregir cotización: ${nombre}`}
+              >
+                Cotización
+              </button>
+            )}
             <button type="button" disabled={enviando} onClick={() => setPidiendo("anular")} className={`${boton} text-peligro`} aria-label={`Anular ${nombre}`}>
               Anular
             </button>
@@ -76,7 +99,9 @@ function AccionesGasto({ g }: { g: FilaGasto }) {
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
             e.preventDefault();
-            correr(() => (pidiendo === "observar" ? revisarGasto(g.id, "observado", texto) : anularGasto(g.id, texto)));
+            correr(() =>
+              pidiendo === "observar" ? revisarGasto(g.id, "observado", texto) : pidiendo === "cotizacion" ? corregirCotizacionGasto(g.id, texto) : anularGasto(g.id, texto),
+            );
           }}
         >
           <input
@@ -84,13 +109,16 @@ function AccionesGasto({ g }: { g: FilaGasto }) {
             value={texto}
             maxLength={300}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder={pidiendo === "observar" ? "¿Qué hay que revisar? (ej.: falta el ticket)" : "Motivo de la anulación"}
-            aria-label={pidiendo === "observar" ? "Qué hay que revisar del gasto" : "Motivo de la anulación"}
+            inputMode={pidiendo === "cotizacion" ? "decimal" : undefined}
+            placeholder={
+              pidiendo === "observar" ? "¿Qué hay que revisar? (ej.: falta el ticket)" : pidiendo === "cotizacion" ? `Pesos por 1 ${g.moneda} (ej.: 1,3)` : "Motivo de la anulación"
+            }
+            aria-label={pidiendo === "observar" ? "Qué hay que revisar del gasto" : pidiendo === "cotizacion" ? `Pesos por 1 ${g.moneda}` : "Motivo de la anulación"}
             className={estiloCampo}
           />
           <div className="flex gap-2">
             <button type="submit" disabled={enviando} className={`${boton} bg-primario text-white`}>
-              {pidiendo === "observar" ? "Guardar nota" : "Anular gasto"}
+              {pidiendo === "observar" ? "Guardar nota" : pidiendo === "cotizacion" ? "Guardar cotización" : "Anular gasto"}
             </button>
             <button type="button" onClick={() => setPidiendo(null)} className={`${boton} text-tinta-3`}>
               Cancelar
@@ -155,7 +183,10 @@ export function ListaGastos({ gastos, conViaje = true }: { gastos: FilaGasto[]; 
                   {detalleDe(g) && <span className="block text-tinta-3">{detalleDe(g)}</span>}
                   <span className="block text-xs text-tinta-3">Cargó: {g.cargado_por}</span>
                 </td>
-                <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">{formatearPlata(g.monto_centavos)}</td>
+                <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">
+                  {formatearPlata(g.monto_centavos)}
+                  {enMoneda(g) && <span className="block text-xs font-normal text-tinta-3">{enMoneda(g)}</span>}
+                </td>
                 <td className="px-3 py-3">
                   <EstadoGasto g={g} />
                   {(g.revision_nota || g.anulado_motivo) && (
@@ -185,6 +216,7 @@ export function ListaGastos({ gastos, conViaje = true }: { gastos: FilaGasto[]; 
                   {conViaje && ` · Viaje #${g.viaje_numero}`}
                   {g.chofer && ` · ${g.chofer}`}
                 </p>
+                {enMoneda(g) && <p className="text-sm text-tinta-3">{enMoneda(g)}</p>}
                 {detalleDe(g) && <p className="text-sm text-tinta-3">{detalleDe(g)}</p>}
               </div>
               <EstadoGasto g={g} />

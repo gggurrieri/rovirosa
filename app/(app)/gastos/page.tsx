@@ -37,6 +37,10 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Gastos</h1>
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/gastos/cotizaciones" className="flex h-11 items-center rounded-lg border border-borde-campo bg-white px-4 text-base font-medium text-slate-800">
+          💱 Cotizaciones
+        </Link>
         {gastos.length > 0 && (
           <a
             href={`/gastos/exportar?${qs}`}
@@ -46,6 +50,7 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
             ⬇ Exportar a Excel
           </a>
         )}
+        </div>
       </div>
 
       <form method="get" className="grid grid-cols-2 gap-3 rounded-tarjeta bg-superficie p-4 shadow-tarjeta lg:flex lg:flex-wrap lg:items-end">

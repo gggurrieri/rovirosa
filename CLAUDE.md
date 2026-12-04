@@ -70,7 +70,7 @@ Todo lo que se construye tiene que servir a los dos objetivos.
 
 Tablas de la fase 1: `empresas`, `perfiles` (usuario → empresa y rol), `clientes`, `vehiculos`, `choferes`, `unidades`, `tarifas`, `tarifas_consumo`, `viajes`, `items_viaje`, `pagos`, `aplicaciones_pago`, `bloqueos_disponibilidad`, `auditoria`. Vista: `v_items_saldo`.
 
-Después: `links_entrega`, `constancias` y `constancia_items` (entrega con firma), `gastos` y `gastos_fotos` (gastos de viaje: se escriben solo con funciones; la foto del ticket va en la base porque el chofer no tiene usuario para subir a Storage).
+Después: `links_entrega`, `constancias` y `constancia_items` (entrega con firma), `gastos` y `gastos_fotos` (gastos de viaje: se escriben solo con funciones; la foto del ticket va en la base porque el chofer no tiene usuario para subir a Storage), `controles_mantenimiento`, `mantenimientos` y `mantenimientos_fotos` (plan y registros por unidad, solo con funciones) y `cotizaciones` (pesos por unidad de moneda extranjera; los gastos guardan moneda, monto original y cotización).
 
 Estados de viaje: `programado → en_retiro → en_viaje → entregado → cerrado`, más `reprogramado` y `cancelado`.
 Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y `vencido` si pasaron más de `empresas.dias_vencimiento` días desde la entrega sin cobrar todo.
@@ -80,7 +80,7 @@ Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y
 Lógica: primero recuperar plata, después controlar gastos, después automatizar y al final diferenciarse para vender.
 
 1. **Antes de la demo — hecho (Rodrigo ya vio la demo y le gustó):** viajes, clientes, cobros con conciliación, cobranza con un toque por WhatsApp (recordatorios escalonados a los 7 y 15 días y aviso al dueño a los 30), calendario, tablero, inicio de sesión con Face ID (passkeys, bloqueo por inactividad configurable por empresa y rol) y constancia de entrega con firma (link sin login para el chofer).
-2. **Ahora, con el piloto en marcha:** control de gastos y combustible por chofer (por entregas: A carga y revisión de gastos y B combustible esperado contra real, hechas; falta C ganancia real por viaje), fotos guiadas, mantenimiento con avisos de service y ubicación al confirmar retiro y entrega.
+2. **Ahora, con el piloto en marcha:** control de gastos y combustible por chofer (por entregas: A carga y revisión de gastos y B combustible esperado contra real, hechas; falta C ganancia real por viaje), mantenimiento con avisos de service y vencimientos (hecho, con gastos en moneda extranjera), fotos guiadas y ubicación al confirmar retiro y entrega.
 3. **Con los primeros ingresos:** asistente por WhatsApp con IA, link de seguimiento para el dueño del auto, mapa y retornos vacíos.
 4. **Para escalar:** pasaporte del auto, reseñas de clientes, detección de daños con IA y bolsa de cargas.
 

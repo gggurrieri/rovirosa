@@ -5,7 +5,7 @@ import { Aviso, Boton } from "@/components/ui";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { emojiTipo, formatearLitros, nombreTipo, resumirGastos, type TipoGasto } from "@/lib/gastos";
 import type { DatosGasto, ResultadoGasto } from "@/lib/gastos-servidor";
-import { FormularioGasto, type GastoGuardado } from "./FormularioGasto";
+import { FormularioGasto, type GastoGuardado, montoDelTicket } from "./FormularioGasto";
 
 export type GastoChofer = {
   id: string;
@@ -16,6 +16,8 @@ export type GastoChofer = {
   km_tablero: number | null;
   detalle: string | null;
   con_foto: boolean;
+  moneda?: string;
+  monto_moneda_centavos?: number | string | null;
 };
 
 /** Gastos del viaje en el link del chofer: cargar (combustible, peajes, viáticos) y ver lo cargado. */
@@ -26,6 +28,7 @@ export function GastosChofer({
   registrar,
   anular,
   claveBorrador,
+  monedas = [],
 }: {
   gastos: GastoChofer[];
   hoy: string;
@@ -33,6 +36,7 @@ export function GastosChofer({
   registrar: (d: DatosGasto) => Promise<ResultadoGasto>;
   anular: (id: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   claveBorrador: string;
+  monedas?: string[];
 }) {
   const [gastos, setGastos] = useState(iniciales);
   const [abierto, setAbierto] = useState(false);
@@ -44,7 +48,7 @@ export function GastosChofer({
   function guardado(g: GastoGuardado) {
     setGastos((x) => [{ ...g }, ...x.filter((y) => y.id !== g.id)]);
     setAbierto(false);
-    setAviso(`${emojiTipo(g.tipo)} ${nombreTipo(g.tipo)} de ${formatearPlata(g.monto_centavos)} guardado.`);
+    setAviso(`${emojiTipo(g.tipo)} ${nombreTipo(g.tipo)} de ${montoDelTicket(g)} guardado.`);
   }
 
   async function quitar(id: string) {
@@ -76,7 +80,7 @@ export function GastosChofer({
       {error && <Aviso tono="error">{error}</Aviso>}
 
       {abierto ? (
-        <FormularioGasto hoy={hoy} salida={salida} registrar={registrar} alGuardar={guardado} cancelar={() => setAbierto(false)} claveBorrador={claveBorrador} />
+        <FormularioGasto hoy={hoy} salida={salida} registrar={registrar} alGuardar={guardado} cancelar={() => setAbierto(false)} claveBorrador={claveBorrador} monedas={monedas} />
       ) : (
         <Boton
           tamano="accion"
@@ -98,7 +102,7 @@ export function GastosChofer({
             <li key={g.id} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="text-base font-semibold text-tinta">
-                  {emojiTipo(g.tipo)} {nombreTipo(g.tipo)} · {formatearPlata(g.monto_centavos)}
+                  {emojiTipo(g.tipo)} {nombreTipo(g.tipo)} · {montoDelTicket(g)}
                 </p>
                 <p className="text-sm text-tinta-3">
                   {formatearFecha(g.fecha)}
@@ -111,7 +115,7 @@ export function GastosChofer({
                 type="button"
                 onClick={() => void quitar(g.id)}
                 disabled={anulando === g.id}
-                aria-label={`Anular ${nombreTipo(g.tipo).toLowerCase()} de ${formatearPlata(g.monto_centavos)}`}
+                aria-label={`Anular ${nombreTipo(g.tipo).toLowerCase()} de ${montoDelTicket(g)}`}
                 className="flex min-h-11 shrink-0 items-center px-2 text-sm font-medium text-tinta-3 disabled:opacity-50"
               >
                 {anulando === g.id ? "Anulando…" : "Anular"}

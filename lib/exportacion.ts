@@ -30,6 +30,9 @@ export type DatosExportacion = {
   tarifasConsumo: Fila[];
   bloqueos: Fila[];
   gastos: Fila[];
+  controles?: Fila[];
+  mantenimientos?: Fila[];
+  cotizaciones?: Fila[];
   usuarios: Fila[];
   auditoria: Fila[];
 };
@@ -58,6 +61,7 @@ const NOMBRE_TABLA: Record<string, string> = {
   unidades: "Unidad", choferes: "Chofer", empresas: "Empresa", perfiles: "Usuario", invitaciones: "Invitación",
   recordatorios: "Recordatorio", bloqueos_disponibilidad: "Bloqueo", calendario_tokens: "Calendario en Google",
   links_entrega: "Link del chofer", constancias: "Constancia", gastos: "Gasto", exportacion: "Exportación de datos",
+  controles_mantenimiento: "Plan de mantenimiento", mantenimientos: "Mantenimiento",
 };
 const NOMBRE_ACCION: Record<string, string> = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Baja", EXPORTAR: "Exportación" };
 
@@ -164,13 +168,32 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
     },
     {
       nombre: "gastos.csv",
-      encabezado: ["Fecha", "Viaje", "Unidad", "Chofer", "Tipo", "Monto", "Litros", "Km tablero", "Detalle", "Cargado por", "Revisión", "Nota de revisión", "Alta", "Anulado el", "Motivo de anulación"],
+      encabezado: ["Fecha", "Viaje", "Unidad", "Chofer", "Tipo", "Monto", "Litros", "Km tablero", "Detalle", "Cargado por", "Revisión", "Nota de revisión", "Alta", "Anulado el", "Motivo de anulación", "Moneda del ticket", "Monto en la moneda", "Cotización"],
       filas: (d.gastos ?? []).map((g) => [
         fecha(g.fecha), buscar(viajes, g.viaje_id), buscar(unidades, g.unidad_id), buscar(choferes, g.chofer_id), texto(g.tipo),
         plata(g.monto_centavos), decimal(g.litros as number | null), texto(g.km_tablero), texto(g.detalle),
         g.link_id ? "Chofer (link)" : buscar(usuarios, g.registrado_por), texto(g.revision), texto(g.revision_nota),
         fechaHora(g.creado_en), fechaHora(g.anulado_en), texto(g.anulado_motivo),
+        texto(g.moneda ?? "ARS"), plata(g.monto_moneda_centavos), decimal(g.cotizacion == null ? null : Number(g.cotizacion)),
       ]),
+    },
+    {
+      nombre: "mantenimiento_plan.csv",
+      encabezado: ["Unidad", "Control", "Cada km", "Cada meses", "Último (fecha)", "Último (km)", "Avisar a los km", "Avisar a los días", "Activo", "Alta"],
+      filas: (d.controles ?? []).map((c) => [buscar(unidades, c.unidad_id), texto(c.nombre), texto(c.cada_km), texto(c.cada_meses), fecha(c.ultimo_fecha), texto(c.ultimo_km), texto(c.aviso_km), texto(c.aviso_dias), texto(c.activo), fechaHora(c.creado_en)]),
+    },
+    {
+      nombre: "mantenimientos.csv",
+      encabezado: ["Fecha", "Unidad", "Control", "Km", "Costo", "Taller", "Detalle", "Cargado por", "Alta", "Anulado el", "Motivo de anulación"],
+      filas: (d.mantenimientos ?? []).map((m) => {
+        const control = (d.controles ?? []).find((c) => c.id === m.control_id);
+        return [fecha(m.fecha), buscar(unidades, m.unidad_id), control ? texto(control.nombre) : null, texto(m.km), plata(m.monto_centavos), texto(m.proveedor), texto(m.detalle), buscar(usuarios, m.registrado_por), fechaHora(m.creado_en), fechaHora(m.anulado_en), texto(m.anulado_motivo)];
+      }),
+    },
+    {
+      nombre: "cotizaciones.csv",
+      encabezado: ["Moneda", "Pesos por unidad", "Actualizada"],
+      filas: (d.cotizaciones ?? []).map((c) => [texto(c.moneda), decimal(Number(c.valor)), fechaHora(c.actualizado_en)]),
     },
     {
       nombre: "usuarios.csv",

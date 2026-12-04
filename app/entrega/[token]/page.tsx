@@ -21,6 +21,8 @@ type Viaje = {
   autos: AutoAEntregar[] | null;
   gastos: GastoChofer[];
   hoy: string;
+  /** Monedas extranjeras con cotización (solo los códigos). */
+  monedas?: string[];
 };
 
 /** Link del chofer: sin usuario, solo su viaje y sin precios ni cobros. Entregas con firma y gastos. */
@@ -81,6 +83,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
         registrar={registrarGasto}
         anular={anularGasto}
         claveBorrador={`gasto-sin-mandar-${token.slice(0, 16)}`}
+        monedas={viaje.monedas ?? []}
       />
     </main>
   );
