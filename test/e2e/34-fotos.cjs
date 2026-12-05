@@ -19,6 +19,21 @@ const TOKEN = "fa".repeat(32);
 c.sql(`insert into public.links_entrega (empresa_id, viaje_id, token, vence) values ('${EMPRESA}', '${V}', '${TOKEN}', '${c.dias(3)}')`);
 const fotos = (where) => c.sql(`select count(*) from public.fotos_auto where viaje_id = '${V}' and ${where}`);
 
+
+// Ubicación fija del celular para los pasos 4 y 5: el navegador guarda la última posición
+// (maximumAge) y quitar el permiso no siempre se respeta igual en todas las versiones de Chromium.
+async function fijarUbicacion(p, pos) {
+  await p.evaluate((pos) => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok, error) =>
+          pos ? ok({ coords: { latitude: pos.lat, longitude: pos.lng, accuracy: pos.precision } }) : error({ code: 1, message: "Sin permiso" }),
+      },
+    });
+  }, pos);
+}
+
 async function firmar(page, grupo) {
   const lienzo = grupo.locator("canvas[aria-label='Recuadro para firmar']");
   await lienzo.scrollIntoViewIfNeeded();
@@ -86,7 +101,7 @@ async function firmar(page, grupo) {
   c.ok(fotos(`item_id = '${I1}' and registro_id is not null`) === "4", "Las fotos quedan atadas al retiro");
 
   // 4. Sin señal: la foto queda en el celular y se manda sola al volver; sin permiso de ubicación, se retira igual
-  await cel.context().clearPermissions();
+  await fijarUbicacion(cel, null); // sin permiso de ubicación
   await retiro.locator("button[aria-label^='Retirar Ferrari']").click();
   const nombre2 = "Ferrari 296 GTB 2024";
   await cel.context().setOffline(true);
@@ -110,8 +125,7 @@ async function firmar(page, grupo) {
     "Sin permiso de ubicación, el retiro se guarda igual (sin ubicación)");
 
   // 5. Entregar con firma: primero las fotos de la entrega, después nombre, DNI y firma
-  await cel.context().grantPermissions(["geolocation"], { origin: c.APP });
-  await cel.context().setGeolocation({ latitude: -31.420083, longitude: -64.188776, accuracy: 900 });
+  await fijarUbicacion(cel, { lat: -31.420083, lng: -64.188776, precision: 900 });
   const grupo = cel.locator("section[aria-label^='Entrega a']").first();
   await grupo.locator("button:has-text('Entregar con firma')").click();
   const nombreGrupo = (await grupo.locator("h2").innerText()).trim();
