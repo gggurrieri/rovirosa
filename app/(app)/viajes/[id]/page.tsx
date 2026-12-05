@@ -17,6 +17,7 @@ import { AccionesEstado } from "./AccionesEstado";
 import { CancelarViaje } from "./CancelarViaje";
 import { Constancias } from "./Constancias";
 import { EntregaAuto } from "./EntregaAuto";
+import { FotosViaje } from "./FotosViaje";
 import { GastosViaje } from "./GastosViaje";
 
 export const metadata: Metadata = { title: "Viaje · TrakRoad" };
@@ -167,6 +168,8 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           })}
         </ul>
       </section>
+
+      <FotosViaje viajeId={viaje.id} autos={viaje.autos.map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "Auto", cliente: a.cliente_nombre }))} />
 
       <GastosViaje viajeId={viaje.id} estado={viaje.estado} salida={viaje.fecha_salida} hoy={hoy} esDueno={perfil?.rol === "dueno"} />
 

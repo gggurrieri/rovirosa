@@ -117,6 +117,13 @@ export async function guardarEmpresa(_anterior: Estado, formData: FormData): Pro
   redirect("/configuracion/empresa?guardada=1");
 }
 
+/** Prende o apaga las fotos obligatorias al retirar y entregar con el link del chofer (solo el dueño). */
+export async function guardarFotosObligatorias(valor: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("guardar_fotos_obligatorias", { p_valor: Boolean(valor) });
+  return error ? { ok: false, error: mensajeDeBase(error) } : { ok: true };
+}
+
 export type VistaPrevia = { actual: { autos: number; ars: number; usd: number }; nuevo: { autos: number; ars: number; usd: number } } | null;
 
 export async function previsualizarVencimiento(dias: number): Promise<VistaPrevia> {

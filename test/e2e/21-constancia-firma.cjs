@@ -3,6 +3,8 @@
 const c = require("./comun.cjs");
 
 const V12 = c.sql("select id from public.viajes where numero = 12");
+// Esta prueba es de la firma y la constancia: las fotos (obligatorias por defecto) se prueban en 34-fotos.
+c.sql("update public.empresas set fotos_obligatorias = false where id = '00000000-0000-4000-8000-000000000001'");
 
 /** Firma con el dedo (o el mouse) en el recuadro: unos trazos en zigzag. */
 async function firmar(page, grupo) {
@@ -46,7 +48,7 @@ async function firmar(page, grupo) {
   const cliente1 = (await grupo.locator("h2").innerText()).trim();
   const inicio = Date.now();
   await grupo.locator("button:has-text('Entregar con firma')").click();
-  await grupo.locator("input").nth(1).fill("Juan Pérez"); // [0] es el checkbox del auto
+  await grupo.locator("input[autocapitalize=words]").fill("Juan Pérez");
   await grupo.locator("input[inputmode=numeric]").fill("30.123.456");
   await c.deslizar(chofer, "Guardar entrega", grupo);
   c.ok((await grupo.locator("[role=alert]").innerText()).includes("Falta la firma"), "Sin firma: avisa y no guarda");

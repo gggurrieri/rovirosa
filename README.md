@@ -78,6 +78,7 @@ Después abrí en el celular `http://IP-DE-TU-COMPU:3000`.
 1. En Netlify: **Add new site → Import an existing project** y elegí el repositorio `rovirosa` de GitHub.
 2. Netlify lee `netlify.toml` (comando `npm run build`, Node 22). No hace falta tocar nada más.
 3. En **Site configuration → Environment variables** cargá `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+   Para las fotos del auto, además `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API Keys → la clave secreta). Es secreta: sin `NEXT_PUBLIC_`, marcada como **secret** en Netlify y nunca en el chat ni en el repo. Sin ella el link del chofer sigue andando, sin fotos.
 4. **Deploy**. Abrí la URL que te da Netlify desde el celular.
 
 ## Backups y Supabase activo
@@ -106,7 +107,8 @@ Desde el celular: **Más → Instalá la app** (Android: un botón; iPhone: Comp
 - **Nada se borra** y todo cambio queda en `auditoria`. Ni el dueño puede borrar pagos.
 - Las funciones con permisos elevados (`security definer`) controlan el rol adentro y tienen `search_path` fijo.
 - El navegador solo usa la clave pública de Supabase; la de OpenRouteService y la conexión de los backups viven en Netlify y GitHub como secretos.
-- Encabezados de seguridad en todas las respuestas (`next.config.ts`): sin marcos de otros sitios, sin cámara, micrófono ni ubicación.
+- **Clave de servicio de Supabase** (`SUPABASE_SERVICE_ROLE_KEY`): solo en el servidor y para una sola cosa, subir y bajar las fotos de los autos (el chofer no tiene usuario). Vive en `lib/supabase/servicio.ts`, que importa `server-only` (si un archivo del navegador lo importa, la compilación falla) y no expone el cliente. Antes de usarla, la base valida el link del chofer y decide la ruta (`preparar_foto_link`); la foto cuenta recién cuando la base ve el archivo (`confirmar_foto_link`).
+- Encabezados de seguridad en todas las respuestas (`next.config.ts`): sin marcos de otros sitios, sin cámara, micrófono ni ubicación. Excepción: el link del chofer puede pedir la ubicación (al confirmar retiro o entrega).
 - En Supabase conviene: **Authentication → Providers → Email → contraseña mínima de 8** y "Confirm email" activado.
 - **Librerías**: la CI corta si alguna librería que se publica tiene una falla de seguridad alta o crítica conocida (`npm audit`). Dependabot (`.github/dependabot.yml`) abre cada lunes los PR con actualizaciones; las chicas llegan juntas en uno solo. Si la CI falla por `npm audit`, la solución es actualizar esa librería (normalmente unir el PR de Dependabot).
 - **Cuentas**: lo más importante es la verificación en dos pasos (2FA) en GitHub, Supabase, Netlify y el mail del dueño. Quien entra a esas cuentas controla todo.
@@ -178,7 +180,7 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 - **El chofer** los carga desde el **link del viaje** (el mismo de las entregas con firma, ahora "Link del chofer (entregas y gastos)"): tipo, monto, fecha, foto del ticket y, si es combustible, litros y km del tablero (opcionales). El link sirve también después de entregar (la vuelta gasta), hasta que vence o el viaje se cierra. Puede anular lo que cargó mal mientras la oficina no lo revisó.
 - **La oficina** los ve en **Gastos** (menú lateral; en el celular, desde Más) y en cada viaje: aprueba, observa con una nota o anula con motivo, ve el ticket y exporta a Excel. También carga gastos a mano desde el viaje.
 - Avisos: posible duplicado (mismo viaje, tipo, día y monto) y monto inusual (posible cero de más). Si se corta la señal, el gasto queda en el celular y se reintenta sin duplicarse.
-- **La foto del ticket** se achica en el celular (JPEG de unos 150 KB) y se guarda en la base (`gastos_fotos`), no en Storage: el chofer no tiene usuario y Storage no se puede escribir sin la service role key. Topes del link: 30 gastos por día y 150 por link. Con 15 viajes por mes son unos 20 MB por mes; cuando se pase al plan pago, mover las fotos a Storage.
+- **La foto del ticket** se achica en el celular (JPEG de unos 150 KB) y se guarda en la base (`gastos_fotos`), no en Storage (se hizo antes de habilitar la clave de servicio para las fotos de los autos). Topes del link: 30 gastos por día y 150 por link. Con 15 viajes por mes son unos 20 MB por mes; cuando se pase al plan pago, mover las fotos a Storage.
 - Por ahora no calcula cuánto devolverle al chofer (se define con Rodrigo en el piloto). Próxima entrega: ganancia real por viaje.
 
 ### Combustible esperado contra real
@@ -199,6 +201,16 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 
 - **Gastos → Cotizaciones** (dueño y administración): cuántos pesos vale USD, CLP, BRL, UYU, PYG y BOB. Solo las monedas con cotización le aparecen al chofer (sin el valor).
 - El chofer (o la oficina) carga el ticket en su moneda; se guarda el monto original, la cotización del día y el equivalente en pesos, que es lo que suman los totales. En la revisión se ve "5.000 CLP × 1,3" y la cotización de cada gasto se puede corregir. El Excel trae las tres columnas.
+
+## Fotos y ubicación al retirar y entregar
+
+- **El chofer**, con su link: en **📸 Retiro**, toca **Retirar** en cada auto y la app lo guía: frente → lateral izquierdo → trasera → lateral derecho → tablero (km y luces de aviso), más daños con una nota. **Frente, trasera y tablero son obligatorias**; los laterales se pueden saltear. Al confirmar se guardan la hora y la ubicación del celular. En **Entregar con firma** saca las mismas fotos antes de la firma.
+- **Ubicación**: se pide solo al confirmar. Si no da permiso o no hay GPS, se guarda igual "sin ubicación"; con más de 500 m de error se marca "aproximada". El link avisa para qué se usa (Ley 25.326).
+- **Sin señal**: cada foto se achica en el celular (JPEG de 1280 px, unos 150 KB), se guarda en el teléfono y se manda sola al volver la señal (también si se cierra el link). No se duplica.
+- **La oficina** ve en cada viaje **Fotos de retiro y entrega**: lado a lado por ángulo, daños con su nota, hora y link a Google Maps. **El cliente** recibe el PDF de la constancia con una página de fotos (hasta 4 MB de fotos; sin la ubicación, porque el link se puede reenviar).
+- **Configuración → Empresa** (solo el dueño): prender o apagar las fotos obligatorias. Sin la clave de servicio en Netlify no se puede prender.
+- **Dónde se guardan**: Storage, bucket privado `fotos-autos`, una carpeta por empresa. Topes: 1 MB por foto, 12 sin confirmar por auto y 300 por link. Espacio: unas 100 fotos por viaje × 15 viajes ≈ 200 MB por mes; **el plan gratis de Supabase trae 1 GB de Storage**, así que alcanza para unos 4 meses. Pasar al plan pago antes de eso (está previsto con el primer cliente que pague).
+- La entrega desde la app (dueño o administración) sigue sin fotos.
 
 ## Arrancar la empresa real (una vez)
 
