@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { mensajeDeBase } from "@/lib/errores";
 import { type DatosGasto, type ResultadoGasto, registrarGasto } from "@/lib/gastos-servidor";
+import { parsearCotizacion } from "@/lib/monedas";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 type Resultado = { ok: true } | { ok: false; error: string };
@@ -28,6 +29,30 @@ export async function revisarGasto(id: string, revision: "pendiente" | "aprobado
   if (error) return { ok: false, error: mensajeDeBase(error) };
   revalidatePath("/gastos");
   revalidatePath("/viajes/[id]", "page");
+  return { ok: true };
+}
+
+/** Corrige la cotización de un gasto en otra moneda: la base recalcula los pesos. */
+export async function corregirCotizacionGasto(id: string, texto: string): Promise<Resultado> {
+  if (!UUID.test(String(id))) return { ok: false, error: "No se encontró el gasto." };
+  const c = parsearCotizacion(String(texto));
+  if (!c.ok) return c;
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("corregir_cotizacion_gasto", { p_id: id, p_cotizacion: c.valor });
+  if (error) return { ok: false, error: mensajeDeBase(error) };
+  revalidatePath("/gastos");
+  revalidatePath("/viajes/[id]", "page");
+  return { ok: true };
+}
+
+/** Guarda cuántos pesos vale una moneda (para los gastos de viajes al exterior). */
+export async function guardarCotizacion(moneda: string, texto: string): Promise<Resultado> {
+  const c = parsearCotizacion(String(texto));
+  if (!c.ok) return c;
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("guardar_cotizacion", { p_moneda: String(moneda), p_valor: c.valor });
+  if (error) return { ok: false, error: mensajeDeBase(error) };
+  revalidatePath("/gastos/cotizaciones");
   return { ok: true };
 }
 

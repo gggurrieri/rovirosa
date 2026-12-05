@@ -78,9 +78,9 @@ export async function obtenerChoferesConfig(): Promise<ChoferConfig[]> {
   }));
 }
 
-export async function obtenerEmpresaConfig(): Promise<{ nombre: string; cuit: string | null; dias_vencimiento: number }> {
+export async function obtenerEmpresaConfig(): Promise<{ nombre: string; cuit: string | null; dias_vencimiento: number; fotos_obligatorias: boolean }> {
   const supabase = await crearClienteServidor();
-  const { data, error } = await supabase.from("empresas").select("nombre, cuit, dias_vencimiento").maybeSingle();
+  const { data, error } = await supabase.from("empresas").select("nombre, cuit, dias_vencimiento, fotos_obligatorias").maybeSingle();
   if (error) fallo("los datos de la empresa", error);
-  return { nombre: data?.nombre ?? "", cuit: data?.cuit ?? null, dias_vencimiento: data?.dias_vencimiento ?? 7 };
+  return { nombre: data?.nombre ?? "", cuit: data?.cuit ?? null, dias_vencimiento: data?.dias_vencimiento ?? 7, fotos_obligatorias: data?.fotos_obligatorias ?? true };
 }

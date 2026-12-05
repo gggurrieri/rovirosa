@@ -4,10 +4,22 @@ import Link from "next/link";
 import { useState } from "react";
 import { BotonPDF } from "./BotonPDF";
 import { type AutoAEntregar, agruparPorCliente, validarEntrega } from "@/lib/constancias";
+import { faltantes, textoFaltan } from "@/lib/fotos";
+import { pedirUbicacion } from "@/lib/fotos-navegador";
+import { useColaFotosSiHay } from "./fotos/ColaFotos";
+import { FotosAuto } from "./fotos/FotosAuto";
 import { Firma } from "./Firma";
 import { Boton, Deslizar, ErrorFormulario, estiloCampo, estiloTextarea } from "@/components/ui";
 
-export type DatosEntrega = { items: string[]; nombre: string; dni: string; observaciones: string; firma: string };
+export type DatosEntrega = {
+  items: string[];
+  nombre: string;
+  dni: string;
+  observaciones: string;
+  firma: string;
+  /** Solo con el link del chofer: la ubicación del celular al confirmar (o null). */
+  ubicacion?: unknown;
+};
 export type ResultadoEntrega = { ok: true; numero: number; token: string; viajeEntregado: boolean } | { ok: false; error: string };
 
 /**
@@ -19,12 +31,15 @@ export function FormularioEntrega({
   empresa,
   registrar,
   viajeId,
+  fotos,
 }: {
   autos: AutoAEntregar[];
   empresa: string;
   registrar: (d: DatosEntrega) => Promise<ResultadoEntrega>;
   /** Desde la app: la constancia se ve en su pantalla, con "Volver al viaje". */
   viajeId?: string;
+  /** Link del chofer: fotos de la entrega (y si son obligatorias) y ubicación al confirmar. */
+  fotos?: { obligatorias: boolean };
 }) {
   // Si queda un solo cliente por entregar, el formulario ya viene abierto: un toque menos.
   const [abierto, setAbierto] = useState<string | null>(() => {
@@ -66,6 +81,7 @@ export function FormularioEntrega({
           abrir={() => setAbierto(g.cliente_id)}
           cerrar={() => setAbierto(null)}
           registrar={registrar}
+          fotos={fotos}
           alTerminar={(r, items) => {
             setHechas((h) => [...h, { numero: r.numero, token: r.token, cliente: g.cliente, autos: items.length }]);
             setEntregados((e) => new Set([...e, ...items]));
@@ -85,6 +101,7 @@ function Grupo({
   abrir,
   cerrar,
   registrar,
+  fotos,
   alTerminar,
 }: {
   grupo: ReturnType<typeof agruparPorCliente>[number];
@@ -93,6 +110,7 @@ function Grupo({
   abrir: () => void;
   cerrar: () => void;
   registrar: (d: DatosEntrega) => Promise<ResultadoEntrega>;
+  fotos?: { obligatorias: boolean };
   alTerminar: (r: { numero: number; token: string }, items: string[]) => void;
 }) {
   const disponibles = grupo.autos.filter((a) => !a.entregado);
@@ -104,9 +122,23 @@ function Grupo({
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const lugares = [...new Set(grupo.autos.map((a) => a.entrega))];
+  const cola = useColaFotosSiHay();
+  const conFotos = Boolean(fotos && cola);
+  const items = [...elegidos].filter((id) => disponibles.some((a) => a.item_id === id));
+  // Con fotos: lo que falta de cada auto elegido, y si hay fotos sin mandar
+  const fotosDe = (id: string) => (cola?.fotos ?? []).filter((f) => f.item === id && f.momento === "entrega");
+  const faltaFoto = conFotos && fotos?.obligatorias
+    ? items.map((id) => ({ id, faltan: faltantes(fotosDe(id).filter((f) => f.estado === "lista").map((f) => f.angulo)) })).find((x) => x.faltan.length > 0)
+    : undefined;
+  const sinMandar = conFotos ? items.some((id) => fotosDe(id).some((f) => f.estado === "enviando" || f.estado === "esperando")) : false;
+  const bloqueo = faltaFoto
+    ? `${textoFaltan(faltaFoto.faltan)} de ${disponibles.find((a) => a.item_id === faltaFoto.id)?.vehiculo ?? "un auto"}`
+    : sinMandar
+      ? "Esperá que se manden las fotos"
+      : null;
 
   async function guardar() {
-    const datos = { items: [...elegidos].filter((id) => disponibles.some((a) => a.item_id === id)), nombre, dni, observaciones, firma };
+    const datos: DatosEntrega = { items, nombre, dni, observaciones, firma };
     const invalido = validarEntrega(datos);
     if (invalido) {
       setError(invalido);
@@ -115,8 +147,12 @@ function Grupo({
     setGuardando(true);
     setError(null);
     try {
+      if (conFotos) datos.ubicacion = await pedirUbicacion();
       const r = await registrar(datos);
-      if (r.ok) alTerminar(r, datos.items);
+      if (r.ok) {
+        for (const id of datos.items) cola?.olvidar(id, "entrega");
+        alTerminar(r, datos.items);
+      }
       else setError(r.error);
     } catch {
       // Sin señal en la ruta: no se perdió nada, la firma y los datos siguen en pantalla.
@@ -175,6 +211,15 @@ function Grupo({
 
       {abierto && (
         <div className="mt-4 flex flex-col gap-4 border-t border-slate-100 pt-4">
+          {conFotos &&
+            disponibles
+              .filter((a) => elegidos.has(a.item_id))
+              .map((a) => (
+                <div key={a.item_id} className="flex flex-col gap-2">
+                  <p className="text-base font-semibold break-words">📸 Fotos de la entrega: {a.vehiculo ?? "Auto"}</p>
+                  <FotosAuto item={a.item_id} momento="entrega" auto={a.vehiculo ?? "el auto"} obligatorias={Boolean(fotos?.obligatorias)} />
+                </div>
+              ))}
           <label className="flex flex-col gap-1">
             <span className="text-base font-medium text-tinta-2">Nombre y apellido de quien recibe</span>
             <input
@@ -225,13 +270,14 @@ function Grupo({
               }}
             />
           </div>
+          {conFotos && (
+            <span className="text-sm text-slate-600">
+              Al guardar, el celular te pide la ubicación de este momento: {empresa} la guarda solo como constancia de la entrega. Si no das permiso, se guarda igual, sin ubicación.
+            </span>
+          )}
           <ErrorFormulario error={error} />
-          <Deslizar
-            texto={`Guardar entrega (${[...elegidos].filter((id) => disponibles.some((a) => a.item_id === id)).length})`}
-            onConfirmar={guardar}
-            variante="exito"
-            enviando={guardando}
-          />
+          {bloqueo && <p className="text-base font-medium text-tinta-2">{bloqueo}</p>}
+          <Deslizar texto={`Guardar entrega (${items.length})`} onConfirmar={guardar} variante="exito" enviando={guardando} disabled={Boolean(bloqueo)} />
           <Boton onClick={cerrar} variante="texto" className="text-tinta-3">
             Cancelar
           </Boton>

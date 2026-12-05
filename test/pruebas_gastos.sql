@@ -72,7 +72,8 @@ do $$ declare d jsonb; begin
   d := public.chofer_por_link((select token from t where cual = 'v12'));
   if d is null or jsonb_array_length(d -> 'gastos') <> 2 or jsonb_array_length(d -> 'autos') <> 2 then raise exception 'FALLA 3: %', d; end if;
   if (d -> 'gastos' -> 0 ->> 'con_foto')::boolean is not true or (d -> 'gastos' -> 1 ->> 'detalle') <> 'Peaje Zárate' then raise exception 'FALLA 3: %', d -> 'gastos'; end if;
-  if d::text ~* 'precio|saldo|cobr|pago|moneda|dni|base64|revision|observ' then raise exception 'FALLA 3: el chofer ve datos que no son suyos: %', d; end if;
+  -- La moneda de sus propios tickets sí la ve; la de los autos (precios), no
+  if d::text ~* 'precio|saldo|cobr|pago|dni|base64|revision|observ|cotizacion' or (d -> 'autos')::text ~* 'moneda' then raise exception 'FALLA 3: el chofer ve datos que no son suyos: %', d; end if;
   if public.chofer_por_link(repeat('0', 64)) is not null then raise exception 'FALLA 3: un link inventado abre algo'; end if;
   raise notice 'OK 3: el chofer ve sus gastos (sin la foto ni la revisión) y los autos, sin precios; un link inventado no abre nada';
 end $$;
@@ -119,7 +120,7 @@ do $$ begin
   perform pg_temp.espera_error('select count(*) from public.gastos_fotos', 'permission denied', '7b');
   perform pg_temp.espera_error('select public.gastos_lista()', 'permission denied', '7e');
   perform pg_temp.espera_error($q$ select public.registrar_gasto((select v12 from r), gen_random_uuid(), 'peaje', date '2026-11-25', 1000, null, null, null, null) $q$, 'permission denied', '7c');
-  perform pg_temp.espera_error($q$ select public.registrar_gasto_interno((select v12 from r), gen_random_uuid(), 'peaje', date '2026-11-25', 1000, null, null, null, null, false, null, null) $q$, 'permission denied', '7d');
+  perform pg_temp.espera_error($q$ select public.registrar_gasto_interno((select v12 from r), gen_random_uuid(), 'peaje', date '2026-11-25', 1000, null, null, null, null, false, null, null, 'ARS') $q$, 'permission denied', '7d');
   raise notice 'OK 7: sin sesión no se leen las tablas de gastos ni se usan las funciones de la oficina';
 end $$;
 

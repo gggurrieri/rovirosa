@@ -38,8 +38,8 @@ describe("archivosExportacion", () => {
     const nombres = archivosExportacion(vacio, new Date()).map((a) => a.nombre);
     expect(nombres[0]).toBe("LEEME.txt");
     expect(nombres).toEqual(expect.arrayContaining(["viajes.csv", "autos.csv", "pagos.csv", "aplicaciones_pago.csv", "constancias.csv", "historial_de_cambios.csv", "usuarios.csv"]));
-    expect(nombres.length).toBe(19);
-    expect(nombres).toContain("gastos.csv");
+    expect(nombres.length).toBe(22);
+    expect(nombres).toEqual(expect.arrayContaining(["gastos.csv", "mantenimiento_plan.csv", "mantenimientos.csv", "cotizaciones.csv"]));
     for (const n of nombres) expect(n).toMatch(/^[a-z_A-Z.]+$/);
   });
 

@@ -125,7 +125,19 @@ describe("formatos y CSV", () => {
     ]);
     const [encabezado, fila] = csv.replace("﻿", "").split("\r\n");
     expect(encabezado.split(";")[6]).toBe("Monto");
-    expect(fila).toBe(`25/11/2026;12;Buenos Aires → Mar del Plata;Mosquito 2;Chofer B;Combustible;185000,50;210,5;154320;"'=HYPERLINK(""x"")";Con foto;Chofer (link);Aprobado;;`);
+    expect(fila).toBe(`25/11/2026;12;Buenos Aires → Mar del Plata;Mosquito 2;Chofer B;Combustible;185000,50;210,5;154320;"'=HYPERLINK(""x"")";Con foto;Chofer (link);Aprobado;;;ARS;;`);
+  });
+
+  it("un gasto en otra moneda lleva el monto del ticket y la cotización", () => {
+    const csv = csvGastos([
+      { fecha: "2026-11-25", viaje_numero: 12, ruta: "Mendoza → Santiago", unidad: null, chofer: null, tipo: "peaje", monto_centavos: 650000, litros: null, km_tablero: null,
+        detalle: null, con_foto: false, cargado_por: "Chofer (link)", revision: "pendiente", revision_nota: null, anulado_motivo: null,
+        moneda: "CLP", monto_moneda_centavos: 500000, cotizacion: "1.300000" },
+    ]);
+    const [encabezado, fila] = csv.replace("\uFEFF", "").split("\r\n");
+    expect(encabezado.split(";").slice(-3)).toEqual(["Moneda", "Monto en la moneda", "Cotización"]);
+    expect(fila.split(";").slice(-3)).toEqual(["CLP", "5000", "1,3"]);
+    expect(fila.split(";")[6]).toBe("6500");
   });
 });
 

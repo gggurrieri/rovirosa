@@ -77,8 +77,26 @@ async function comoUsuario(sub, fn) {
 // ---------------------------------------------------------------------------
 // Storage
 // ---------------------------------------------------------------------------
+// Clave de servicio de prueba (la misma que recibe la app en correr.sh): salta RLS, como en Supabase.
+const CLAVE_SERVICIO = "clave-servicio-prueba";
+const esServicio = (req) => (req.headers.authorization ?? "") === `Bearer ${CLAVE_SERVICIO}`;
+
 async function storage(req, url, enviar) {
   const sub = leerToken(req)?.sub;
+  const servicio = esServicio(req);
+  const varias = /^\/storage\/v1\/object\/sign\/([^/]+)$/.exec(url.pathname);
+  if (varias && req.method === "POST") {
+    // Varios links firmados de una vez (createSignedUrls)
+    const bucket = decodeURIComponent(varias[1]);
+    const { expiresIn, paths } = await cuerpo(req);
+    const visibles = servicio
+      ? (await pool.query("select name from storage.objects where bucket_id = $1 and name = any($2)", [bucket, paths])).rows
+      : await comoUsuario(sub, async (c) => (await c.query("select name from storage.objects where bucket_id = $1 and name = any($2)", [bucket, paths])).rows);
+    const ok = new Set(visibles.map((r) => r.name));
+    return enviar(200, paths.map((ruta) => ok.has(ruta)
+      ? { path: ruta, signedURL: `/object/sign/${bucket}/${ruta}?token=${b64({ bucket, ruta, exp: Math.floor(Date.now() / 1000) + Number(expiresIn) })}`, error: null }
+      : { path: ruta, signedURL: null, error: "Either the object does not exist or you do not have access to it" }));
+  }
   const firma = /^\/storage\/v1\/object\/sign\/([^/]+)\/(.+)$/.exec(url.pathname);
   const objeto = /^\/storage\/v1\/object\/([^/]+)\/(.+)$/.exec(url.pathname);
 
@@ -105,7 +123,18 @@ async function storage(req, url, enviar) {
     return enviar(200, { signedURL: `/object/sign/${bucket}/${ruta}?token=${t}` });
   }
 
-  if (objeto && req.method === "POST") {
+  if (objeto && req.method === "GET" && !firma) {
+    // Descarga directa (download) con la sesión o la clave de servicio
+    const [, bucket, ruta] = objeto.map(decodeURIComponent);
+    const visibles = servicio
+      ? (await pool.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [bucket, ruta])).rowCount
+      : await comoUsuario(sub, async (c) => (await c.query("select 1 from storage.objects where bucket_id = $1 and name = $2", [bucket, ruta])).rowCount);
+    const archivo = archivos.get(`${bucket}/${ruta}`);
+    if (!visibles || !archivo) return enviar(400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    return enviar(200, archivo.datos, { "content-type": archivo.tipo }, true);
+  }
+
+  if (objeto && (req.method === "POST" || req.method === "PUT")) {
     const [, bucket, ruta] = objeto.map(decodeURIComponent);
     const tipo = req.headers["content-type"] ?? "application/octet-stream";
     const datos = await bytes(req);
@@ -117,16 +146,22 @@ async function storage(req, url, enviar) {
     if (b.allowed_mime_types && !b.allowed_mime_types.includes(tipo)) {
       return enviar(400, { statusCode: "415", error: "invalid_mime_type", message: `mime type ${tipo} is not supported` });
     }
+    const upsert = req.headers["x-upsert"] === "true";
     try {
-      await comoUsuario(sub, (c) => c.query("insert into storage.objects (bucket_id, name, metadata) values ($1, $2, $3)",
-        [bucket, ruta, { mimetype: tipo, size: datos.length }]));
+      if (servicio) {
+        await pool.query(`insert into storage.objects (bucket_id, name, metadata) values ($1, $2, $3)${upsert ? " on conflict (bucket_id, name) do update set metadata = excluded.metadata" : ""}`,
+          [bucket, ruta, { mimetype: tipo, size: datos.length }]);
+      } else {
+        await comoUsuario(sub, (c) => c.query("insert into storage.objects (bucket_id, name, metadata) values ($1, $2, $3)",
+          [bucket, ruta, { mimetype: tipo, size: datos.length }]));
+      }
     } catch (e) {
       if (e.code === "23505") return enviar(400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
       if (e.code === "42501") return enviar(400, { statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" });
       throw e;
     }
     archivos.set(`${bucket}/${ruta}`, { tipo, datos });
-    console.log(`SUBIDA ${bucket}/${ruta} (${datos.length} bytes) sub=${sub?.slice(-4)}`);
+    console.log(`SUBIDA ${bucket}/${ruta} (${datos.length} bytes) ${servicio ? "servicio" : `sub=${sub?.slice(-4)}`}`);
     return enviar(200, { Key: `${bucket}/${ruta}`, Id: ruta });
   }
 

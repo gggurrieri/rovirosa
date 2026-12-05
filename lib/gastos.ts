@@ -178,11 +178,14 @@ export type FilaGastoCSV = {
   revision: Revision;
   revision_nota: string | null;
   anulado_motivo: string | null;
+  moneda?: string | null;
+  monto_moneda_centavos?: number | string | null;
+  cotizacion?: number | string | null;
 };
 
 /** CSV de gastos para Excel (los textos del chofer se neutralizan en `celda`). */
 export function csvGastos(filas: FilaGastoCSV[]): string {
-  const encabezado = ["Fecha", "Viaje", "Ruta", "Unidad", "Chofer", "Tipo", "Monto", "Litros", "Km tablero", "Detalle", "Ticket", "Cargó", "Revisión", "Nota de revisión", "Anulado"];
+  const encabezado = ["Fecha", "Viaje", "Ruta", "Unidad", "Chofer", "Tipo", "Monto", "Litros", "Km tablero", "Detalle", "Ticket", "Cargó", "Revisión", "Nota de revisión", "Anulado", "Moneda", "Monto en la moneda", "Cotización"];
   const datos: Valor[][] = filas.map((g) => [
     formatearFecha(g.fecha),
     g.viaje_numero,
@@ -199,6 +202,9 @@ export function csvGastos(filas: FilaGastoCSV[]): string {
     g.anulado_motivo ? "Anulado" : NOMBRE_REVISION[g.revision],
     g.revision_nota,
     g.anulado_motivo,
+    g.moneda ?? "ARS",
+    g.monto_moneda_centavos != null ? monto(Number(g.monto_moneda_centavos)) : null,
+    decimal(g.cotizacion != null ? Number(g.cotizacion) : null),
   ]);
   return armarCSV(encabezado, datos);
 }

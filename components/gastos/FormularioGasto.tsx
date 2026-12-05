@@ -7,8 +7,18 @@ import { achicarFoto } from "@/lib/foto-ticket";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { TIPOS_GASTO, montoInusual, nombreTipo, validarGasto, type FormularioGasto as Formulario, type TipoGasto } from "@/lib/gastos";
 import type { DatosGasto, ResultadoGasto } from "@/lib/gastos-servidor";
+import { formatearEnMoneda, nombreMoneda } from "@/lib/monedas";
 
-export type GastoGuardado = Omit<DatosGasto, "foto" | "aceptar_duplicado"> & { con_foto: boolean };
+/** `monto_centavos` en pesos; en otra moneda, además `moneda` y `monto_moneda_centavos` (lo del ticket). */
+export type GastoGuardado = Omit<DatosGasto, "foto" | "aceptar_duplicado" | "moneda"> & {
+  con_foto: boolean;
+  moneda: string;
+  monto_moneda_centavos: number | null;
+};
+
+/** "5.000 CLP" o "$ 5.000", según la moneda del ticket. */
+export const montoDelTicket = (g: { moneda?: string | null; monto_centavos: number; monto_moneda_centavos?: number | string | null }) =>
+  g.moneda && g.moneda !== "ARS" && g.monto_moneda_centavos != null ? formatearEnMoneda(Number(g.monto_moneda_centavos), g.moneda) : formatearPlata(g.monto_centavos);
 
 const VACIO = (hoy: string): Formulario => ({ tipo: "", fecha: hoy, monto: "", litros: "", km: "", detalle: "" });
 
@@ -24,6 +34,7 @@ export function FormularioGasto({
   alGuardar,
   cancelar,
   claveBorrador,
+  monedas = [],
 }: {
   hoy: string;
   salida: string;
@@ -32,6 +43,8 @@ export function FormularioGasto({
   cancelar?: () => void;
   /** Dónde guardar en el celular un gasto que no se pudo mandar (sin señal). */
   claveBorrador?: string;
+  /** Monedas extranjeras con cotización cargada por la oficina (viajes a países limítrofes). */
+  monedas?: string[];
 }) {
   const [f, setF] = useState<Formulario>(() => VACIO(hoy));
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -42,6 +55,7 @@ export function FormularioGasto({
   const [confirmar, setConfirmar] = useState<null | "inusual" | "duplicado">(null);
   const [montoAviso, setMontoAviso] = useState(0);
   const [sinSenal, setSinSenal] = useState(false);
+  const [moneda, setMoneda] = useState("ARS");
 
   // Un gasto que quedó sin mandar (se cortó la señal): se recupera al volver a abrir el link.
   useEffect(() => {
@@ -49,11 +63,12 @@ export function FormularioGasto({
     try {
       const guardado = localStorage.getItem(claveBorrador);
       if (!guardado) return;
-      const b = JSON.parse(guardado) as { id: string; f: Formulario; foto: string | null };
+      const b = JSON.parse(guardado) as { id: string; f: Formulario; foto: string | null; moneda?: string };
       // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee una sola vez del celular al abrir
       setF(b.f);
       setId(b.id);
       setFoto(b.foto);
+      setMoneda(b.moneda ?? "ARS");
       setSinSenal(true);
     } catch {
       // Sin acceso al almacenamiento del celular: se carga de cero
@@ -91,12 +106,13 @@ export function FormularioGasto({
       setError(v.error);
       return;
     }
-    if (!opciones.aceptarInusual && !opciones.aceptarDuplicado && montoInusual(v.valor.tipo, v.valor.monto_centavos)) {
+    // En otra moneda no se sabe cuánto es en pesos hasta guardar: el control de monto raro es solo en pesos
+    if (moneda === "ARS" && !opciones.aceptarInusual && !opciones.aceptarDuplicado && montoInusual(v.valor.tipo, v.valor.monto_centavos)) {
       setMontoAviso(v.valor.monto_centavos);
       setConfirmar("inusual");
       return;
     }
-    const datos: DatosGasto = { id, ...v.valor, foto, aceptar_duplicado: opciones.aceptarDuplicado === true };
+    const datos: DatosGasto = { id, ...v.valor, foto, aceptar_duplicado: opciones.aceptarDuplicado === true, moneda };
     setGuardando(true);
     setError(null);
     setConfirmar(null);
@@ -109,7 +125,7 @@ export function FormularioGasto({
       setSinSenal(true);
       if (claveBorrador) {
         try {
-          localStorage.setItem(claveBorrador, JSON.stringify({ id, f, foto }));
+          localStorage.setItem(claveBorrador, JSON.stringify({ id, f, foto, moneda }));
         } catch {
           // Sin lugar en el celular: igual queda en pantalla
         }
@@ -120,8 +136,17 @@ export function FormularioGasto({
     if (r.ok) {
       borrarBorrador();
       setSinSenal(false);
-      alGuardar({ id: r.id, ...v.valor, con_foto: foto !== null });
+      const extranjera = moneda !== "ARS";
+      alGuardar({
+        id: r.id,
+        ...v.valor,
+        monto_centavos: extranjera ? (r.monto_centavos ?? v.valor.monto_centavos) : v.valor.monto_centavos,
+        moneda,
+        monto_moneda_centavos: extranjera ? v.valor.monto_centavos : null,
+        con_foto: foto !== null,
+      });
       setF(VACIO(hoy));
+      setMoneda("ARS");
       setFoto(null);
       setId(crypto.randomUUID());
     } else if ("duplicado" in r) {
@@ -159,7 +184,24 @@ export function FormularioGasto({
       )}
       <Opciones nombre="tipo" etiqueta="¿Qué gastaste?" opciones={opciones} valor={tipo || undefined} onCambio={(v) => cambiar("tipo", v)} columnas={2} />
 
-      <Campo etiqueta="Monto">{(a) => <CampoPlata {...a} value={f.monto} onCambiar={(t) => cambiar("monto", t)} placeholder="$ 0" className={estiloCampo} />}</Campo>
+      {monedas.length > 0 && (
+        <Opciones
+          nombre="moneda"
+          etiqueta="¿En qué moneda es el ticket?"
+          opciones={["ARS", ...monedas].map((m) => ({ valor: m, texto: m === "ARS" ? "$ Pesos" : `${m} · ${nombreMoneda(m)}` }))}
+          valor={moneda}
+          onCambio={(v) => {
+            setMoneda(v);
+            setConfirmar(null);
+          }}
+          columnas={2}
+        />
+      )}
+
+      <Campo etiqueta={moneda === "ARS" ? "Monto" : `Monto en ${moneda} (lo que dice el ticket)`}>
+        {(a) => <CampoPlata {...a} value={f.monto} onCambiar={(t) => cambiar("monto", t)} placeholder={moneda === "ARS" ? "$ 0" : `0 ${moneda}`} className={estiloCampo} />}
+      </Campo>
+      {moneda !== "ARS" && <p className="-mt-2 text-sm text-tinta-3">La oficina lo pasa a pesos con la cotización del día.</p>}
 
       {tipo === "combustible" && (
         <div className="grid grid-cols-2 gap-3">

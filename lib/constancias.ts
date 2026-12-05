@@ -1,7 +1,7 @@
 // Constancia de entrega con firma: validaciones, agrupado de autos, mensajes de WhatsApp y PDF.
 // Sin servicios pagos: el PDF se arma con pdf-lib en el servidor.
 
-import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { degrees, PDFDocument, type PDFFont, rgb, StandardFonts } from "pdf-lib";
 import { formatearFecha, ZONA_HORARIA } from "./formato";
 
 export type AutoAEntregar = {
@@ -14,6 +14,10 @@ export type AutoAEntregar = {
   contacto: string | null;
   entregado: boolean;
   constancia: number | null;
+  /** Hora del retiro con fotos (link del chofer). */
+  retirado_en?: string | null;
+  /** Fotos ya subidas y sin confirmar (para retomar si se cortó). */
+  fotos?: { id: string; momento: "retiro" | "entrega"; angulo: "frente" | "trasera" | "lateral_izq" | "lateral_der" | "tablero" | "dano" }[];
 };
 
 /** Autos agrupados por cliente: una constancia es de un solo cliente (cada parada, en general). */
@@ -75,7 +79,7 @@ export function validarEntrega(d: { items: string[]; nombre: string; dni: string
 /** Mensaje para mandarle el link al chofer. */
 export function mensajeChofer(d: { chofer: string | null; numero: number; origen: string; destino: string; link: string }): string {
   const saludo = d.chofer ? `Hola ${d.chofer.split(" ")[0]}` : "Hola";
-  return `${saludo}, este es el link para las entregas del viaje #${d.numero} (${d.origen} → ${d.destino}). En cada entrega, marcá los autos, cargá nombre y DNI de quien recibe y que firme en la pantalla. Ahí mismo cargá los gastos (combustible, peajes, viáticos) con la foto del ticket:\n${d.link}`;
+  return `${saludo}, este es el link para las entregas del viaje #${d.numero} (${d.origen} → ${d.destino}). Al cargar cada auto tocá Retirar y sacale las fotos. En cada entrega, sacale las fotos de nuevo, cargá nombre y DNI de quien recibe y que firme en la pantalla. Ahí mismo cargá los gastos (combustible, peajes, viáticos) con la foto del ticket:\n${d.link}`;
 }
 
 /** Mensaje para mandarle la constancia al cliente. */
@@ -102,16 +106,63 @@ export type DatosConstancia = {
   observaciones: string | null;
   firma: string;
   anulada?: boolean;
-  autos: { vehiculo: string | null; dominio: string | null; vin: string | null; entrega: string }[];
+  autos: {
+    vehiculo: string | null;
+    dominio: string | null;
+    vin: string | null;
+    entrega: string;
+    retirado_en?: string | null;
+    /** Fotos de retiro y entrega (la ruta en Storage; el servidor baja los archivos). */
+    fotos?: FotoConstancia[];
+  }[];
 };
+
+export type FotoConstancia = { momento: "retiro" | "entrega"; angulo: string; nota: string | null; ruta: string };
+
+/** Hasta cuánto pesa lo que se mete en el PDF (Netlify devuelve hasta 6 MB). */
+export const MAX_BYTES_FOTOS_PDF = 4_000_000;
+const ORDEN_PDF = ["frente", "trasera", "tablero", "lateral_izq", "lateral_der"];
+const NOMBRE_PDF: Record<string, string> = { frente: "Frente", trasera: "Trasera", tablero: "Tablero", lateral_izq: "Lateral izquierdo", lateral_der: "Lateral derecho", dano: "Daño" };
+
+/**
+ * Qué fotos entran en el PDF, en orden: por auto, de a pares retiro/entrega por ángulo y después
+ * los daños. Si se pasan del peso, se cortan (el resto se ve en la app de la transportista).
+ */
+export function fotosParaPDF(autos: DatosConstancia["autos"], pesos: Map<string, number>, max = MAX_BYTES_FOTOS_PDF) {
+  let total = 0;
+  let omitidas = 0;
+  const entra = (f: FotoConstancia | undefined) => {
+    if (!f) return undefined;
+    const p = pesos.get(f.ruta);
+    if (p == null) return undefined;
+    if (total + p > max) {
+      omitidas++;
+      return undefined;
+    }
+    total += p;
+    return f;
+  };
+  const porAuto = autos.map((a) => {
+    const fs = a.fotos ?? [];
+    const ultima = (m: string, ang: string) => fs.filter((f) => f.momento === m && f.angulo === ang).at(-1);
+    const pares = ORDEN_PDF.filter((ang) => ultima("retiro", ang) || ultima("entrega", ang)).map((ang) => ({
+      angulo: ang,
+      retiro: entra(ultima("retiro", ang)),
+      entrega: entra(ultima("entrega", ang)),
+    }));
+    const danos = fs.filter((f) => f.angulo === "dano").map(entra).filter((f): f is FotoConstancia => Boolean(f));
+    return { pares, danos };
+  });
+  return { porAuto, omitidas };
+}
 
 export const horaConstancia = (iso: string) => new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
 /** Las fuentes estándar de PDF solo tienen letras latinas: "→" pasa a "-" y lo demás se saca. */
 export const textoPDF = (t: string) => t.replace(/→/g, "-").replace(/[\r\n\t]+/g, " ").replace(/[^ -~ -ÿ]/g, "");
 
-/** PDF de una página (A4) con la constancia, lista para mandar o imprimir. */
-export async function generarPDF(d: DatosConstancia): Promise<Uint8Array> {
+/** PDF (A4) con la constancia, lista para mandar o imprimir; con fotos, suma páginas al final. */
+export async function generarPDF(d: DatosConstancia, archivos?: Map<string, Uint8Array>): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Constancia de entrega N° ${d.numero}`);
   pdf.setAuthor(d.empresa);
@@ -159,6 +210,7 @@ export async function generarPDF(d: DatosConstancia): Promise<Uint8Array> {
     linea(`- ${a.vehiculo ?? "Auto"}${extra ? ` (${extra})` : ""}`);
     linea(`Entregado en: ${a.entrega}`, { color: gris, x: M + 12 });
   }
+  if (archivos && archivos.size > 0) linea("Fotos del estado al retirar y al entregar: en las páginas siguientes.", { color: gris, tam: 10 });
   y -= 8;
 
   linea("Recibió conforme", { tam: 12, fuente: negrita });
@@ -179,5 +231,81 @@ export async function generarPDF(d: DatosConstancia): Promise<Uint8Array> {
     pagina.drawText("ANULADA", { x: 150, y: 400, size: 90, font: negrita, color: rgb(0.8, 0.1, 0.1), opacity: 0.25, rotate: degrees(30) });
   }
   pagina.drawText(textoPDF(`Generada con TrakRoad · ${d.empresa} · Constancia N° ${d.numero}`), { x: M, y: 40, size: 8, font: normal, color: gris });
+  if (archivos && archivos.size > 0) await paginasDeFotos(pdf, d, archivos, { normal, negrita, gris });
   return pdf.save();
+}
+
+/** Páginas con las fotos: retiro a la izquierda, entrega a la derecha, por ángulo. */
+async function paginasDeFotos(
+  pdf: PDFDocument,
+  d: DatosConstancia,
+  archivos: Map<string, Uint8Array>,
+  f: { normal: PDFFont; negrita: PDFFont; gris: ReturnType<typeof rgb> },
+) {
+  const pesos = new Map([...archivos].map(([k, v]) => [k, v.length]));
+  const { porAuto, omitidas } = fotosParaPDF(d.autos, pesos);
+  const M = 50;
+  const ANCHO = 240;
+  const ALTO = 180;
+  let pagina = pdf.addPage([595, 842]);
+  let y = 790;
+  const texto = (t: string, tam = 11, fuente = f.normal, color?: ReturnType<typeof rgb>, x = M) => {
+    pagina.drawText(textoPDF(t), { x, y, size: tam, font: fuente, color });
+  };
+  const nuevaPagina = () => {
+    pagina = pdf.addPage([595, 842]);
+    y = 790;
+  };
+  const lugar = (alto: number) => {
+    if (y - alto < 60) nuevaPagina();
+  };
+  const imagen = async (ruta: string | undefined, x: number, titulo: string) => {
+    texto(titulo, 9, f.normal, f.gris, x);
+    if (!ruta) {
+      pagina.drawRectangle({ x, y: y - ALTO - 6, width: ANCHO, height: ALTO, borderColor: f.gris, borderWidth: 0.5, opacity: 0 });
+      pagina.drawText("Sin foto", { x: x + ANCHO / 2 - 18, y: y - ALTO / 2 - 6, size: 10, font: f.normal, color: f.gris });
+      return;
+    }
+    try {
+      const img = await pdf.embedJpg(archivos.get(ruta)!);
+      const escala = Math.min(ANCHO / img.width, ALTO / img.height);
+      pagina.drawImage(img, { x, y: y - 6 - img.height * escala, width: img.width * escala, height: img.height * escala });
+    } catch {
+      pagina.drawText("No se pudo mostrar", { x, y: y - 20, size: 10, font: f.normal, color: f.gris });
+    }
+  };
+
+  texto(`Estado de los vehículos · Constancia N° ${d.numero}`, 15, f.negrita);
+  y -= 22;
+  texto("Fotos sacadas por el chofer al retirar y al entregar cada vehículo.", 10, f.normal, f.gris);
+  y -= 24;
+  for (const [i, a] of d.autos.entries()) {
+    const { pares, danos } = porAuto[i];
+    if (pares.length === 0 && danos.length === 0) continue;
+    lugar(ALTO + 50);
+    const extra = a.dominio ? ` (dominio ${a.dominio})` : "";
+    texto(`${a.vehiculo ?? "Vehículo"}${extra}`, 12, f.negrita);
+    y -= 14;
+    texto(`Retiro${a.retirado_en ? `: ${formatearFecha(new Date(a.retirado_en))} ${horaConstancia(a.retirado_en)} hs` : ""}`, 10, f.negrita, f.gris);
+    texto(`Entrega: ${formatearFecha(d.fecha)} ${horaConstancia(d.entregado_en)} hs`, 10, f.negrita, f.gris, M + ANCHO + 15);
+    y -= 16;
+    for (const p of pares) {
+      lugar(ALTO + 24);
+      await imagen(p.retiro?.ruta, M, NOMBRE_PDF[p.angulo] ?? p.angulo);
+      await imagen(p.entrega?.ruta, M + ANCHO + 15, NOMBRE_PDF[p.angulo] ?? p.angulo);
+      y -= ALTO + 24;
+    }
+    for (let j = 0; j < danos.length; j += 2) {
+      lugar(ALTO + 24);
+      for (const [k, dn] of danos.slice(j, j + 2).entries()) {
+        await imagen(dn.ruta, M + k * (ANCHO + 15), `Daño (${dn.momento}): ${dn.nota ?? "sin nota"}`.slice(0, 60));
+      }
+      y -= ALTO + 24;
+    }
+    y -= 6;
+  }
+  if (omitidas > 0) {
+    lugar(20);
+    texto(`${omitidas} foto${omitidas === 1 ? "" : "s"} más en el sistema de ${d.empresa}.`, 10, f.normal, f.gris);
+  }
 }

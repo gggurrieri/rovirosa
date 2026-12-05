@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { FormularioEntrega } from "@/components/entrega/FormularioEntrega";
+import { ColaFotos } from "@/components/entrega/fotos/ColaFotos";
+import { RetiroAutos } from "@/components/entrega/fotos/RetiroAutos";
 import { type GastoChofer, GastosChofer } from "@/components/gastos/GastosChofer";
 import type { AutoAEntregar } from "@/lib/constancias";
 import { formatearFecha } from "@/lib/formato";
 import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
-import { anularGastoConLink, entregarConLink, gastoConLink } from "./actions";
+import { fotosHabilitadas } from "@/lib/supabase/servicio";
+import { anularGastoConLink, entregarConLink, fotoConLink, gastoConLink, retirarConLink } from "./actions";
 
 export const metadata: Metadata = { title: "Viaje del chofer · TrakRoad", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -21,6 +24,10 @@ type Viaje = {
   autos: AutoAEntregar[] | null;
   gastos: GastoChofer[];
   hoy: string;
+  /** Monedas extranjeras con cotización (solo los códigos). */
+  monedas?: string[];
+  /** La empresa pide frente, trasera y tablero al retirar y al entregar. */
+  fotos_obligatorias?: boolean;
 };
 
 /** Link del chofer: sin usuario, solo su viaje y sin precios ni cobros. Entregas con firma y gastos. */
@@ -50,6 +57,19 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
     "use server";
     return anularGastoConLink(token, id);
   }
+  async function subirFoto(f: FormData) {
+    "use server";
+    return fotoConLink(token, f);
+  }
+  async function retirar(item: string, ubicacion: unknown) {
+    "use server";
+    return retirarConLink(token, item, ubicacion);
+  }
+
+  // Sin la clave de Storage en el servidor no se pueden subir fotos: el link sigue como antes.
+  const conFotos = fotosHabilitadas();
+  const obligatorias = viaje.fotos_obligatorias ?? false;
+  const iniciales = (viaje.autos ?? []).flatMap((a) => (a.fotos ?? []).map((f) => ({ ...f, item: a.item_id })));
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-10">
@@ -65,12 +85,13 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
         </p>
       </header>
       {viaje.autos?.some((a) => !a.entregado) ? (
-        <>
+        <ColaFotos link={token.slice(0, 16)} subir={subirFoto} iniciales={conFotos ? iniciales : []}>
+          {conFotos && <RetiroAutos autos={viaje.autos} empresa={viaje.empresa} obligatorias={obligatorias} retirar={retirar} />}
           <p className="rounded-xl bg-sky-50 px-4 py-3 text-base text-sky-900">
-            En cada entrega: tocá <strong>Entregar con firma</strong>, cargá nombre y DNI de quien recibe y pedile que firme en la pantalla.
+            En cada entrega: tocá <strong>Entregar con firma</strong>, {conFotos ? "sacale las fotos al auto, " : ""}cargá nombre y DNI de quien recibe y pedile que firme en la pantalla.
           </p>
-          <FormularioEntrega autos={viaje.autos} empresa={viaje.empresa} registrar={registrar} />
-        </>
+          <FormularioEntrega autos={viaje.autos} empresa={viaje.empresa} registrar={registrar} fotos={conFotos ? { obligatorias } : undefined} />
+        </ColaFotos>
       ) : (
         <p className="rounded-2xl bg-white p-5 text-center text-lg font-semibold shadow-sm">🎉 Todos los autos de este viaje están entregados.</p>
       )}
@@ -81,6 +102,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
         registrar={registrarGasto}
         anular={anularGasto}
         claveBorrador={`gasto-sin-mandar-${token.slice(0, 16)}`}
+        monedas={viaje.monedas ?? []}
       />
     </main>
   );

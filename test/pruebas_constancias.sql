@@ -17,6 +17,9 @@ insert into public.perfiles (user_id, empresa_id, nombre, rol) values
   ('aaaaaaaa-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001', 'Admin', 'administrativo')
 on conflict do nothing;
 
+-- Estas pruebas son de la firma y la constancia: las fotos se prueban en pruebas_fotos.sql.
+update public.empresas set fotos_obligatorias = false where id = '00000000-0000-4000-8000-000000000001';
+
 -- Un viaje programado con 2 autos del MISMO cliente (Norte), para probar la entrega con el link.
 insert into public.viajes (id, empresa_id, fecha_salida, fecha_llegada_estimada, origen, destino)
 values ('cccccccc-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '2026-11-24', '2026-11-26', 'Buenos Aires', 'Córdoba');

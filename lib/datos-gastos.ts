@@ -26,13 +26,23 @@ export type FilaGasto = {
   revision_nota: string | null;
   anulado_en: string | null;
   anulado_motivo: string | null;
+  /** "ARS", o la moneda del ticket (monto_centavos queda en pesos con `cotizacion`). */
+  moneda: string;
+  monto_moneda_centavos: number | null;
+  cotizacion: number | null;
 };
 
 async function lista(args: Record<string, unknown>): Promise<FilaGasto[]> {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("gastos_lista", args);
   if (error) fallo("los gastos", error);
-  return ((data ?? []) as FilaGasto[]).map((g) => ({ ...g, monto_centavos: Number(g.monto_centavos) }));
+  return ((data ?? []) as FilaGasto[]).map((g) => ({
+    ...g,
+    monto_centavos: Number(g.monto_centavos),
+    moneda: g.moneda ?? "ARS",
+    monto_moneda_centavos: g.monto_moneda_centavos == null ? null : Number(g.monto_moneda_centavos),
+    cotizacion: g.cotizacion == null ? null : Number(g.cotizacion),
+  }));
 }
 
 export function leerGastos(f: FiltrosGastos): Promise<FilaGasto[]> {

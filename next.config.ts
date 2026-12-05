@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // Encabezados de seguridad para todas las respuestas:
 // - nadie puede mostrar la app dentro de un marco de otro sitio (evita engaños de clics),
 // - el navegador no "adivina" tipos de archivo, no manda la dirección completa a otros sitios,
-// - y la app no pide cámara, micrófono ni ubicación (si hace falta en la fase 2, se habilita acá).
+// - y la app no pide cámara, micrófono ni ubicación, salvo el link del chofer (ver abajo).
 const SEGURIDAD = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
@@ -21,7 +21,12 @@ const nextConfig: NextConfig = {
     const sinReferer = [{ key: "Referrer-Policy", value: "no-referrer" }];
     return [
       { source: "/:path*", headers: SEGURIDAD },
-      { source: "/entrega/:path*", headers: sinReferer },
+      // El link del chofer pide la ubicación al confirmar un retiro o una entrega (y la cámara
+      // se abre con el selector de fotos). Va después: pisa el Permissions-Policy general.
+      {
+        source: "/entrega/:path*",
+        headers: [...sinReferer, { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self), payment=()" }],
+      },
       { source: "/constancia/:path*", headers: sinReferer },
     ];
   },

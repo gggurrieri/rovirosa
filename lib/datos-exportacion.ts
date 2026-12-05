@@ -32,6 +32,10 @@ const FUENTES: Record<keyof DatosExportacion, Fuente> = {
   bloqueos: { tabla: "bloqueos_disponibilidad", columnas: "*", orden: ["id"] },
   // Sin la foto del ticket (pesa; queda en la app)
   gastos: { tabla: "gastos", columnas: "*", orden: ["id"] },
+  controles: { tabla: "controles_mantenimiento", columnas: "*", orden: ["id"] },
+  // Sin la foto de la factura (queda en la app)
+  mantenimientos: { tabla: "mantenimientos", columnas: "*", orden: ["id"] },
+  cotizaciones: { tabla: "cotizaciones", columnas: "moneda,valor,actualizado_en", orden: ["moneda"] },
   // Sin email (minimización): el nombre alcanza para saber quién hizo qué.
   usuarios: { tabla: "perfiles", columnas: "user_id,nombre,rol,activo,creado_en", orden: ["user_id"] },
   // Vista sin tokens ni firmas (solo el dueño la ve).

@@ -3,13 +3,14 @@ import { TarjetaCombustible } from "@/components/gastos/TarjetaCombustible";
 import { compararCombustible } from "@/lib/combustible";
 import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { gastosDelViaje } from "@/lib/datos-gastos";
+import { monedasConCotizacion } from "@/lib/datos-mantenimiento";
 import { formatearPlata } from "@/lib/formato";
 import { formatearLitros, resumirGastos } from "@/lib/gastos";
 import { CargarGasto } from "./CargarGasto";
 
 /** Gastos del viaje: total, detalle con revisión, y cargar uno desde la oficina. */
 export async function GastosViaje({ viajeId, estado, salida, hoy, esDueno }: { viajeId: string; estado: string; salida: string; hoy: string; esDueno: boolean }) {
-  const [gastos, [combustible], umbrales] = await Promise.all([gastosDelViaje(viajeId), combustibleDeViajes({ viajeId }), umbralesCombustible()]);
+  const [gastos, [combustible], umbrales, monedas] = await Promise.all([gastosDelViaje(viajeId), combustibleDeViajes({ viajeId }), umbralesCombustible(), monedasConCotizacion()]);
   const r = resumirGastos(gastos);
   const abierto = estado !== "cerrado" && estado !== "cancelado";
   const comparacion = combustible ? compararCombustible(combustible, umbrales) : null;
@@ -37,7 +38,7 @@ export async function GastosViaje({ viajeId, estado, salida, hoy, esDueno }: { v
           Todavía no hay gastos. El chofer los carga desde su link (con la foto del ticket), o cargalos acá.
         </p>
       )}
-      {abierto && <CargarGasto viajeId={viajeId} salida={salida} hoy={hoy} />}
+      {abierto && <CargarGasto viajeId={viajeId} salida={salida} hoy={hoy} monedas={monedas} />}
     </section>
   );
 }

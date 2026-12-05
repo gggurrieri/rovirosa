@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { agruparPorCliente, firmaValida, formatearDNI, generarPDF, limpiarDNI, mensajeChofer, mensajeCliente, textoPDF, validarEntrega } from "./constancias";
+import { agruparPorCliente, firmaValida, formatearDNI, fotosParaPDF, generarPDF, limpiarDNI, mensajeChofer, mensajeCliente, textoPDF, validarEntrega } from "./constancias";
 
 // PNG de 1 × 1 válido, repetido en base64 solo para superar el largo mínimo no sirve: se usa uno real.
 const PNG_1x1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -82,6 +82,22 @@ describe("generarPDF", () => {
     expect(doc.getPageCount()).toBe(1);
     expect(doc.getTitle()).toBe("Constancia de entrega N° 7");
   });
+  it("con fotos suma una página al final (y una foto rota no rompe la constancia)", async () => {
+    const fotos = [
+      { momento: "retiro" as const, angulo: "frente", nota: null, ruta: "a/frente-r.jpg" },
+      { momento: "entrega" as const, angulo: "frente", nota: null, ruta: "a/frente-e.jpg" },
+    ];
+    const bytes = await generarPDF(
+      {
+        numero: 8, empresa: "Rovirosa (demo)", cuit: null, fecha: "2026-11-25", entregado_en: "2026-11-25T18:30:00Z",
+        viaje: 12, origen: "Buenos Aires", destino: "Córdoba", unidad: null, chofer: null, cliente: "Norte",
+        receptor_nombre: "Juan Pérez", receptor_dni: "30123456", observaciones: null, firma: FIRMA,
+        autos: [{ vehiculo: "Audi R8", dominio: null, vin: null, entrega: "Córdoba", retirado_en: "2026-11-24T12:00:00Z", fotos }],
+      },
+      new Map([["a/frente-r.jpg", new Uint8Array([0xff, 0xd8, 0xff, 0, 1, 2])]]),
+    );
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
+  });
   it("saca los caracteres que las fuentes del PDF no tienen", () => {
     expect(textoPDF("Buenos Aires → Córdoba 🚚")).toBe("Buenos Aires - Córdoba ");
     expect(textoPDF("Juan\u0081 Pérez\u0007")).toBe("Juan Pérez");
@@ -93,5 +109,30 @@ describe("hora de la constancia", () => {
     const { horaConstancia } = await import("./constancias");
     expect(horaConstancia("2026-11-29T16:50:00Z")).toBe("13:50");
     expect(horaConstancia("2026-11-29T02:05:00Z")).toBe("23:05");
+  });
+});
+
+describe("fotosParaPDF", () => {
+  const f = (momento: "retiro" | "entrega", angulo: string, ruta: string) => ({ momento, angulo, nota: null, ruta });
+  const auto = (fotos: ReturnType<typeof f>[]) => ({ vehiculo: "Auto", dominio: null, vin: null, entrega: "X", fotos });
+
+  it("arma pares retiro/entrega por ángulo, con la última foto de cada uno, y los daños aparte", () => {
+    const a = auto([f("retiro", "frente", "r1"), f("retiro", "frente", "r1b"), f("entrega", "frente", "e1"), f("entrega", "tablero", "e2"), f("retiro", "dano", "d1")]);
+    const pesos = new Map(["r1", "r1b", "e1", "e2", "d1"].map((r) => [r, 100]));
+    const { porAuto, omitidas } = fotosParaPDF([a], pesos);
+    expect(porAuto[0].pares.map((p) => [p.angulo, p.retiro?.ruta, p.entrega?.ruta])).toEqual([
+      ["frente", "r1b", "e1"],
+      ["tablero", undefined, "e2"],
+    ]);
+    expect(porAuto[0].danos.map((d) => d.ruta)).toEqual(["d1"]);
+    expect(omitidas).toBe(0);
+  });
+
+  it("corta por peso y cuenta las que no entraron", () => {
+    const a = auto([f("retiro", "frente", "r1"), f("entrega", "frente", "e1"), f("retiro", "trasera", "r2")]);
+    const { porAuto, omitidas } = fotosParaPDF([a], new Map([["r1", 600], ["e1", 600], ["r2", 600]]), 1000);
+    expect(porAuto[0].pares[0].retiro?.ruta).toBe("r1");
+    expect(porAuto[0].pares[0].entrega).toBeUndefined();
+    expect(omitidas).toBe(2);
   });
 });

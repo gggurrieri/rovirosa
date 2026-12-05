@@ -6,6 +6,8 @@ import { Boton } from "@/components/ui";
 import { type Alerta, alertasRepetidas, formatearDesvio } from "@/lib/combustible";
 import { obtenerItemsSaldo, obtenerSesion } from "@/lib/datos";
 import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
+import { avisosDeMantenimiento } from "@/lib/datos-mantenimiento";
+import { type Aviso as AvisoMantenimiento, cuandoToca } from "@/lib/mantenimiento";
 import { agruparPendientes } from "@/lib/cobranza";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
 import { obtenerResultados, obtenerViajesHoy } from "@/lib/datos-hoy";
@@ -38,7 +40,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const { perfil } = await obtenerSesion();
   const esDueno = perfil?.rol === "dueno";
-  const [resultados, items, viajes, cobranza, alertasCombustible] = await Promise.all([
+  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant] = await Promise.all([
     obtenerResultados(mes),
     obtenerItemsSaldo(),
     obtenerViajesHoy(hoy),
@@ -47,6 +49,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     esDueno
       ? Promise.all([combustibleDeViajes({ desde: sumarDias(hoy, -90), hasta: hoy }), umbralesCombustible()]).then(([v, u]) => alertasRepetidas(v, u))
       : Promise.resolve([] as Alerta[]),
+    // Mantenimiento vencido o por vencer: solo para el dueño
+    esDueno ? avisosDeMantenimiento(hoy) : Promise.resolve([] as AvisoMantenimiento[]),
   ]);
   // Cobranza escalonada: los recordatorios que tocan hoy (los 3 más atrasados) y las llamadas del dueño.
   const { recordar, llamar } = agruparPendientes(cobranza);
@@ -158,6 +162,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         </Link>
 
         <AlertasCombustible alertas={alertasCombustible} />
+        <AvisosMantenimiento avisos={avisosMant} />
 
         <ListaParaReclamar filas={recordar.slice(0, 3)} total={recordar.length} clase="order-3 lg:order-none" />
         <ListaParaLlamar filas={llamar.slice(0, 3)} total={llamar.length} clase="order-3 lg:order-none" />
@@ -217,6 +222,37 @@ function AlertasCombustible({ alertas }: { alertas: Alerta[] }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Service, VTV, seguro… vencidos o por vencer: un toque lleva a la unidad para registrarlo. */
+function AvisosMantenimiento({ avisos }: { avisos: AvisoMantenimiento[] }) {
+  if (avisos.length === 0) return null;
+  const vencidos = avisos.filter((a) => a.estado.estado === "vencido").length;
+  return (
+    <section aria-label="Avisos de mantenimiento" className="order-2 flex flex-col gap-3 lg:order-none">
+      <h2 className={`text-lg font-semibold ${vencidos > 0 ? "text-red-800" : "text-amber-900"}`}>🔧 Mantenimiento</h2>
+      <ul className="flex flex-col gap-3">
+        {avisos.slice(0, 4).map((a) => (
+          <li key={a.control_id}>
+            <Link
+              href={`/mantenimiento/${a.unidad_id}`}
+              className={`block rounded-2xl border-l-4 bg-white p-4 shadow-sm active:bg-slate-50 ${a.estado.estado === "vencido" ? "border-red-600" : "border-amber-500"}`}
+            >
+              <p className="text-lg font-semibold break-words">
+                {a.control} · {a.unidad}
+              </p>
+              <p className="text-base text-slate-700">{cuandoToca(a.estado)}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {avisos.length > 4 && (
+        <Link href="/mantenimiento" className="text-base font-medium text-sky-700">
+          Ver los {avisos.length} avisos →
+        </Link>
+      )}
     </section>
   );
 }
