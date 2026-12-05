@@ -142,7 +142,7 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
               {esDueno && (
                 <>
                   {" · "}
-                  <Link href="/configuracion/empresa#chofer" className="font-medium text-sky-700 underline underline-offset-4">
+                  <Link href="/configuracion/empresa#chofer" className="inline-flex min-h-toque items-center font-medium text-sky-700 underline underline-offset-4">
                     Cambiar
                   </Link>
                 </>

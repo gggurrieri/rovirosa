@@ -45,7 +45,7 @@ export async function GananciaViaje({ viajeId, esDueno }: { viajeId: string; esD
           {esDueno && (
             <>
               {" · "}
-              <Link href="/configuracion/empresa#chofer" className="font-medium text-sky-700 underline underline-offset-4">
+              <Link href="/configuracion/empresa#chofer" className="inline-flex min-h-toque items-center font-medium text-sky-700 underline underline-offset-4">
                 Cambiar
               </Link>
             </>
