@@ -181,7 +181,7 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 - **La oficina** los ve en **Gastos** (menú lateral; en el celular, desde Más) y en cada viaje: aprueba, observa con una nota o anula con motivo, ve el ticket y exporta a Excel. También carga gastos a mano desde el viaje.
 - Avisos: posible duplicado (mismo viaje, tipo, día y monto) y monto inusual (posible cero de más). Si se corta la señal, el gasto queda en el celular y se reintenta sin duplicarse.
 - **La foto del ticket** se achica en el celular (JPEG de unos 150 KB) y se guarda en la base (`gastos_fotos`), no en Storage (se hizo antes de habilitar la clave de servicio para las fotos de los autos). Topes del link: 30 gastos por día y 150 por link. Con 15 viajes por mes son unos 20 MB por mes; cuando se pase al plan pago, mover las fotos a Storage.
-- Por ahora no calcula cuánto devolverle al chofer (se define con Rodrigo en el piloto). Próxima entrega: ganancia real por viaje.
+- Por ahora no calcula cuánto devolverle al chofer (se define con Rodrigo en el piloto).
 
 ### Combustible esperado contra real
 
@@ -201,6 +201,14 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 
 - **Gastos → Cotizaciones** (dueño y administración): cuántos pesos vale USD, CLP, BRL, UYU, PYG y BOB. Solo las monedas con cotización le aparecen al chofer (sin el valor).
 - El chofer (o la oficina) carga el ticket en su moneda; se guarda el monto original, la cotización del día y el equivalente en pesos, que es lo que suman los totales. En la revisión se ve "5.000 CLP × 1,3" y la cotización de cada gasto se puede corregir. El Excel trae las tres columnas.
+
+## Ganancia real por viaje
+
+- **Cuenta:** precio de los autos (o la seña retenida si se canceló) − gastos del viaje (sin anulados) − chofer. Los dólares se pasan a pesos con la cotización de hoy (Gastos → Cotizaciones).
+- **Chofer:** Configuración → Empresa → **Pago del chofer** (solo el dueño): no descontar (sueldo fijo, por defecto), monto por viaje, monto por día de viaje (de la salida a la llegada estimada) o porcentaje del precio. Los viajes sin chofer asignado no descuentan.
+- **Provisoria:** si el viaje no se entregó, no tiene combustible cargado, tiene gastos sin revisar u observados, o tiene dólares sin cotización. La pantalla dice por qué.
+- **Dónde se ve:** tarjeta "Ganancia del viaje" en cada viaje y sección **Ganancia** en Métricas (por mes con el mantenimiento descontado, por unidad y los viajes que menos dejaron). La ven el dueño y la administración.
+- No mira si ya se cobró (eso es Cobros). Todavía no está en la grilla de Viajes ni en la exportación.
 
 ## Fotos y ubicación al retirar y entregar
 
