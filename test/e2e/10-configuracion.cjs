@@ -89,7 +89,7 @@ const viaje3 = c.sql("select max(numero) from public.viajes");
   const tPrevia = await page.locator("section[aria-label='Qué cambia']").innerText();
   c.ok(tPrevia.includes("Si pasás de 7 a 30 días"), "Cambiar los días para vencer muestra qué cambia antes de guardar");
   await page.screenshot({ path: `${c.CAPTURAS}/k2-empresa.png`, fullPage: true });
-  await Promise.all([page.waitForURL(/guardada=1/), guardar("Guardar").click()]);
+  await Promise.all([page.waitForURL(/guardada=1/), page.getByRole("button", { name: "Guardar", exact: true }).click()]);
   await page.goto(`${c.APP}/`);
   c.ok((await c.texto(page)).includes(`Vencido ${c.plata(c.vencido())}`) && c.sql("select dias_vencimiento from public.empresas where id = '00000000-0000-4000-8000-000000000001'") === "30",
     "Con 30 días, Inicio recalcula lo vencido");

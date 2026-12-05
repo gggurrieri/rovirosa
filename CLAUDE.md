@@ -80,7 +80,7 @@ Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y
 Lógica: primero recuperar plata, después controlar gastos, después automatizar y al final diferenciarse para vender.
 
 1. **Antes de la demo — hecho (Rodrigo ya vio la demo y le gustó):** viajes, clientes, cobros con conciliación, cobranza con un toque por WhatsApp (recordatorios escalonados a los 7 y 15 días y aviso al dueño a los 30), calendario, tablero, inicio de sesión con Face ID (passkeys, bloqueo por inactividad configurable por empresa y rol) y constancia de entrega con firma (link sin login para el chofer).
-2. **Ahora, con el piloto en marcha:** control de gastos y combustible por chofer (por entregas: A carga y revisión de gastos y B combustible esperado contra real, hechas; falta C ganancia real por viaje), mantenimiento con avisos de service y vencimientos (hecho, con gastos en moneda extranjera), fotos guiadas y ubicación al confirmar retiro y entrega (hecho).
+2. **Ahora, con el piloto en marcha:** control de gastos y combustible por chofer (hecho por entregas: A carga y revisión de gastos, B combustible esperado contra real y C ganancia real por viaje), mantenimiento con avisos de service y vencimientos (hecho, con gastos en moneda extranjera), fotos guiadas y ubicación al confirmar retiro y entrega (hecho).
 3. **Con los primeros ingresos:** asistente por WhatsApp con IA, link de seguimiento para el dueño del auto, mapa y retornos vacíos.
 4. **Para escalar:** pasaporte del auto, reseñas de clientes, detección de daños con IA y bolsa de cargas.
 
