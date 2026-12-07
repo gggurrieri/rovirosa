@@ -7,8 +7,12 @@
 export type CookieSimple = { name: string; value: string };
 export type EstadoSesionCookies = "sin_sesion" | "vigente" | "vencida";
 
-/** Margen: a menos de 30 s de vencer ya se trata como vencida (lo que tarda en ir y volver). */
-export const MARGEN_VENCIMIENTO_SEG = 30;
+/**
+ * Margen: a menos de 120 s de vencer ya se trata como vencida. Tiene que ser MAYOR que el margen
+ * con que Supabase decide renovar (EXPIRY_MARGIN_MS = 90 s en @supabase/auth-js): si no, entre
+ * los dos márgenes una pantalla creería el pase vigente y Supabase lo renovaría sin poder guardarlo.
+ */
+export const MARGEN_VENCIMIENTO_SEG = 120;
 
 const NOMBRE = /^sb-[a-z0-9]+-auth-token(?:\.(\d+))?$/;
 

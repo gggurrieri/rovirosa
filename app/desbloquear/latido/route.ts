@@ -12,12 +12,15 @@ export async function POST(request: Request) {
   if (!mismoOrigen(request.headers.get("origin"), request.headers.get("host"))) return new NextResponse(null, { status: 403 });
   const { data } = await (await crearClienteServidor()).auth.getClaims();
   const uid = data?.claims?.sub;
-  if (uid) await anotarUsoDelDia(uid, new URL(request.url).protocol === "https:");
+  if (!uid) return NextResponse.json({ ok: true });
+  const https = new URL(request.url).protocol === "https:";
   const cookie = leerCookieBloqueo((await cookies()).get(COOKIE_BLOQUEO)?.value);
-  if (!uid || !cookie) return NextResponse.json({ ok: true });
-  const estado = estadoBloqueoServidor(cookie, uid, Date.now());
+  const estado = cookie ? estadoBloqueoServidor(cookie, uid, Date.now()) : null;
   if (estado === "bloqueado") return NextResponse.json({ bloqueado: true }, { status: 423 });
+  // El uso del día se anota solo con la app abierta de verdad (no bloqueada).
+  await anotarUsoDelDia(uid, https);
+  if (!cookie) return NextResponse.json({ ok: true });
   const respuesta = NextResponse.json({ ok: true });
-  if (estado === "libre") guardarCookieBloqueo(respuesta, { ...cookie, ts: Date.now() }, new URL(request.url).protocol === "https:");
+  if (estado === "libre") guardarCookieBloqueo(respuesta, { ...cookie, ts: Date.now() }, https);
   return respuesta;
 }

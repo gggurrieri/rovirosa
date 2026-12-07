@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esCookieDeSesion, estadoSesionCookies, textoDeSesion, vencimientoDeSesion } from "./sesion-cookies";
+import { MARGEN_VENCIMIENTO_SEG, esCookieDeSesion, estadoSesionCookies, textoDeSesion, vencimientoDeSesion } from "./sesion-cookies";
 
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = (exp: number) => `${b64({ alg: "ES256" })}.${b64({ sub: "u1", exp })}.firma`;
@@ -41,10 +41,10 @@ describe("cookies de la sesión de Supabase", () => {
     expect(vencimientoDeSesion(c)).toBe(AHORA + 100);
   });
 
-  it("a menos de 30 s de vencer ya cuenta como vencida", () => {
+  it("a menos del margen (120 s) de vencer ya cuenta como vencida", () => {
     const c = (exp: number) => [{ name: "sb-x-auth-token", value: cookie({ expires_at: exp }) }];
-    expect(estadoSesionCookies(c(AHORA + 29), AHORA)).toBe("vencida");
-    expect(estadoSesionCookies(c(AHORA + 31), AHORA)).toBe("vigente");
+    expect(estadoSesionCookies(c(AHORA + MARGEN_VENCIMIENTO_SEG - 1), AHORA)).toBe("vencida");
+    expect(estadoSesionCookies(c(AHORA + MARGEN_VENCIMIENTO_SEG + 1), AHORA)).toBe("vigente");
   });
 
   it("sin cookie o con basura: sin sesión", () => {
@@ -56,5 +56,14 @@ describe("cookies de la sesión de Supabase", () => {
   it("también lee el formato viejo (JSON sin base64)", () => {
     const c = [{ name: "sb-x-auth-token", value: encodeURIComponent(JSON.stringify({ expires_at: AHORA + 500 })) }];
     expect(estadoSesionCookies(c, AHORA)).toBe("vigente");
+  });
+});
+
+describe("margen frente a Supabase", () => {
+  it("es mayor que el margen con que @supabase/auth-js renueva (hoy 90 s)", async () => {
+    const { createRequire } = await import("node:module");
+    const { EXPIRY_MARGIN_MS } = createRequire(import.meta.url)("@supabase/auth-js/dist/main/lib/constants.js");
+    expect(typeof EXPIRY_MARGIN_MS).toBe("number");
+    expect(MARGEN_VENCIMIENTO_SEG * 1000).toBeGreaterThan(EXPIRY_MARGIN_MS);
   });
 });

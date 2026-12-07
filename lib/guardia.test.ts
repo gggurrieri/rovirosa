@@ -55,6 +55,26 @@ describe("guardia en todo lo privado", () => {
     expect(sin).toEqual([]);
   });
 
+  it("no hay acciones exportadas de otra forma (export const, export default) que la prueba no vea", () => {
+    const raras = todos.filter((f) => {
+      const t = readFileSync(f, "utf8");
+      return /^\s*["']use server["']/.test(t) && /export\s+(const|let|default|\{)/.test(t);
+    });
+    expect(raras).toEqual([]);
+  });
+
+  it("no hay acciones del servidor fuera de las carpetas conocidas", () => {
+    // Una acción se puede llamar por POST desde cualquier dirección: si aparece una nueva carpeta
+    // con "use server", hay que sumarla a PRIVADAS (con guardia) o a esta lista de públicas.
+    const PUBLICAS = ["app/entrega", "app/login", "app/registro"];
+    const conAcciones = ["app", "components", "lib"]
+      .flatMap((d) => archivos(d))
+      .filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".test.ts") && !f.startsWith("lib/guardia"))
+      .filter((f) => /["']use server["']/.test(readFileSync(f, "utf8")));
+    const fuera = conAcciones.filter((f) => ![...PRIVADAS, ...PUBLICAS].some((d) => f.startsWith(`${d}/`)));
+    expect(fuera).toEqual([]);
+  });
+
   it("las acciones escritas adentro de una pantalla también pasan por la guardia", () => {
     // "use server" dentro de una función: tiene que llamar a algo que ya tenga la guardia
     // (una acción de un archivo de acciones) o llamarla directamente.
