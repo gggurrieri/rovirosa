@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { confirmarDesbloqueo } from "@/components/Bloqueo";
@@ -12,7 +11,6 @@ const nada = () => () => {};
 
 /** "Entrar con Face ID": el celular reconoce a la persona y Supabase abre la sesión. */
 export function BotonLlave({ automatico }: { automatico: boolean }) {
-  const router = useRouter();
   const { soporta, desbloqueo } = useEquipo();
   const conLlave = useSyncExternalStore(nada, () => almacen.leer(CLAVE_EQUIPO_CON_LLAVE) === "1", () => false);
   const [estado, setEstado] = useState<{ entrando: boolean; error: string | null }>({ entrando: false, error: null });
@@ -35,10 +33,10 @@ export function BotonLlave({ automatico }: { automatico: boolean }) {
     }
     almacen.guardar(claveUltimoUso(data.user.id), String(Date.now()));
     await confirmarDesbloqueo(); // el bloqueo del servidor también arranca de cero
-    // La sesión nueva ya está en las cookies: el servidor la lee al pedir Inicio.
-    router.replace("/");
-    router.refresh();
-  }, [router]);
+    // La sesión nueva ya está en las cookies: una sola carga de Inicio, que el servidor arma con
+    // ella (antes eran dos seguidas, replace + refresh, y en servidores fríos sumaban segundos).
+    window.location.replace("/");
+  }, []);
 
   // Al abrir el login en un equipo con Face ID, se pide solo (salvo que recién haya cerrado sesión).
   // Si el iPhone exige un toque antes, falla en silencio y queda el botón.
