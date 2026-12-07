@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { mismoOrigen } from "@/lib/bloqueo";
+import { personaVerificada } from "@/lib/llave-verificacion";
 import { guardarCookieBloqueo } from "@/lib/bloqueo-cookie";
 import { minutosDeBloqueoDe } from "@/lib/datos";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -49,6 +50,12 @@ export async function POST(request: Request) {
   } catch {}
   const pedido = Pedido.safeParse(json);
   if (!pedido.success) return NextResponse.json({ error: { code: "pedido_invalido" } }, { status: 400 });
+
+  // Desbloquear exige que el equipo haya verificado a la persona (Face ID, huella o PIN), no
+  // solo que alguien tocó la llave. Se revisa antes de mandar nada a Supabase.
+  if (!personaVerificada(pedido.data.credential.response.authenticatorData)) {
+    return NextResponse.json({ error: { code: "sin_verificacion" } }, { status: 401 });
+  }
 
   // Verificar con un cliente aparte que NO guarda nada todavía: las cookies de la sesión nueva
   // quedan en espera hasta comprobar que es la misma persona.
