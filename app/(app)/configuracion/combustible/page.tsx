@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { configConsumo } from "@/lib/datos-combustible";
 import { Aviso, Encabezado } from "../componentes";
@@ -7,6 +8,7 @@ export const metadata: Metadata = { title: "Combustible · TrakRoad" };
 
 /** Cuánto debería gastar cada unidad: por ruta (ida y vuelta) y, de respaldo, cada 100 km. */
 export default async function Combustible({ searchParams }: PageProps<"/configuracion/combustible">) {
+  await exigirApp();
   const { guardado } = await searchParams;
   const config = await configConsumo();
   return (

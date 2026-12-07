@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { siHaySesionIrAInicio } from "@/lib/guardia";
 import { BotonLlave } from "./BotonLlave";
 import { FormularioLogin } from "./FormularioLogin";
 
 export const metadata: Metadata = { title: "Entrar · TrakRoad" };
 
 export default async function PaginaLogin({ searchParams }: PageProps<"/login">) {
+  await siHaySesionIrAInicio();
   const { confirmado, salida } = await searchParams;
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 py-10">

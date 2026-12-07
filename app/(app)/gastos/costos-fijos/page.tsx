@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Aviso, EncabezadoPagina } from "@/components/ui";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Costos fijos · TrakRoad" };
 
 /** Costos fijos del mes (dueño y administración): se cargan una vez y Métricas los descuenta de la ganancia. */
 export default async function CostosFijos({ searchParams }: PageProps<"/gastos/costos-fijos">) {
+  await exigirApp();
   const { guardado } = await searchParams;
   const mesActual = mesDe(hoyEnArgentina());
   const [costos, unidades, cotizaciones] = await Promise.all([leerCostosFijos(), unidadesParaCostos(), leerCotizaciones()]);

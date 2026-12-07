@@ -24,6 +24,8 @@ function token(user, metodo = "password") {
     // Como Supabase: cuándo y cómo se identificó (para pedir la contraseña o la llave si pasó mucho)
     amr: [{ method: metodo, timestamp: Math.floor(Date.now() / 1000) }] })}.${Buffer.from("firma-simulada").toString("base64url")}`;
 }
+// El "refresh token" lleva el usuario (como el de verdad, sirve para pedir un pase nuevo).
+const refresco = (u) => `r1.${b64({ id: u.id, email: u.email })}`;
 function leerToken(req) {
   const t = (req.headers.authorization ?? "").replace("Bearer ", "");
   try { return leerB64(t.split(".")[1]); } catch { return null; }
@@ -244,7 +246,7 @@ async function passkeys(req, url, enviar) {
     llave.last_used_at = new Date().toISOString();
     const { rows: [u] } = await pool.query("select id, email from auth.users where id = $1", [llave.sub]);
     console.log(`ENTRÓ CON LLAVE sub=${u.id.slice(-4)}`);
-    return enviar(200, { access_token: token(u, "passkey"), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "r1", user: usuario(u) });
+    return enviar(200, { access_token: token(u, "passkey"), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u), user: usuario(u) });
   }
   const una = /^\/auth\/v1\/passkeys\/([0-9a-f-]+)$/.exec(url.pathname);
   if (!sub) return enviar(401, { code: "no_authorization", msg: "Sin sesión" });
@@ -309,13 +311,23 @@ http.createServer(async (req, res) => {
       console.log(`REGISTRO ${email}`);
       return enviar(200, { ...usuario(nuevo), identities: [{ id: nuevo.id }], confirmation_sent_at: new Date().toISOString() });
     }
+    if (req.method === "OPTIONS") return enviar(204); // permisos del navegador (CORS) antes de cualquier pedido
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token") {
+      // Renovar la sesión: la guardia de la app la pide desde el celular cuando el pase venció.
+      const { refresh_token } = await cuerpo(req);
+      let u = null;
+      try { u = leerB64(String(refresh_token).split(".")[1]); } catch {}
+      if (!u?.id) return enviar(400, { code: "refresh_token_not_found", error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
+      console.log(`RENOVAR ${u.email}`);
+      return enviar(200, { access_token: token(u), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u), user: usuario(u) });
+    }
     if (url.pathname === "/auth/v1/token") {
       const { email, password } = await cuerpo(req);
       const { rows } = await pool.query("select id, email, email_confirmed_at from auth.users where email = $1", [email]);
       if (!rows[0] || password !== (claves.get(email) ?? PASSWORD)) return enviar(400, { code: "invalid_credentials", error_code: "invalid_credentials", msg: "Invalid login credentials" });
       if (!rows[0].email_confirmed_at) return enviar(400, { code: "email_not_confirmed", error_code: "email_not_confirmed", msg: "Email not confirmed" });
       const access_token = token(rows[0]);
-      return enviar(200, { access_token, token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: "r1", user: usuario(rows[0]) });
+      return enviar(200, { access_token, token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(rows[0]), user: usuario(rows[0]) });
     }
     if (url.pathname === "/auth/v1/user") {
       const c = leerToken(req);

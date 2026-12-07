@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Montos } from "@/components/Montos";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Clientes · TrakRoad" };
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export default async function Clientes({ searchParams }: PageProps<"/clientes">) {
+  await exigirApp();
   const { q, ver } = await searchParams;
   const texto = typeof q === "string" ? q.trim() : "";
   const filtro = ver === "deudores" || ver === "inactivos" ? ver : "activos";

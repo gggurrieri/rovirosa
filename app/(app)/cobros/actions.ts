@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -28,6 +29,7 @@ const datosPago = z.object({
 });
 
 export async function registrarPago(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   const monto = parsearPlata(String(formData.get("monto") ?? ""));
   if (!monto.ok) return { error: monto.error };
 
@@ -98,6 +100,7 @@ const datosAnulacion = z.object({
 });
 
 export async function anularPago(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   const validacion = datosAnulacion.safeParse({ id: formData.get("id"), motivo: formData.get("motivo") ?? "" });
   if (!validacion.success) return { error: validacion.error.issues[0].message };
 
@@ -115,6 +118,7 @@ const datosAdjuntar = z.object({ id: z.guid() });
 
 /** Agrega el comprobante a un pago que se cargó sin él. */
 export async function adjuntarComprobante(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   const validacion = datosAdjuntar.safeParse({ id: formData.get("id") });
   if (!validacion.success) return { error: "No pudimos leer el pago. Recargá la página." };
   const archivo = comprobanteDelFormulario(formData);
@@ -139,6 +143,7 @@ export type EstadoRecibo = { error: string | null; clienteId?: string };
 
 /** "Mandar recibo por WhatsApp": emite el recibo (si no tenía) y abre WhatsApp con el link listo. */
 export async function mandarRecibo(_anterior: EstadoRecibo, formData: FormData): Promise<EstadoRecibo> {
+  await exigirAppAccion();
   const id = z.guid().safeParse(formData.get("pago_id"));
   if (!id.success) return { error: "No se encontró el pago." };
   const supabase = await crearClienteServidor();

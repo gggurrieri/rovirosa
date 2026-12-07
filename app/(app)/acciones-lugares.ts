@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { type Lugar, sugerirLugares } from "@/lib/distancias";
@@ -9,6 +10,7 @@ const memoriaSugerencias = new Map<string, Lugar[]>();
 
 /** Sugerencias de lugares mientras se escribe un origen o destino (tarifas y viajes). Nunca falla: sin datos, []. */
 export async function sugerir(texto: string): Promise<Lugar[]> {
+  await exigirAppAccion();
   const { perfil } = await obtenerSesion();
   if (!puedeVerOperacion(perfil)) return [];
   const t = String(texto).trim().slice(0, 80);

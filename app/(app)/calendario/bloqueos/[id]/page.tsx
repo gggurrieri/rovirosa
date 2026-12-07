@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +10,7 @@ import { FormularioAnular } from "./FormularioAnular";
 export const metadata: Metadata = { title: "Bloqueo · TrakRoad" };
 
 export default async function Bloqueo({ params }: PageProps<"/calendario/bloqueos/[id]">) {
+  await exigirApp();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const b = await obtenerBloqueo(id);

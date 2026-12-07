@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BotonPDF } from "@/components/entrega/BotonPDF";
@@ -17,6 +18,7 @@ const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * deja a la persona sin forma de volver; acá lo ve y, si lo necesita, lo comparte o lo guarda.
  */
 export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/constancias/[numero]">) {
+  await exigirApp();
   const { id, numero } = await params;
   if (!ES_UUID.test(id) || !/^\d{1,9}$/.test(numero)) notFound();
   const supabase = await crearClienteServidor();

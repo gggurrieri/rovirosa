@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { obtenerClientes, obtenerPendientes } from "@/lib/datos-cobros";
 import { hoyEnArgentina } from "@/lib/formato";
@@ -6,6 +7,7 @@ import { FormularioPago } from "./FormularioPago";
 export const metadata: Metadata = { title: "Registrar pago · TrakRoad" };
 
 export default async function NuevoPago({ searchParams }: PageProps<"/cobros/nuevo">) {
+  await exigirApp();
   const { cliente } = await searchParams;
   const [clientes, pendientes] = await Promise.all([obtenerClientes(), obtenerPendientes()]);
 

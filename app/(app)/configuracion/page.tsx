@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { GrupoMenu, ItemMenu } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
@@ -6,6 +7,7 @@ import { obtenerChoferesConfig, obtenerEmpresaConfig, obtenerTarifasConfig, obte
 export const metadata: Metadata = { title: "Configuración · TrakRoad" };
 
 export default async function Configuracion() {
+  await exigirApp();
   const [{ perfil }, tarifas, unidades, choferes, empresa] = await Promise.all([
     obtenerSesion(),
     obtenerTarifasConfig(),

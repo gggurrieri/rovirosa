@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/datos";
@@ -7,6 +8,7 @@ import { FormularioDatosCobro } from "./FormularioDatosCobro";
 export const metadata: Metadata = { title: "Datos para cobrar · TrakRoad" };
 
 export default async function DatosCobro({ searchParams }: PageProps<"/mas/datos-cobro">) {
+  await exigirApp();
   const { perfil } = await obtenerSesion();
   const { guardado } = await searchParams;
   return (

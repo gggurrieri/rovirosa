@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -42,6 +43,7 @@ const datosViaje = z.object({
 });
 
 export async function crearViaje(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   let crudo: unknown;
   try {
     crudo = JSON.parse(String(formData.get("viaje") ?? ""));
@@ -96,6 +98,7 @@ const datosEstado = z.object({
 });
 
 export async function cambiarEstado(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   const validacion = datosEstado.safeParse({
     viaje_id: formData.get("viaje_id"),
     desde: formData.get("desde"),
@@ -152,6 +155,7 @@ const datosEdicion = z.object({
 });
 
 export async function editarViaje(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   let crudo: unknown;
   try {
     crudo = JSON.parse(String(formData.get("edicion") ?? ""));
@@ -208,6 +212,7 @@ const datosCancelar = z.object({
 });
 
 export async function cancelarViaje(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   const validacion = datosCancelar.safeParse({
     viaje_id: formData.get("viaje_id"),
     desde: formData.get("desde"),
@@ -234,6 +239,7 @@ const datosEntrega = z.object({
 });
 
 export async function entregarAuto(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   const validacion = datosEntrega.safeParse({
     viaje_id: formData.get("viaje_id"),
     item_id: formData.get("item_id"),
@@ -248,6 +254,7 @@ export async function entregarAuto(_anterior: EstadoFormulario, formData: FormDa
 }
 
 export async function deshacerEntrega(_anterior: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  await exigirAppAccion();
   const validacion = datosEntrega.safeParse({ viaje_id: formData.get("viaje_id"), item_id: formData.get("item_id"), fecha: null });
   if (!validacion.success) return { error: "No se encontró el auto." };
   const d = validacion.data;

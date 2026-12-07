@@ -1,10 +1,12 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Instalar } from "./Instalar";
 
 export const metadata: Metadata = { title: "Instalá la app · TrakRoad" };
 
-export default function PaginaInstalar() {
+export default async function PaginaInstalar() {
+  await exigirApp();
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
       <Link href="/mas" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">

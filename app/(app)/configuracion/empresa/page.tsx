@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { obtenerEmpresaConfig } from "@/lib/datos-configuracion";
 import { ajustesGanancia } from "@/lib/datos-ganancia";
@@ -10,6 +11,7 @@ import { CostoChofer } from "./CostoChofer";
 export const metadata: Metadata = { title: "Empresa · TrakRoad" };
 
 export default async function Empresa({ searchParams }: PageProps<"/configuracion/empresa">) {
+  await exigirApp();
   const { guardada } = await searchParams;
   const [e, ganancia] = await Promise.all([obtenerEmpresaConfig(), ajustesGanancia()]);
   return (

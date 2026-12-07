@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** El plan de mantenimiento de una unidad: lo arma el dueño (la base también lo exige). */
 export default async function PlanUnidad({ params }: PageProps<"/mantenimiento/[unidad]/plan">) {
+  await exigirApp();
   const { unidad: unidadId } = await params;
   if (!UUID.test(unidadId)) notFound();
   const [d, { perfil }] = await Promise.all([datosMantenimiento(unidadId), obtenerSesion()]);

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { COOKIE_BLOQUEO, estadoBloqueoServidor, leerCookieBloqueo, mismoOrigen } from "@/lib/bloqueo";
 import { guardarCookieBloqueo } from "@/lib/bloqueo-cookie";
 import { obtenerSesion } from "@/lib/datos";
+import { anotarUsoDelDia } from "@/lib/uso";
 
 export async function POST(request: Request) {
   if (!mismoOrigen(request.headers.get("origin"), request.headers.get("host"))) return new NextResponse(null, { status: 403 });
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
   }
   const respuesta = NextResponse.json({ ok: true });
   const https = new URL(request.url).protocol === "https:";
+  await anotarUsoDelDia(userId, https);
   if (!conLlave || !perfil) {
     respuesta.cookies.delete(COOKIE_BLOQUEO);
     return respuesta;

@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obtenerClientes, obtenerPagosConSaldo, obtenerPendientes } from "@/lib/datos-cobros";
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Usar saldo a favor · TrakRoad" };
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function UsarSaldo({ searchParams }: PageProps<"/cobros/usar">) {
+  await exigirApp();
   const { cliente } = await searchParams;
   const clienteId = typeof cliente === "string" && ES_UUID.test(cliente) ? cliente : null;
   const [clientes, pagos, pendientes] = clienteId

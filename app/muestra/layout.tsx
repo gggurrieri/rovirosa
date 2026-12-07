@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import Link from "next/link";
@@ -24,6 +25,7 @@ const SECCIONES = [
 ];
 
 export default async function LayoutMuestra({ children }: { children: React.ReactNode }) {
+  await exigirApp();
   const { userId, perfil } = await obtenerSesion();
   if (!userId) redirect("/login");
   if (!puedeVerOperacion(perfil)) redirect("/");

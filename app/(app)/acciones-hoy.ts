@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -18,6 +19,7 @@ const datos = z.object({
 
 /** Acciones de un toque desde Inicio ("Empezó el viaje", "Terminó") y su Deshacer. */
 export async function accionRapida(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirAppAccion();
   const validacion = datos.safeParse({
     viaje_id: formData.get("viaje_id"),
     numero: formData.get("numero"),

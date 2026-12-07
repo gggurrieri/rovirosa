@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obtenerTarifasConfig } from "@/lib/datos-configuracion";
@@ -7,6 +8,7 @@ import { Aviso, BotonNuevo, Encabezado, Inactivo } from "../componentes";
 export const metadata: Metadata = { title: "Tarifas · TrakRoad" };
 
 export default async function Tarifas({ searchParams }: PageProps<"/configuracion/tarifas">) {
+  await exigirApp();
   const { guardada, creadas, actualizadas } = await searchParams;
   const tarifas = (await obtenerTarifasConfig()).sort((a, b) => Number(b.activa) - Number(a.activa));
   return (

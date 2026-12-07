@@ -2,10 +2,12 @@
 // solo las filas de la empresa del usuario logueado.
 
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { redirect, unauthorized } from "next/navigation";
 import { minutosBloqueo, segundosDesdeAutenticacion } from "./bloqueo";
 import { hoyEnArgentina } from "./formato";
-import { crearClienteServidor } from "./supabase/server";
+import { crearClienteServidor, sePuedenGuardarCookies } from "./supabase/server";
+import { estadoSesionCookies } from "./supabase/sesion-cookies";
 import { type ItemSaldo, ventanaProximosDias } from "./tablero";
 
 export type Rol = "dueno" | "administrativo" | "chofer";
@@ -80,6 +82,10 @@ async function leerFilaPerfil(supabase: ClienteServidor, userId: string, soloAct
 }
 
 export const obtenerSesion = cache(async () => {
+  // Pase vencido al armar una pantalla: no se puede renovar desde acá ("Renovando…" lo hace el
+  // celular). Sin esto, la pantalla mandaría al login a alguien que sigue con sesión.
+  const almacen = await cookies();
+  if (estadoSesionCookies(almacen.getAll(), Math.floor(Date.now() / 1000)) === "vencida" && !sePuedenGuardarCookies(almacen)) unauthorized();
   const supabase = await crearClienteServidor();
   // Velocidad: la verificación de la sesión y la lectura del perfil salen juntas (la base está
   // lejos del servidor y cada pedido es una ida y vuelta). Para pedir el perfil se usa el id de la

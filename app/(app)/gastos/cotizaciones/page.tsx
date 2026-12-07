@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { TablaCotizaciones } from "@/components/gastos/TablaCotizaciones";
 import { EncabezadoPagina } from "@/components/ui";
@@ -7,6 +8,7 @@ export const metadata: Metadata = { title: "Cotizaciones · TrakRoad" };
 
 /** Cotizaciones para los gastos de viajes al exterior (dueño y administración). */
 export default async function Cotizaciones() {
+  await exigirApp();
   const actuales = await leerCotizaciones();
   return (
     <div className="flex flex-col gap-4">

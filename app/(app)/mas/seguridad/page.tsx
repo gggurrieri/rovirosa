@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/datos";
@@ -8,6 +9,7 @@ import { MisLlaves } from "./MisLlaves";
 export const metadata: Metadata = { title: "Face ID y bloqueo · TrakRoad" };
 
 export default async function Seguridad({ searchParams }: PageProps<"/mas/seguridad">) {
+  await exigirApp();
   const { userId, email, perfil, autenticadoEn } = await obtenerSesion();
   const { guardado } = await searchParams;
   let minutos: { dueno: number; administrativo: number } | null = null;

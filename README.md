@@ -71,7 +71,8 @@ Después abrí en el celular `http://IP-DE-TU-COMPU:3000`.
 | `lib/usuarios.ts` | Estados de las invitaciones y mensaje para mandar por WhatsApp (con tests) |
 | `lib/datos*.ts` | Consultas a Supabase (generales, cobros y viajes) |
 | `lib/supabase/` | Clientes de Supabase y refresco de sesión |
-| `proxy.ts` | Redirige a `/login` si no hay sesión (en Next.js 16 el "middleware" se llama "proxy") |
+| `lib/guardia.ts` | La guardia: sin sesión → `/login`, pase vencido → "Renovando…", bloqueada → Face ID. Va en **cada** pantalla, acción y descarga privada (lo controla `lib/guardia.test.ts`) |
+| `proxy.ts` | Solo limita el tamaño de lo que se manda al link del chofer (en Next.js 16 el "middleware" se llama "proxy") |
 
 ## Publicar en Netlify
 
@@ -112,7 +113,7 @@ Desde el celular: **Más → Instalá la app** (Android: un botón; iPhone: Comp
 - En Supabase conviene: **Authentication → Providers → Email → contraseña mínima de 8** y "Confirm email" activado.
 - **Librerías**: la CI corta si alguna librería que se publica tiene una falla de seguridad alta o crítica conocida (`npm audit`). Dependabot (`.github/dependabot.yml`) abre cada lunes los PR con actualizaciones; las chicas llegan juntas en uno solo. Si la CI falla por `npm audit`, la solución es actualizar esa librería (normalmente unir el PR de Dependabot).
 - **Cuentas**: lo más importante es la verificación en dos pasos (2FA) en GitHub, Supabase, Netlify y el mail del dueño. Quien entra a esas cuentas controla todo.
-- **Face ID y bloqueo por inactividad**: las llaves las verifica Supabase. El bloqueo se aplica en la pantalla y también en el servidor (cookie httpOnly `tr_bloqueo` que revisa `lib/supabase/proxy.ts`; vencida, todo va a `/desbloquear`). Agregar una llave pide la contraseña si no te identificaste en los últimos 10 minutos.
+- **Face ID y bloqueo por inactividad**: las llaves las verifica Supabase. El bloqueo se aplica en la pantalla y también en el servidor (cookie httpOnly `tr_bloqueo` que revisa `lib/guardia.ts`; vencida, ninguna pantalla manda su contenido y todo va a `/desbloquear`). Agregar una llave pide la contraseña si no te identificaste en los últimos 10 minutos.
 - **Exportar todos los datos** (Más → Exportar, solo el dueño): lee con la sesión del dueño (RLS), por páginas y comparando con el conteo, así nunca sale un archivo incompleto. No incluye firmas, tokens ni emails de usuarios; sí nombre y DNI de quienes recibieron autos (el LEEME lo advierte). Cada exportación queda en la auditoría y hay un tope de 10 por hora. Límite conocido: Netlify responde hasta unos 6 MB; con el volumen de Rovirosa alcanza para años, después habrá que generar el ZIP en segundo plano.
 - **Riesgos aceptados** (revisados con el agente de Seguridad): el bloqueo es una protección de pantalla y **no reemplaza cerrar sesión**. Con las herramientas de desarrollador de una computadora desbloqueada se puede borrar la cookie del bloqueo (o leer las de la sesión). Además, Supabase no exige identificación reciente para registrar una llave por su API: el pedido de contraseña es de la app. Pendiente de probar contra Supabase real: que `/desbloquear/confirmar` rechace un token renovado sin identificarse de nuevo (el `amr` conserva la hora original).
 
@@ -358,3 +359,13 @@ Las pruebas de `test/pruebas_rls.sql` verifican que cada empresa ve solo sus dat
 ## Datos de prueba
 
 Todo es ficticio: la empresa se llama "Rovirosa (demo)" y los clientes tienen "(ficticio)" en el nombre. Totales del seed: $ 22.250.000 facturado, $ 13.550.000 cobrado y $ 8.700.000 por cobrar.
+
+## Sin proxy: la guardia corre en el servidor principal
+
+Antes, un *proxy* (middleware) revisaba la sesión antes de cada pedido. En Netlify corre en los servidores "edge", que tardan en despertar (hasta 3,5 s medidos). Ahora todo lo revisa `lib/guardia.ts` dentro del servidor principal, que se mantiene despierto (`netlify/functions/despertar.mts`).
+
+- **Cada** `page.tsx` y `layout.tsx` privado empieza con `await exigirApp()`; cada acción del servidor con `await exigirAppAccion()`; cada descarga (`route.ts`) con `exigirAppRuta(request)`. Next.js no vuelve a armar el layout al cambiar de pantalla, por eso la guardia va en cada una. `lib/guardia.test.ts` falla si falta en alguna.
+- **Pase vencido** (la app estuvo cerrada más de una hora): una pantalla no puede guardar cookies, y renovar desde ahí gastaría el *refresh token*. Por eso no se renueva en el servidor: se muestra `app/unauthorized.tsx` ("Un momento…"), el celular renueva y recarga la misma dirección. Acciones y descargas sí renuevan en el servidor. Mientras la app está abierta, `SesionViva` renueva sola.
+- **Bloqueada**: `app/forbidden.tsx` no manda nada de la pantalla y lleva a `/desbloquear?volver=…`.
+- La métrica de uso diario (`registrar_acceso`) se anota en `/desbloquear/armar` y `/desbloquear/latido`.
+- Prueba de punta a punta: `test/e2e/38-guardia.cjs` recorre todas las pantallas sin sesión, con el pase vencido y bloqueada.

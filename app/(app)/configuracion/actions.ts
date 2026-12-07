@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -25,6 +26,7 @@ const idOpcional = z.union([z.literal("nueva"), z.guid()]).transform((v) => (v =
 const texto = (max: number) => z.string().trim().max(max);
 
 export async function guardarTarifa(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const precio = parsearPlata(String(formData.get("precio") ?? ""));
   if (!precio.ok && String(formData.get("precio") ?? "").trim() !== "0") return { error: `Precio: ${precio.error}` };
@@ -54,6 +56,7 @@ export async function guardarTarifa(_anterior: Estado, formData: FormData): Prom
 }
 
 export async function guardarUnidad(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const v = z
     .object({
@@ -90,6 +93,7 @@ export async function guardarUnidad(_anterior: Estado, formData: FormData): Prom
 }
 
 export async function guardarChofer(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const v = z
     .object({ id: idOpcional, nombre: texto(80), telefono: texto(30), activo: z.boolean() })
@@ -107,6 +111,7 @@ export async function guardarChofer(_anterior: Estado, formData: FormData): Prom
 }
 
 export async function guardarEmpresa(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const v = z
     .object({ nombre: texto(120), cuit: texto(20), dias: z.coerce.number().int() })
@@ -120,6 +125,7 @@ export async function guardarEmpresa(_anterior: Estado, formData: FormData): Pro
 
 /** Prende o apaga las fotos obligatorias al retirar y entregar con el link del chofer (solo el dueño). */
 export async function guardarFotosObligatorias(valor: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  await exigirAppAccion();
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("guardar_fotos_obligatorias", { p_valor: Boolean(valor) });
   return error ? { ok: false, error: mensajeDeBase(error) } : { ok: true };
@@ -128,6 +134,7 @@ export async function guardarFotosObligatorias(valor: boolean): Promise<{ ok: tr
 export type VistaPrevia = { actual: { autos: number; ars: number; usd: number }; nuevo: { autos: number; ars: number; usd: number } } | null;
 
 export async function previsualizarVencimiento(dias: number): Promise<VistaPrevia> {
+  await exigirAppAccion();
   if (!Number.isInteger(dias) || dias < 0 || dias > 180) return null;
   if (await noEsDueno()) return null;
   const supabase = await crearClienteServidor();
@@ -139,6 +146,7 @@ export async function previsualizarVencimiento(dias: number): Promise<VistaPrevi
 }
 
 export async function importarTarifas(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const texto = String(formData.get("csv") ?? "");
   if (texto.length > 200_000) return { error: "El archivo es muy grande (hasta 500 tarifas por vez)." };
@@ -158,6 +166,7 @@ export async function importarTarifas(_anterior: Estado, formData: FormData): Pr
  * litros ida y vuelta por ruta y unidad (`r:<tarifa>:<unidad>`) y el semáforo. Vacío = "no lo sé".
  */
 export async function guardarConsumo(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const unidades: { unidad_id: string; litros_cada_100km: number | null }[] = [];
   const rutas: { tarifa_id: string; unidad_id: string; litros: number | null }[] = [];
@@ -188,6 +197,7 @@ export async function guardarConsumo(_anterior: Estado, formData: FormData): Pro
 
 /** "Calcular km" de una tarifa: consulta OpenRouteService desde el servidor (la clave no sale de acá). */
 export async function calcularKm(origen: string, destino: string, conocidos: Conocidos = {}): Promise<ResultadoDistancia> {
+  await exigirAppAccion();
   if (await noEsDueno()) return { ok: false, error: "Solo el dueño puede cambiar la configuración." };
   return calcularDistancia(String(origen).slice(0, 80), String(destino).slice(0, 80), configORS(), {
     origen: coordenadasValidas(conocidos?.origen) ? conocidos.origen : null,
@@ -197,6 +207,7 @@ export async function calcularKm(origen: string, destino: string, conocidos: Con
 
 /** Cómo se le paga al chofer, para la ganancia por viaje (solo el dueño; la base lo vuelve a validar). */
 export async function guardarCostoChofer(modo: string, texto: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  await exigirAppAccion();
   if (await noEsDueno()) return { ok: false, ...SOLO_DUENO };
   if (!esModoChofer(modo)) return { ok: false, error: "Elegí una forma de pago del chofer." };
   let valor = 0;

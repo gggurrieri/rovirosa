@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -14,6 +15,7 @@ const datosInvitacion = z.object({
 });
 
 export async function invitar(_anterior: EstadoInvitar, formData: FormData): Promise<EstadoInvitar> {
+  await exigirAppAccion();
   const crudo = {
     nombre: String(formData.get("nombre") ?? ""),
     email: String(formData.get("email") ?? "").trim().toLowerCase(),
@@ -36,6 +38,7 @@ const id = z.guid();
 export type EstadoAccion = { error: string | null };
 
 export async function anularInvitacion(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirAppAccion();
   const invitacion = id.safeParse(formData.get("id"));
   if (!invitacion.success) return { error: "No se encontró la invitación." };
   const supabase = await crearClienteServidor();
@@ -45,6 +48,7 @@ export async function anularInvitacion(_anterior: EstadoAccion, formData: FormDa
 }
 
 export async function cambiarActivo(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirAppAccion();
   const usuario = id.safeParse(formData.get("user_id"));
   if (!usuario.success) return { error: "No se encontró el usuario." };
   const activo = formData.get("activo") === "true";

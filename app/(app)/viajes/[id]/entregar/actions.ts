@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -12,6 +13,7 @@ import { urlBase } from "@/lib/url-base";
 
 /** El dueño o administración entregan desde la app (por ejemplo, Rodrigo con la Amarok). */
 export async function entregarDesdeApp(viajeId: string, d: DatosEntrega): Promise<ResultadoEntrega> {
+  await exigirAppAccion();
   if (!z.guid().safeParse(viajeId).success) return { ok: false, error: "No se encontró el viaje." };
   const supabase = await crearClienteServidor();
   const r = await registrarEntrega((fn, args) => supabase.rpc(fn, args), "registrar_constancia", { p_viaje_id: viajeId }, d);
@@ -23,6 +25,7 @@ export type EstadoLink = { error: string | null; link?: string; whatsapp?: strin
 
 /** Link de entrega para el chofer (el vigente, o uno nuevo si se pide). Devuelve también el WhatsApp listo. */
 export async function linkChofer(_anterior: EstadoLink, formData: FormData): Promise<EstadoLink> {
+  await exigirAppAccion();
   const id = z.guid().safeParse(formData.get("viaje_id"));
   if (!id.success) return { error: "No se encontró el viaje." };
   const nuevo = formData.get("nuevo") === "1";
@@ -38,6 +41,7 @@ export async function linkChofer(_anterior: EstadoLink, formData: FormData): Pro
 }
 
 export async function anularLinkChofer(_anterior: EstadoLink, formData: FormData): Promise<EstadoLink> {
+  await exigirAppAccion();
   const id = z.guid().safeParse(formData.get("viaje_id"));
   if (!id.success) return { error: "No se encontró el viaje." };
   const supabase = await crearClienteServidor();
@@ -48,6 +52,7 @@ export async function anularLinkChofer(_anterior: EstadoLink, formData: FormData
 
 /** Anular una constancia mal cargada (con motivo): libera sus autos para volver a entregarlos. */
 export async function anularConstancia(viajeId: string, id: string, motivo: string): Promise<{ error: string | null }> {
+  await exigirAppAccion();
   if (!z.guid().safeParse(id).success || !z.guid().safeParse(viajeId).success) return { error: "No se encontró la constancia." };
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("anular_constancia", { p_id: id, p_motivo: String(motivo ?? "").slice(0, 500) });
@@ -58,6 +63,7 @@ export async function anularConstancia(viajeId: string, id: string, motivo: stri
 
 /** Link nuevo para la constancia (el anterior deja de andar; vale 90 días). */
 export async function renovarLinkConstancia(viajeId: string, id: string): Promise<{ error: string | null }> {
+  await exigirAppAccion();
   if (!z.guid().safeParse(id).success || !z.guid().safeParse(viajeId).success) return { error: "No se encontró la constancia." };
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("renovar_link_constancia", { p_id: id });

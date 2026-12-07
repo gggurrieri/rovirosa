@@ -1,3 +1,4 @@
+import { exigirAppRuta } from "@/lib/guardia";
 // Descarga del ZIP con todos los datos de la empresa. POST (no GET): deja registro y tiene un
 // límite por hora, así que no tiene que dispararse solo (un link precargado, un buscador).
 import { NextResponse } from "next/server";
@@ -21,6 +22,8 @@ function momentoAR(d: Date) {
 }
 
 export async function POST(request: Request) {
+  const guardia = await exigirAppRuta(request);
+  if ("respuesta" in guardia) return guardia.respuesta;
   // Del mismo sitio sí o sí: con Origin igual al host o, si el navegador no lo manda, Sec-Fetch-Site.
   const origen = request.headers.get("origin");
   const sitio = request.headers.get("sec-fetch-site");

@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { LinkVolver, Tarjeta } from "@/components/ui";
 import { estadoServidor, medirPantallaTipica } from "@/lib/diagnostico";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Velocidad · TrakRoad" };
  * servidores o el arranque del servidor.
  */
 export default async function Diagnostico() {
+  await exigirApp();
   const servidor = estadoServidor();
   const supabase = await crearClienteServidor();
   const { mediciones, total } = await medirPantallaTipica(supabase);

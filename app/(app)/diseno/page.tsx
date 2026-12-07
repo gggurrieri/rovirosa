@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { ChipEstado } from "@/components/ChipEstado";
 import { Montos } from "@/components/Montos";
@@ -35,7 +36,8 @@ const COLORES = [
 ] as const;
 
 /** Catálogo del sistema de diseño de TrakRoad: para revisar con producto y desarrollo. */
-export default function Diseno() {
+export default async function Diseno() {
+  await exigirApp();
   return (
     <div className="flex flex-col gap-8 lg:max-w-4xl">
       <EncabezadoPagina volver={{ href: "/mas", texto: "Más" }} titulo="Sistema de diseño" />
