@@ -369,3 +369,9 @@ Antes, un *proxy* (middleware) revisaba la sesión antes de cada pedido. En Netl
 - **Bloqueada**: `app/forbidden.tsx` no manda nada de la pantalla y lleva a `/desbloquear?volver=…`.
 - La métrica de uso diario (`registrar_acceso`) se anota en `/desbloquear/armar` y `/desbloquear/latido`.
 - Prueba de punta a punta: `test/e2e/38-guardia.cjs` recorre todas las pantallas sin sesión, con el pase vencido y bloqueada.
+
+## Face ID más rápido al desbloquear
+
+- Si la app abre bloqueada (o en `/desbloquear`), un script del `<head>` (`lib/desafio-llave.ts`) le pide a Supabase el desafío de la llave antes de que cargue el resto. `Bloqueo` lo usa (o pide uno nuevo si tiene más de 2 minutos) y, si Face ID se cancela, el toque reusa el mismo.
+- Después de Face ID, un solo viaje: `/desbloquear/llave` verifica la firma con Supabase, comprueba que sea la misma persona que estaba (si no, no guarda nada), guarda la sesión y desbloquea. Solo desbloquea: sin sesión abierta responde 401 y la app va al login.
+- El login con llave (`app/login/BotonLlave.tsx`) sigue igual (`signInWithPasskey` + `/desbloquear/confirmar`).
