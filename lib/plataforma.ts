@@ -5,14 +5,25 @@ import { sumarDias } from "./formato";
 
 export type Montos = { ARS?: number; USD?: number };
 
-export type PersonaCruda = { nombre: string; rol: "dueno" | "administrativo"; activo: boolean; es_admin: boolean; llave: boolean; dias: string[] };
+/** Sin nombres (la base no los devuelve): rol y orden dentro del rol ("Administrativo 2"). */
+export type PersonaCruda = {
+  rol: "dueno" | "administrativo";
+  orden: number;
+  activo: boolean;
+  es_admin: boolean;
+  llave: boolean;
+  /** Último día que entró (sin límite de antigüedad). */
+  ultimo: string | null;
+  /** Días que entró en los últimos 60. */
+  dias: string[];
+};
 
 export type EmpresaCruda = {
   id: string;
   nombre: string;
   creada: string;
   personas: PersonaCruda[];
-  invitaciones: { rol: "dueno" | "administrativo" }[];
+  invitaciones: { rol: "dueno" | "administrativo"; vencida: boolean }[];
   semanas: { viajes: number; autos: number; cobros: number; recordatorios: number }[];
   primer: { viaje: string | null; cobro: string | null; recordatorio: string | null };
   ultimo: { viaje: string | null; cobro: string | null; entrega: string | null };
@@ -47,7 +58,9 @@ export type Alerta = { clave: string; gravedad: Gravedad; texto: string };
 export type Semaforo = "rojo" | "amarillo" | "verde" | "nueva";
 
 export type UsoPersona = {
+  /** "Dueño", "Administrativo 2": la base no devuelve nombres de personas. */
   nombre: string;
+  clave: string;
   rol: PersonaCruda["rol"];
   llave: boolean;
   dias7: number;
@@ -88,18 +101,21 @@ export function diasEntre(a: string, b: string): number {
 }
 
 const NOMBRE_ROL = { dueno: "dueño", administrativo: "administrativo" } as const;
+const TITULO_ROL = { dueno: "Dueño", administrativo: "Administrativo" } as const;
 
-export function usoDe(p: PersonaCruda, semanas: string[], hoy: string): UsoPersona {
+/** Con varias personas del mismo rol, se numeran: "Administrativo 1", "Administrativo 2". */
+export function usoDe(p: PersonaCruda, semanas: string[], hoy: string, numerar = false): UsoPersona {
   const dias = p.dias.filter((d) => d <= hoy);
   const desde7 = sumarDias(hoy, -6);
   const desde30 = sumarDias(hoy, -29);
   return {
-    nombre: p.nombre,
+    nombre: numerar ? `${TITULO_ROL[p.rol]} ${p.orden}` : TITULO_ROL[p.rol],
+    clave: `${p.rol}-${p.orden}`,
     rol: p.rol,
     llave: p.llave,
     dias7: dias.filter((d) => d >= desde7).length,
     dias30: dias.filter((d) => d >= desde30).length,
-    ultimo: dias.length ? dias.reduce((a, b) => (b > a ? b : a)) : null,
+    ultimo: p.ultimo && p.ultimo <= hoy ? p.ultimo : dias.length ? dias.reduce((a, b) => (b > a ? b : a)) : null,
     porSemana: semanas.map((lunes) => dias.filter((d) => d >= lunes && d < sumarDias(lunes, 7)).length),
   };
 }
@@ -115,11 +131,14 @@ export function alertasDe(e: EmpresaCruda, personas: UsoPersona[], invitaciones:
   // Roles sin nadie: sin dueño o sin administrativo que use la app de verdad
   for (const rol of ["dueno", "administrativo"] as const) {
     if (personas.some((p) => p.rol === rol)) continue;
-    const invitado = invitaciones.some((i) => i.rol === rol);
+    const pendiente = invitaciones.some((i) => i.rol === rol && !i.vencida);
+    const vencida = invitaciones.some((i) => i.rol === rol && i.vencida);
     alertas.push(
-      invitado
+      pendiente
         ? { clave: `invitado_${rol}`, gravedad: "leve", texto: `Hay una invitación de ${NOMBRE_ROL[rol]} sin aceptar` }
-        : { clave: `sin_${rol}`, gravedad: "grave", texto: `No hay usuario ${NOMBRE_ROL[rol]}: nadie más que soporte entra con ese rol` },
+        : vencida
+          ? { clave: `vencida_${rol}`, gravedad: "grave", texto: `La invitación de ${NOMBRE_ROL[rol]} venció sin aceptarse: hay que volver a invitar` }
+          : { clave: `sin_${rol}`, gravedad: "grave", texto: `No hay usuario ${NOMBRE_ROL[rol]}: nadie más que soporte entra con ese rol` },
     );
   }
 
@@ -129,9 +148,9 @@ export function alertasDe(e: EmpresaCruda, personas: UsoPersona[], invitaciones:
       const dias = hace(p.ultimo, hoy);
       if (dias >= UMBRALES.diasSinUso) {
         alertas.push({
-          clave: `sin_uso_${p.nombre}`,
+          clave: `sin_uso_${p.clave}`,
           gravedad: "grave",
-          texto: p.ultimo ? `${p.nombre} (${NOMBRE_ROL[p.rol]}) no entra hace ${dias} días` : `${p.nombre} (${NOMBRE_ROL[p.rol]}) nunca entró`,
+          texto: p.ultimo ? `${p.nombre} no entra hace ${dias} días` : `${p.nombre}: nunca entró`,
         });
       }
     }
@@ -178,7 +197,12 @@ export function embudoDe(e: EmpresaCruda, personas: UsoPersona[]): PasoEmbudo[] 
 export function resumirEmpresa(e: EmpresaCruda, semanas: string[], hoy: string): EmpresaResumida {
   // Soporte (admins de plataforma) y usuarios desactivados no cuentan como uso de la empresa
   const cuentan = e.personas.filter((p) => p.activo && !p.es_admin);
-  const personas = cuentan.map((p) => usoDe(p, semanas, hoy));
+  const repetido = (rol: PersonaCruda["rol"]) => cuentan.filter((p) => p.rol === rol).length > 1;
+  const personas = cuentan.map((p, i) => {
+    // Numeradas entre las que cuentan (soporte no ocupa el "Dueño 1")
+    const orden = cuentan.slice(0, i + 1).filter((x) => x.rol === p.rol).length;
+    return usoDe({ ...p, orden }, semanas, hoy, repetido(p.rol));
+  });
   const alertas = alertasDe(e, personas, e.invitaciones, hoy);
   const nueva = diasEntre(e.creada, hoy) < UMBRALES.diasDeGracia && !e.primer.viaje;
   const semaforo: Semaforo = nueva

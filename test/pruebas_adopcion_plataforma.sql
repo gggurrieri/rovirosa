@@ -23,7 +23,8 @@ insert into public.accesos (empresa_id, user_id, dia) values
   ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', date '2026-11-25'),
   ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', date '2026-11-20'),
   ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', date '2026-08-01'),
-  ('00000000-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000003', date '2026-11-24');
+  ('00000000-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000003', date '2026-11-24'),
+  ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000005', date '2026-08-01');
 
 set role authenticated;
 
@@ -53,8 +54,22 @@ do $$ begin
   raise notice 'OK 2: la lista de admins no se lee ni se escribe desde la app';
 end $$;
 
--- 3. La admin ve las dos empresas, con sus números (ids reales, no buscados con RLS)
+-- 3. La admin entró con contraseña: tiene que entrar con su llave (es la cuenta que ve todas las empresas)
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000009';
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "password", "timestamp": 1}]}';
+do $$ begin
+  if public.adopcion_plataforma() <> '{"requiere_llave": true}'::jsonb then raise exception 'FALLA 3: con contraseña ve el tablero'; end if;
+  raise notice 'OK 3a: con contraseña la admin no ve el tablero: le pide entrar con Face ID';
+end $$;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+
+-- La admin carga un viaje "de soporte" en Rovirosa: no cuenta como carga de la empresa
+reset role;
+insert into public.viajes (empresa_id, fecha_salida, origen, destino, creado_por, creado_en)
+values ('00000000-0000-4000-8000-000000000002', date '2026-11-25', 'A', 'B', 'aaaaaaaa-0000-4000-8000-000000000009', now());
+set role authenticated;
+
+-- 3. La admin ve las dos empresas, con sus números (ids reales, no buscados con RLS)
 do $$
 declare
   r jsonb := public.adopcion_plataforma();
@@ -70,8 +85,8 @@ begin
   if (rov->'primer'->>'viaje') is null or (rov->'primer'->>'cobro') is null then raise exception 'FALLA 3: sin primer viaje o cobro: %', rov->'primer'; end if;
   if coalesce((rov->'vencido'->>'ARS')::bigint, 0) <= 0 then raise exception 'FALLA 3: Rovirosa (demo) debería tener vencido: %', rov->'vencido'; end if;
   if jsonb_array_length(rov->'vencidos') <> 3 then raise exception 'FALLA 3: vencidos sin las 3 fechas'; end if;
-  if (otra->'primer'->>'viaje') is not null or otra->'vencido' <> '{}'::jsonb then raise exception 'FALLA 3: la otra empresa tiene datos de Rovirosa: %', otra; end if;
-  raise notice 'OK 3: la admin ve cada empresa con sus propios números, sin mezclar';
+  if (otra->'primer'->>'viaje') is not null or otra->'vencido' <> '{}'::jsonb then raise exception 'FALLA 3: la otra empresa tiene datos de Rovirosa (o cuenta el viaje de soporte): %', otra; end if;
+  raise notice 'OK 3: la admin ve cada empresa con sus propios números, sin mezclar y sin lo que cargó soporte';
 end $$;
 
 -- 4. Personas: días de uso de los últimos 60 días, llave, admin marcada; sin choferes ni emails
@@ -82,15 +97,21 @@ declare
   soporte jsonb;
 begin
   select x into rov from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000001';
-  select p into dueno from jsonb_array_elements(rov->'personas') p where p->>'nombre' = 'Dueño demo';
-  select p into soporte from jsonb_array_elements(rov->'personas') p where p->>'nombre' = 'Soporte';
+  select p into dueno from jsonb_array_elements(rov->'personas') p where p->>'rol' = 'dueno' and (p->>'orden')::int = 1;
+  select p into soporte from jsonb_array_elements(rov->'personas') p where (p->>'es_admin')::boolean;
   if dueno->'dias' <> '["2026-11-20", "2026-11-25"]'::jsonb then raise exception 'FALLA 4: días del dueño: %', dueno->'dias'; end if;
+  if dueno->>'ultimo' <> '2026-11-25' then raise exception 'FALLA 4: último ingreso del dueño: %', dueno->>'ultimo'; end if;
   if not (dueno->>'llave')::boolean then raise exception 'FALLA 4: no detecta la llave del dueño'; end if;
   if not (soporte->>'es_admin')::boolean or (dueno->>'es_admin')::boolean then raise exception 'FALLA 4: admin mal marcada'; end if;
   if exists (select 1 from jsonb_array_elements(rov->'personas') p where p->>'rol' = 'chofer') then raise exception 'FALLA 4: aparecen choferes'; end if;
   if rov::text ~ '@' then raise exception 'FALLA 4: aparece un email'; end if;
+  if rov::text ~ 'Dueño demo|Soporte|Admin' then raise exception 'FALLA 4: aparecen nombres de personas'; end if;
   if rov::text ~ 'cliente' then raise exception 'FALLA 4: aparecen datos de clientes'; end if;
-  raise notice 'OK 4: personas con días de uso, llave y admin marcada; sin choferes, emails ni clientes';
+  if (select p->>'ultimo' from jsonb_array_elements(rov->'personas') p where p->>'rol' = 'administrativo') <> '2026-08-01'
+     or (select p->'dias' from jsonb_array_elements(rov->'personas') p where p->>'rol' = 'administrativo') <> '[]'::jsonb then
+    raise exception 'FALLA 4: quien no entra hace más de 60 días pierde su último ingreso';
+  end if;
+  raise notice 'OK 4: personas por rol con días de uso, llave y admin marcada; sin nombres, choferes, emails ni clientes';
 end $$;
 
 -- 5. Sin sesión no se puede llamar
@@ -105,3 +126,11 @@ do $$ begin
   raise notice 'OK 5: sin sesión no se puede llamar al tablero';
 end $$;
 reset role;
+
+-- 6. Agregar o sacar un admin queda en la auditoría
+do $$ begin
+  if not exists (select 1 from public.auditoria where tabla = 'admins_plataforma' and accion = 'INSERT') then
+    raise exception 'FALLA 6: el alta de un admin no quedó en la auditoría';
+  end if;
+  raise notice 'OK 6: el alta de un admin queda en la auditoría';
+end $$;

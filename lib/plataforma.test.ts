@@ -5,11 +5,12 @@ const HOY = "2026-11-25"; // miércoles
 const SEMANAS = ["2026-11-09", "2026-11-16", "2026-11-23"];
 
 const persona = (x: Partial<PersonaCruda> = {}): PersonaCruda => ({
-  nombre: "Rodrigo",
   rol: "dueno",
+  orden: 1,
   activo: true,
   es_admin: false,
   llave: true,
+  ultimo: null,
   dias: ["2026-11-24", "2026-11-25"],
   ...x,
 });
@@ -18,7 +19,7 @@ const empresa = (x: Partial<EmpresaCruda> = {}): EmpresaCruda => ({
   id: "e1",
   nombre: "Rovirosa",
   creada: "2026-10-01",
-  personas: [persona(), persona({ nombre: "Ana", rol: "administrativo", llave: false, dias: ["2026-11-25"] })],
+  personas: [persona(), persona({ rol: "administrativo", llave: false, dias: ["2026-11-25"] })],
   invitaciones: [],
   semanas: SEMANAS.map(() => ({ viajes: 4, autos: 20, cobros: 3, recordatorios: 1 })),
   primer: { viaje: "2026-10-02", cobro: "2026-10-05", recordatorio: "2026-10-10" },
@@ -69,37 +70,66 @@ describe("alertas", () => {
   });
 
   it("soporte (admin de plataforma) no cuenta como uso: la empresa sin dueño propio queda en rojo", () => {
-    const e = empresa({ personas: [persona({ nombre: "Soporte", es_admin: true }), persona({ nombre: "Ana", rol: "administrativo" })] });
+    const e = empresa({ personas: [persona({ es_admin: true }), persona({ rol: "administrativo" })] });
     const r = resumirEmpresa(e, SEMANAS, HOY);
     expect(r.alertas.map((a) => a.clave)).toEqual(["sin_dueno"]);
     expect(r.semaforo).toBe("rojo");
     expect(r.soporte).toBe(1);
-    expect(r.personas.map((p) => p.nombre)).toEqual(["Ana"]);
+    expect(r.personas.map((p) => p.nombre)).toEqual(["Administrativo"]);
   });
 
   it("un rol con invitación pendiente es leve (amarillo), no grave", () => {
-    const e = empresa({ personas: [persona()], invitaciones: [{ rol: "administrativo" }] });
+    const e = empresa({ personas: [persona()], invitaciones: [{ rol: "administrativo", vencida: false }] });
     const r = resumirEmpresa(e, SEMANAS, HOY);
     expect(r.alertas.map((a) => a.clave)).toEqual(["invitado_administrativo"]);
     expect(r.semaforo).toBe("amarillo");
   });
 
+  it("una invitación vencida es grave y lo dice (no 'no hay usuario')", () => {
+    const e = empresa({ personas: [persona()], invitaciones: [{ rol: "administrativo", vencida: true }] });
+    expect(resumirEmpresa(e, SEMANAS, HOY).alertas.map((a) => [a.clave, a.gravedad])).toEqual([["vencida_administrativo", "grave"]]);
+  });
+
+  it("quien no entra hace más de 60 días conserva su último ingreso (no figura como 'nunca entró')", () => {
+    const e = empresa({ personas: [persona(), persona({ rol: "administrativo", dias: [], ultimo: "2026-08-01" })] });
+    const r = resumirEmpresa(e, SEMANAS, HOY);
+    expect(r.alertas.map((a) => a.texto)).toEqual(["Administrativo no entra hace 116 días"]);
+    expect(r.personas[1].ultimo).toBe("2026-08-01");
+  });
+
+  it("varias personas del mismo rol se numeran sin contar a soporte", () => {
+    const e = empresa({
+      personas: [
+        persona({ es_admin: true }),
+        persona({ orden: 2 }),
+        persona({ rol: "administrativo" }),
+        persona({ rol: "administrativo", orden: 2 }),
+      ],
+    });
+    const r = resumirEmpresa(e, SEMANAS, HOY);
+    expect(r.personas.map((p) => [p.nombre, p.clave])).toEqual([
+      ["Dueño", "dueno-1"],
+      ["Administrativo 1", "administrativo-1"],
+      ["Administrativo 2", "administrativo-2"],
+    ]);
+  });
+
   it("los usuarios desactivados no cuentan", () => {
-    const e = empresa({ personas: [persona(), persona({ nombre: "Ex", rol: "administrativo", activo: false })] });
+    const e = empresa({ personas: [persona(), persona({ rol: "administrativo", orden: 2, activo: false })] });
     expect(claves(e)).toEqual(["sin_administrativo"]);
   });
 
   it("avisa a los 3 días sin entrar, no a los 2", () => {
-    const dos = empresa({ personas: [persona({ dias: ["2026-11-23"] }), persona({ nombre: "Ana", rol: "administrativo" })] });
+    const dos = empresa({ personas: [persona({ dias: ["2026-11-23"] }), persona({ rol: "administrativo" })] });
     expect(claves(dos)).toEqual([]);
-    const tres = empresa({ personas: [persona({ dias: ["2026-11-22"] }), persona({ nombre: "Ana", rol: "administrativo" })] });
+    const tres = empresa({ personas: [persona({ dias: ["2026-11-22"] }), persona({ rol: "administrativo" })] });
     const r = resumirEmpresa(tres, SEMANAS, HOY);
-    expect(r.alertas.map((a) => a.texto)).toEqual(["Rodrigo (dueño) no entra hace 3 días"]);
+    expect(r.alertas.map((a) => a.texto)).toEqual(["Dueño no entra hace 3 días"]);
   });
 
   it("alguien que nunca entró se avisa distinto", () => {
-    const e = empresa({ personas: [persona(), persona({ nombre: "Ana", rol: "administrativo", dias: [] })] });
-    expect(resumirEmpresa(e, SEMANAS, HOY).alertas[0].texto).toBe("Ana (administrativo) nunca entró");
+    const e = empresa({ personas: [persona(), persona({ rol: "administrativo", dias: [] })] });
+    expect(resumirEmpresa(e, SEMANAS, HOY).alertas[0].texto).toBe("Administrativo: nunca entró");
   });
 
   it("una semana sin cargar viajes es grave", () => {
@@ -151,7 +181,7 @@ describe("embudo de activación", () => {
     ]);
   });
   it("la llave de soporte no cuenta como Face ID de la empresa", () => {
-    const e = empresa({ personas: [persona({ es_admin: true, llave: true }), persona({ nombre: "Ana", rol: "administrativo", llave: false })] });
+    const e = empresa({ personas: [persona({ es_admin: true, llave: true }), persona({ rol: "administrativo", llave: false })] });
     expect(resumirEmpresa(e, SEMANAS, HOY).embudo.find((p) => p.clave === "llave")?.hecho).toBe(false);
   });
 });

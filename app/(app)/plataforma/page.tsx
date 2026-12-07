@@ -17,7 +17,6 @@ const SEMAFORO: Record<Semaforo, { tono: TonoChip; texto: string; acento: "pelig
   nueva: { tono: "info", texto: "Recién empieza", acento: "ninguno" },
 };
 
-const ROL = { dueno: "Dueño", administrativo: "Administrativo" } as const;
 // Paleta de Métricas (azul y naranja: se distinguen también con daltonismo)
 const AZUL = "#257de0";
 const NARANJA = "#f47230";
@@ -51,9 +50,25 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
   await exigirApp();
   const [adopcion, sp] = await Promise.all([obtenerAdopcion(), searchParams]);
   if (!adopcion) notFound();
+  if (adopcion === "requiere_llave") {
+    return (
+      <div className="flex flex-col gap-5 lg:max-w-xl">
+        <EncabezadoPagina titulo="Adopción" />
+        <Aviso tono="advertencia">Este tablero muestra todas las empresas: para verlo, entrá con Face ID (o tu huella), no con la contraseña.</Aviso>
+        <p className="text-base text-tinta-2">
+          Cerrá sesión y entrá con Face ID. Si todavía no lo activaste en este equipo, hacelo en{" "}
+          <Link href="/mas/seguridad" className="font-semibold text-primario underline">
+            Más → Face ID y bloqueo
+          </Link>
+          .
+        </p>
+      </div>
+    );
+  }
   const empresas = resumirAdopcion(adopcion);
   const pedida = typeof sp.empresa === "string" ? sp.empresa : undefined;
-  const elegida = empresas.find((e) => e.id === pedida) ?? empresas[0];
+  const encontrada = empresas.find((e) => e.id === pedida);
+  const elegida = encontrada ?? empresas[0];
 
   return (
     <div className="flex flex-col gap-5">
@@ -66,6 +81,7 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
         <Tarjeta>Todavía no hay empresas.</Tarjeta>
       ) : (
         <>
+          {pedida && !encontrada && <Aviso tono="advertencia">No encontramos esa empresa: te mostramos la que más atención necesita.</Aviso>}
           <nav aria-label="Empresas" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {empresas.map((e) => (
               <TarjetaEmpresa key={e.id} e={e} elegida={e.id === elegida.id} />
@@ -126,7 +142,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
         <Dato titulo="Recuperado este mes" nota="Cobrado de autos que ya estaban vencidos" destacado>
           <Plata m={e.recuperadoMes} />
         </Dato>
-        <Dato titulo="Recuperado en total" nota="Desde que usa TrakRoad">
+        <Dato titulo="Recuperado en total" nota="Todo lo cobrado de autos que ya estaban vencidos">
           <Plata m={e.recuperadoTotal} />
         </Dato>
         <Dato titulo="Vencido hoy" nota={`${e.vencidos[2]} ${e.vencidos[2] === 1 ? "auto" : "autos"} (hace 2 semanas: ${e.vencidos[0]})`}>
@@ -144,7 +160,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
         <Tarjeta relleno="amplio">
           <h3 className="text-lg font-semibold">Quién la usa</h3>
           <p className="text-sm text-tinta-3">
-            Días que entró cada persona.
+            Días que entró cada persona (por rol: el tablero no muestra nombres).
             {e.soporte > 0 && ` No cuenta ${e.soporte === 1 ? "1 usuario" : `${e.soporte} usuarios`} de soporte.`}
           </p>
           {e.personas.length === 0 ? (
@@ -152,11 +168,9 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
           ) : (
             <ul className="mt-3 flex flex-col divide-y divide-borde">
               {e.personas.map((p) => (
-                <li key={`${p.rol}-${p.nombre}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+                <li key={p.clave} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <p className="text-base font-semibold break-words">
-                      {p.nombre} <span className="font-normal text-tinta-3">· {ROL[p.rol]}</span>
-                    </p>
+                    <p className="text-base font-semibold break-words">{p.nombre}</p>
                     <p className="text-sm text-tinta-2">Último ingreso: {ultimoIngreso(p.ultimo, hoy)}</p>
                   </div>
                   <p className="text-sm text-tinta-2 tabular-nums">
@@ -191,7 +205,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
 
       <Tarjeta relleno="amplio">
         <h3 className="text-lg font-semibold">Carga por semana</h3>
-        <p className="mb-3 text-sm text-tinta-3">Viajes y cobros que se cargaron en la app cada semana (de lunes a domingo).</p>
+        <p className="mb-3 text-sm text-tinta-3">Viajes y cobros que cargó la empresa en la app cada semana (de lunes a domingo). No cuenta lo que cargó soporte.</p>
         <Columnas
           categorias={nombres}
           series={[
@@ -201,6 +215,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
           formatoEje={(n) => String(n)}
           formatoValor={(n) => String(n)}
           etiqueta="Viajes y cobros cargados por semana, últimas 8 semanas"
+          cadaEtiqueta={2}
         />
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm tabular-nums">
@@ -208,7 +223,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
               <tr>
                 <th className="py-1 pr-3 font-medium">Semana del</th>
                 <th className="py-1 pr-3 text-right font-medium">Viajes</th>
-                <th className="py-1 pr-3 text-right font-medium">Autos</th>
+                <th className="hidden py-1 pr-3 text-right font-medium sm:table-cell">Autos</th>
                 <th className="py-1 pr-3 text-right font-medium">Cobros</th>
                 <th className="py-1 text-right font-medium">Recordatorios</th>
               </tr>
@@ -218,7 +233,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
                 <tr key={semanas[i]} className="border-t border-borde">
                   <td className="py-1 pr-3">{nombres[i]}</td>
                   <td className="py-1 pr-3 text-right">{s.viajes}</td>
-                  <td className="py-1 pr-3 text-right">{s.autos}</td>
+                  <td className="hidden py-1 pr-3 text-right sm:table-cell">{s.autos}</td>
                   <td className="py-1 pr-3 text-right">{s.cobros}</td>
                   <td className="py-1 text-right">{s.recordatorios}</td>
                 </tr>
@@ -229,7 +244,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
       </Tarjeta>
 
       <p className="text-sm text-tinta-3">
-        <Link href="/plataforma" className="underline">
+        <Link href={`/plataforma?empresa=${e.id}`} className="underline">
           Actualizar
         </Link>{" "}
         · Empresa creada el {formatearFecha(e.creada)}.

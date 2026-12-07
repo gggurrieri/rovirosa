@@ -12,6 +12,7 @@ export function Columnas({
   formatoEje,
   formatoValor,
   etiqueta,
+  cadaEtiqueta = 1,
 }: {
   categorias: string[];
   series: Serie[];
@@ -19,6 +20,8 @@ export function Columnas({
   formatoValor: (n: number) => string;
   /** Descripción para lectores de pantalla. */
   etiqueta: string;
+  /** Con muchas columnas, escribir solo una de cada N etiquetas (contando desde la última) para que no se pisen en el celular. */
+  cadaEtiqueta?: number;
 }) {
   const maximo = Math.max(0, ...series.flatMap((s) => s.valores));
   const { tope, paso } = escalaLimpia(maximo);
@@ -80,9 +83,9 @@ export function Columnas({
             </div>
           </div>
           <div className="flex pt-1 text-xs text-slate-600" aria-hidden="true">
-            {categorias.map((c) => (
+            {categorias.map((c, i) => (
               <span key={c} className="flex-1 text-center">
-                {c}
+                {(ultimo - i) % cadaEtiqueta === 0 ? c : ""}
               </span>
             ))}
           </div>

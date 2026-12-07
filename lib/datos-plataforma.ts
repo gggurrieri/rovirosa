@@ -13,11 +13,15 @@ export async function soyAdminPlataforma(): Promise<boolean> {
   return data === true;
 }
 
-/** null si quien pide no administra TrakRoad. */
-export async function obtenerAdopcion(): Promise<AdopcionCruda | null> {
+/**
+ * null si quien pide no administra TrakRoad. "requiere_llave" si es admin pero entró con
+ * contraseña: el tablero cruza empresas y solo se ve habiendo entrado con Face ID.
+ */
+export async function obtenerAdopcion(): Promise<AdopcionCruda | "requiere_llave" | null> {
   const { data, error } = await (await crearClienteServidor()).rpc("adopcion_plataforma");
   if (error) fallo("el tablero de adopción", error);
   if (!data) return null;
+  if ((data as { requiere_llave?: boolean }).requiere_llave) return "requiere_llave";
   const a = data as AdopcionCruda;
   return {
     ...a,
