@@ -18,7 +18,7 @@ const RUTAS_PUBLICAS = ["/login", "/registro", "/auth/confirmar"];
 export async function actualizarSesion(request: NextRequest) {
   // Sin login ni cookies: el link del calendario (lo piden Google, el iPhone u Outlook), la
   // página "Sin conexión" (la guarda el service worker y no puede ser una redirección), el link
-  // de entrega del chofer y la constancia para el cliente (los dos abren con su token secreto).
+  // de entrega del chofer, la constancia y el recibo para el cliente (abren con su token secreto).
   const ruta = request.nextUrl.pathname;
   // El link del chofer es público: se cortan de entrada los envíos de más de 400 KB (una firma
   // pesa unos 20 KB), así nadie gasta el plan gratis mandando archivos enormes sin sesión.
@@ -28,7 +28,7 @@ export async function actualizarSesion(request: NextRequest) {
     if (!largo || !/^\d+$/.test(largo)) return new NextResponse("Falta el largo del envío", { status: 411 });
     if (Number(largo) > 400_000) return new NextResponse("Demasiado grande", { status: 413 });
   }
-  if (ruta.startsWith("/ics/") || ruta === "/sin-conexion" || ruta.startsWith("/entrega/") || ruta.startsWith("/constancia/"))
+  if (ruta.startsWith("/ics/") || ruta === "/sin-conexion" || ruta.startsWith("/entrega/") || ruta.startsWith("/constancia/") || ruta.startsWith("/recibo/"))
     return NextResponse.next();
   const { url, anonKey } = configSupabase();
   let respuesta = NextResponse.next({ request });

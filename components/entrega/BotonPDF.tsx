@@ -12,7 +12,7 @@ function esAppInstalada() {
 }
 
 /**
- * PDF de una constancia. En el navegador se abre en otra pestaña. En la app instalada, abrirlo
+ * PDF de una constancia (o de un recibo, con `url`, `archivo` y `titulo`). En el navegador se abre en otra pestaña. En la app instalada, abrirlo
  * dejaría a la persona en el PDF sin forma de volver (el iPhone no muestra barra ni botón atrás):
  * se baja y se ofrece con el menú de compartir del celular (guardar, WhatsApp, imprimir).
  */
@@ -23,16 +23,23 @@ export function BotonPDF({
   variante = "secundario",
   tamano = "normal",
   ancho = false,
+  url: urlPropia,
+  archivo: nombreArchivo,
+  titulo: tituloPropio,
 }: {
-  token: string;
+  token?: string;
   numero: number;
+  /** Otro PDF (por ejemplo, el recibo de un pago). */
+  url?: string;
+  archivo?: string;
+  titulo?: string;
   children: React.ReactNode;
   variante?: VarianteBoton;
   tamano?: TamanoBoton;
   ancho?: boolean;
 }) {
   const [estado, setEstado] = useState<"listo" | "bajando" | "error">("listo");
-  const url = `/constancia/${token}`;
+  const url = urlPropia ?? `/constancia/${token}`;
 
   async function compartir(e: React.MouseEvent<HTMLAnchorElement>) {
     if (!esAppInstalada()) return; // el link común abre otra pestaña
@@ -41,9 +48,9 @@ export function BotonPDF({
     try {
       const r = await fetch(url, { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
-      const archivo = new File([await r.blob()], `constancia-${numero}.pdf`, { type: "application/pdf" });
+      const archivo = new File([await r.blob()], nombreArchivo ?? `constancia-${numero}.pdf`, { type: "application/pdf" });
       if (navigator.canShare?.({ files: [archivo] })) {
-        await navigator.share({ files: [archivo], title: `Constancia de entrega N° ${numero}` }).catch((err: unknown) => {
+        await navigator.share({ files: [archivo], title: tituloPropio ?? `Constancia de entrega N° ${numero}` }).catch((err: unknown) => {
           if ((err as Error)?.name !== "AbortError") throw err; // cerrar el menú no es un error
         });
       } else {

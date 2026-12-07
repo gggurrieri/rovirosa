@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BotonRecibo } from "@/components/BotonRecibo";
 import { BotonRecordar } from "@/components/BotonRecordar";
 import { ChipEtapa } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
@@ -15,6 +16,8 @@ import {
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Cobros · TrakRoad" };
+
+const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const tieneMonto = (m: Record<string, number | undefined>) =>
   Object.values(m).some((v) => (v ?? 0) > 0);
@@ -35,7 +38,10 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
       <h1 className="text-2xl font-bold">Cobros</h1>
 
       {registrado && (
-        <Aviso>Pago registrado. Los saldos ya están actualizados.</Aviso>
+        <div className="flex flex-col gap-3 rounded-tarjeta bg-superficie p-4 shadow-tarjeta lg:max-w-md">
+          <Aviso>Pago registrado. Los saldos ya están actualizados.</Aviso>
+          {typeof registrado === "string" && ES_UUID.test(registrado) && <BotonRecibo pagoId={registrado} grande />}
+        </div>
       )}
       {anulado && (
         <Aviso>Pago anulado. Los saldos volvieron a como estaban.</Aviso>
@@ -231,6 +237,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
             </Link>
           )
         )}
+        {!anulado && <BotonRecibo pagoId={pago.id} />}
         {anulado ? (
           <p className="text-sm font-medium text-red-700">
             Anulado: {pago.anulado_motivo}

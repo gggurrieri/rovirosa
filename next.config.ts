@@ -17,7 +17,7 @@ const SEGURIDAD = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    // Links con token secreto (chofer y constancia): el token no viaja a ningún otro sitio.
+    // Links con token secreto (chofer, constancia y recibo): el token no viaja a ningún otro sitio.
     const sinReferer = [{ key: "Referrer-Policy", value: "no-referrer" }];
     return [
       { source: "/:path*", headers: SEGURIDAD },
@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
         headers: [...sinReferer, { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self), payment=()" }],
       },
       { source: "/constancia/:path*", headers: sinReferer },
+      { source: "/recibo/:path*", headers: sinReferer },
     ];
   },
   // Comprobantes de hasta 5 MB (más el margen del formulario). Netlify acepta hasta 6 MB.
