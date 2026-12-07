@@ -5,6 +5,14 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
+import { type Desafio, tomarDesafioAnticipado } from "@/lib/desafio-llave";
+// Las piezas de la llave que usa Supabase por dentro (signInWithPasskey), para hacerla en pasos.
+import {
+  deserializeCredentialRequestOptions,
+  getCredential,
+  serializeCredentialRequestResponse,
+  webAuthnAbortService,
+} from "@supabase/auth-js/dist/module/lib/webauthn";
 
 // El estado "bloqueado" vive en <html data-bloqueado>: lo pone el script de arriba antes de
 // mostrar la página, y este componente lo lee y lo cambia.
@@ -104,21 +112,45 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
   const desbloquear = useCallback(async () => {
     setEstado({ esperando: true, error: null });
     const supabase = crearClienteNavegador();
-    const { data, error } = await supabase.auth.signInWithPasskey();
-    if (error || !data?.user) {
-      setEstado({ esperando: false, error: mensajeErrorLlave(error) });
+    // 1. El desafío: el que se pidió apenas se abrió la app (script del <head>) o, si no hay o
+    //    está por vencer, uno nuevo.
+    let desafio = await tomarDesafioAnticipado();
+    if (!desafio) {
+      const { data, error } = await supabase.auth.passkey.startAuthentication();
+      if (error || !data) {
+        setEstado({ esperando: false, error: mensajeErrorLlave(error) });
+        return;
+      }
+      desafio = data as Desafio;
+    }
+    // 2. Face ID (o huella) firma el desafío en el equipo.
+    const { data: credencial, error: errorLlave } = await getCredential({
+      publicKey: deserializeCredentialRequestOptions(desafio.options as Parameters<typeof deserializeCredentialRequestOptions>[0]),
+      signal: webAuthnAbortService.createNewAbortSignal(),
+    });
+    if (errorLlave || !credencial) {
+      setEstado({ esperando: false, error: mensajeErrorLlave(errorLlave ?? { message: "credential" }) });
       return;
     }
-    if (data.user.id !== userId) {
-      // Llave de otra persona (equipo compartido): no se cambia de usuario sin avisar.
-      // Se cierra esa sesión y se vuelve a entrar.
-      await supabase.auth.signOut();
+    // 3. Un solo viaje al servidor: verifica la firma con Supabase, guarda la sesión y desbloquea.
+    const r = await fetch("/desbloquear/llave", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ challengeId: desafio.challenge_id, credential: serializeCredentialRequestResponse(credencial) }),
+    }).catch(() => null);
+    const cuerpo = (await r?.json().catch(() => null)) as { ok?: boolean; uid?: string; otraPersona?: boolean; error?: { name?: string; code?: string; message?: string } } | null;
+    if (r?.status === 409 || (cuerpo?.uid && cuerpo.uid !== userId)) {
+      // Llave de otra persona (equipo compartido): el servidor ya cerró esa sesión; se vuelve a entrar.
+      if (cuerpo?.uid && cuerpo.uid !== userId) await supabase.auth.signOut();
       setEstado({ esperando: false, error: "Esa llave es de otra persona. Entrá de nuevo con la tuya o con tu email y contraseña." });
       window.setTimeout(() => router.replace("/login"), 2500);
       return;
     }
-    if (!(await confirmarDesbloqueo())) {
-      setEstado({ esperando: false, error: "No se pudo desbloquear. Probá de nuevo o entrá con tu email y contraseña." });
+    if (!r?.ok || !cuerpo?.ok) {
+      setEstado({
+        esperando: false,
+        error: cuerpo?.error ? mensajeErrorLlave(cuerpo.error) : "No se pudo desbloquear. Probá de nuevo o entrá con tu email y contraseña.",
+      });
       return;
     }
     marcarUso(true);

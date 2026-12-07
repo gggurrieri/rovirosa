@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { Bloqueo } from "@/components/Bloqueo";
 import { SesionViva } from "@/components/sesion/SesionViva";
 import { scriptBloqueo } from "@/lib/bloqueo";
+import { scriptDesafio } from "@/lib/desafio-llave";
+import { configSupabase } from "@/lib/supabase/config";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { IconoCamion, IconoCobros, IconoInicio, IconoMas, IconoMetricas } from "./Iconos";
 import "./billete.css";
@@ -34,6 +36,7 @@ export default async function LayoutMuestra({ children }: { children: React.Reac
   return (
     <div className={`billete ${archivo.variable}`}>
       <script dangerouslySetInnerHTML={{ __html: scriptBloqueo(userId, perfil.bloqueo_minutos) }} />
+      <script dangerouslySetInnerHTML={{ __html: scriptDesafio(configSupabase().url, configSupabase().anonKey, true) }} />
       <div data-contenido-app className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-64">
         {/* Celular: barra de tinta arriba */}
         <header className="sticky top-0 z-10 bg-[var(--b-tinta)] px-4 pt-[env(safe-area-inset-top)] text-white lg:hidden">
