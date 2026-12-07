@@ -10,7 +10,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { mismoOrigen } from "@/lib/bloqueo";
 import { guardarCookieBloqueo } from "@/lib/bloqueo-cookie";
-import { obtenerSesion } from "@/lib/datos";
+import { minutosDeBloqueoDe } from "@/lib/datos";
+import { crearClienteServidor } from "@/lib/supabase/server";
 import { configSupabase } from "@/lib/supabase/config";
 import { esCookieDeSesion } from "@/lib/supabase/sesion-cookies";
 
@@ -49,11 +50,6 @@ export async function POST(request: Request) {
   const pedido = Pedido.safeParse(json);
   if (!pedido.success) return NextResponse.json({ error: { code: "pedido_invalido" } }, { status: 400 });
 
-  // Quién se bloqueó: sesión verificada (si el pase venció, acá se renueva). Sin sesión, al login.
-  // Así tampoco se puede usar esta ruta para mandar pedidos a Supabase sin estar adentro.
-  const { userId, perfil } = await obtenerSesion();
-  if (!userId) return NextResponse.json({ error: { code: "sin_sesion" } }, { status: 401 });
-
   // Verificar con un cliente aparte que NO guarda nada todavía: las cookies de la sesión nueva
   // quedan en espera hasta comprobar que es la misma persona.
   let enEspera: CookieNueva[] = [];
@@ -66,15 +62,36 @@ export async function POST(request: Request) {
       },
     },
   });
-  const { data, error } = await verificador.auth.passkey.verifyAuthentication({
-    challengeId: pedido.data.challengeId,
-    credential: pedido.data.credential as Parameters<typeof verificador.auth.passkey.verifyAuthentication>[0]["credential"],
-  });
+  // Quién se bloqueó (sesión verificada; si el pase venció, acá se renueva) y la firma de la llave,
+  // en paralelo: son dos idas y vueltas a Supabase que no dependen una de la otra.
+  const supabase = await crearClienteServidor();
+  const [{ data: claims }, { data, error }] = await Promise.all([
+    supabase.auth.getClaims(),
+    verificador.auth.passkey.verifyAuthentication({
+      challengeId: pedido.data.challengeId,
+      credential: pedido.data.credential as Parameters<typeof verificador.auth.passkey.verifyAuthentication>[0]["credential"],
+    }),
+  ]);
+  const userId = claims?.claims?.sub;
   const uid = data?.user?.id;
-  if (error || !uid) return NextResponse.json({ error: { code: error?.code ?? "webauthn_verification_failed" } }, { status: 401 });
+  const cerrarSesionNueva = async () => {
+    // La sesión que Supabase acaba de crear no se va a usar: que no quede abierta.
+    if (data?.session?.access_token) await verificador.auth.admin.signOut(data.session.access_token, "local").catch(() => {});
+  };
+  if (!userId) {
+    // Solo desbloquea: sin sesión abierta (se cerró en otro lado), al login.
+    await cerrarSesionNueva();
+    return NextResponse.json({ error: { code: "sin_sesion" } }, { status: 401 });
+  }
+  if (error || !uid) {
+    // Sin código (Supabase caído, sin red): es un problema pasajero, no de la llave.
+    const code = error?.code ?? "error_temporal";
+    return NextResponse.json({ error: { code } }, { status: code === "error_temporal" ? 502 : 401 });
+  }
   if (uid !== userId) {
     // Llave de otra persona (equipo compartido): no se cambia de usuario sin avisar. No se guarda
     // nada y la sesión de quien estaba sigue como estaba (bloqueada).
+    await cerrarSesionNueva();
     return NextResponse.json({ otraPersona: true }, { status: 409 });
   }
 
@@ -85,6 +102,7 @@ export async function POST(request: Request) {
   for (const c of enEspera) almacen.set(c.name, c.value, c.options);
   // …y el servidor también desbloquea, con el plazo que tiene hoy la empresa.
   const respuesta = NextResponse.json({ ok: true, uid });
-  if (perfil) guardarCookieBloqueo(respuesta, { uid, minutos: perfil.bloqueo_minutos, ts: Date.now() }, new URL(request.url).protocol === "https:");
+  const minutos = await minutosDeBloqueoDe(supabase, uid);
+  if (minutos !== null) guardarCookieBloqueo(respuesta, { uid, minutos, ts: Date.now() }, new URL(request.url).protocol === "https:");
   return respuesta;
 }

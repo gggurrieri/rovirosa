@@ -86,10 +86,10 @@ async function conFaceID(page) {
   c.ok(!(await oculto()), "Si el pedido automático no anduvo: un toque en \"Desbloquear\" y vuelve a Inicio");
   cel.off("request", anotar);
   // Más rápido: el desafío se pide apenas abre (antes de cargar la app) y se usa en el pedido
-  // automático; el toque pide uno nuevo. Verificar y desbloquear es un solo viaje al servidor.
+  // automático; si ese falla, el toque reusa el mismo (va directo a Face ID). Verificar y desbloquear es un solo viaje al servidor.
   const opciones = pedidosLlave.filter((u) => u.endsWith("/authentication/options")).length;
   c.ok(
-    opciones === 2 && pedidosLlave.filter((u) => u === "/desbloquear/llave").length === 1 && !pedidosLlave.some((u) => u.endsWith("/verify") || u.endsWith("/confirmar")),
+    opciones === 1 && pedidosLlave.filter((u) => u === "/desbloquear/llave").length === 1 && !pedidosLlave.some((u) => u.endsWith("/verify") || u.endsWith("/confirmar")),
     `El desafío se pide al abrir y se verifica en un solo viaje al servidor (${pedidosLlave.join(", ")})`,
   );
 

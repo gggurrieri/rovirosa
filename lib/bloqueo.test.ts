@@ -139,3 +139,10 @@ describe("mismoOrigen", () => {
     expect(mismoOrigen("basura", "trakroad.netlify.app")).toBe(false);
   });
 });
+
+describe("mensajeErrorLlave: problemas pasajeros", () => {
+  it("una caída de Supabase o sin señal no culpa a la llave", () => {
+    expect(mensajeErrorLlave({ code: "error_temporal" })).toBe("No se pudo conectar. Revisá la señal y probá de nuevo.");
+    expect(mensajeErrorLlave({ name: "AuthRetryableFetchError", message: "Failed to fetch" })).toBe("No se pudo conectar. Revisá la señal y probá de nuevo.");
+  });
+});

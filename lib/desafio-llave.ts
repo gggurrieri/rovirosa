@@ -34,19 +34,31 @@ export function desafioUsable(d: unknown, edadMs: number): d is Desafio {
   return typeof x.challenge_id === "string" && !!x.options && typeof x.options.challenge === "string";
 }
 
+type Ventana = { __trDesafio?: { t: number; p: Promise<unknown> } };
+
 /**
- * El desafío pedido por adelantado, si todavía sirve. Se usa una sola vez (Supabase lo borra al
- * verificar): después de tomarlo, queda vacío y el próximo intento pide uno nuevo.
+ * El desafío pedido por adelantado, si todavía sirve (si no, lo descarta). NO lo borra al
+ * tomarlo: si Face ID se cancela o el iPhone pide un toque, el toque usa el mismo y va directo a
+ * Face ID. Supabase lo gasta recién al verificar: ahí se llama a descartarDesafioAnticipado().
  */
 export async function tomarDesafioAnticipado(): Promise<Desafio | null> {
-  const w = window as unknown as { __trDesafio?: { t: number; p: Promise<unknown> } };
+  const w = window as unknown as Ventana;
   const previo = w.__trDesafio;
-  delete w.__trDesafio;
   if (!previo) return null;
   try {
     const d = await previo.p;
-    return desafioUsable(d, Date.now() - previo.t) ? d : null;
-  } catch {
-    return null;
-  }
+    if (desafioUsable(d, Date.now() - previo.t)) return d;
+  } catch {}
+  if (w.__trDesafio === previo) delete w.__trDesafio;
+  return null;
+}
+
+/** Guarda un desafío recién pedido para reusarlo si este intento no llega a verificar. */
+export function guardarDesafio(d: Desafio) {
+  (window as unknown as Ventana).__trDesafio = { t: Date.now(), p: Promise.resolve(d) };
+}
+
+/** Ya se mandó a verificar: Supabase no lo acepta dos veces. */
+export function descartarDesafioAnticipado() {
+  delete (window as unknown as Ventana).__trDesafio;
 }

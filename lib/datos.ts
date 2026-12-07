@@ -81,6 +81,14 @@ async function leerFilaPerfil(supabase: ClienteServidor, userId: string, soloAct
   return fila;
 }
 
+/** Minutos de bloqueo por inactividad de un usuario (según su rol y su empresa), o null sin perfil. */
+export async function minutosDeBloqueoDe(supabase: ClienteServidor, userId: string): Promise<number | null> {
+  const fila = await leerFilaPerfil(supabase, userId, true, true);
+  if (!fila) return null;
+  const e = empresaDe(fila.empresas);
+  return minutosBloqueo(fila.rol, { dueno: Number(e?.bloqueo_minutos_dueno ?? 5), administrativo: Number(e?.bloqueo_minutos_administrativo ?? 30) });
+}
+
 export const obtenerSesion = cache(async () => {
   // Pase vencido al armar una pantalla: no se puede renovar desde acá ("Renovando…" lo hace el
   // celular). Sin esto, la pantalla mandaría al login a alguien que sigue con sesión.
