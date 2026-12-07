@@ -74,6 +74,9 @@ async function conFaceID(page) {
   await cel.screenshot({ path: `${c.CAPTURAS}/faceid-3-bloqueo.png` });
 
   // Si la vuelve a abrir bloqueada, sigue bloqueada desde el primer instante
+  const pedidosLlave = [];
+  const anotar = (r) => /passkeys\/authentication|\/desbloquear\/(llave|confirmar)/.test(r.url()) && pedidosLlave.push(new URL(r.url()).pathname);
+  cel.on("request", anotar);
   await cel.reload();
   c.ok(await oculto(), "Al volver a abrirla, los montos están ocultos antes de cargar nada");
   await bloqueo.waitFor();
@@ -81,6 +84,14 @@ async function conFaceID(page) {
   await bloqueo.locator("button:has-text('Desbloquear')").click();
   await bloqueo.waitFor({ state: "detached" });
   c.ok(!(await oculto()), "Si el pedido automático no anduvo: un toque en \"Desbloquear\" y vuelve a Inicio");
+  cel.off("request", anotar);
+  // Más rápido: el desafío se pide apenas abre (antes de cargar la app) y se usa en el pedido
+  // automático; si ese falla, el toque reusa el mismo (va directo a Face ID). Verificar y desbloquear es un solo viaje al servidor.
+  const opciones = pedidosLlave.filter((u) => u.endsWith("/authentication/options")).length;
+  c.ok(
+    opciones === 1 && pedidosLlave.filter((u) => u === "/desbloquear/llave").length === 1 && !pedidosLlave.some((u) => u.endsWith("/verify") || u.endsWith("/confirmar")),
+    `El desafío se pide al abrir y se verifica en un solo viaje al servidor (${pedidosLlave.join(", ")})`,
+  );
 
   // 5b. Con Face ID disponible, el bloqueo pide Face ID solo y se desbloquea sin tocar nada
   await cel.evaluate(() => {

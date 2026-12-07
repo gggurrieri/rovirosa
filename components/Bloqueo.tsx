@@ -1,10 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
+import { type Desafio, descartarDesafioAnticipado, guardarDesafio, tomarDesafioAnticipado } from "@/lib/desafio-llave";
+// Las piezas de la llave que usa Supabase por dentro (signInWithPasskey), para hacerla en pasos.
+import {
+  browserSupportsWebAuthn,
+  deserializeCredentialRequestOptions,
+  getCredential,
+  serializeCredentialRequestResponse,
+  webAuthnAbortService,
+} from "@supabase/auth-js/dist/module/lib/webauthn";
 
 // El estado "bloqueado" vive en <html data-bloqueado>: lo pone el script de arriba antes de
 // mostrar la página, y este componente lo lee y lo cambia.
@@ -32,13 +40,53 @@ export const avisarLlaveAlServidor = (conLlave: boolean) =>
 /** Después de identificarse con la llave, el servidor también desbloquea (revisa que sea reciente). */
 export const confirmarDesbloqueo = () => fetch("/desbloquear/confirmar", { method: "POST" }).then((r) => r.ok).catch(() => false);
 
+const OTRA_PERSONA = "otra_persona";
+const SIN_SESION = "sin_sesion";
+
+/** "Entrar con email y contraseña": cierra la sesión, borra el bloqueo y va al login. */
+function salirAlLogin() {
+  const f = document.createElement("form");
+  f.method = "post";
+  f.action = "/desbloquear/salir";
+  document.body.appendChild(f);
+  f.submit();
+}
+
+/**
+ * Desbloquear con la llave: desafío (el pedido al abrir, o uno nuevo), Face ID y un solo viaje al
+ * servidor. Devuelve null si desbloqueó, OTRA_PERSONA, SIN_SESION, "" si se canceló, o el mensaje.
+ */
+async function desbloquearConLlave(userId: string): Promise<string | null> {
+  if (!browserSupportsWebAuthn()) return mensajeErrorLlave({ name: "NotSupportedError" });
+  let desafio = await tomarDesafioAnticipado();
+  if (!desafio) {
+    const { data, error } = await crearClienteNavegador().auth.passkey.startAuthentication();
+    if (error || !data) return mensajeErrorLlave(error?.code || error?.name ? error : { code: "error_temporal" }) ?? "";
+    desafio = data as Desafio;
+    guardarDesafio(desafio); // si se cancela Face ID, el próximo toque lo reusa
+  }
+  const { data: credencial, error: errorLlave } = await getCredential({
+    publicKey: deserializeCredentialRequestOptions(desafio.options as Parameters<typeof deserializeCredentialRequestOptions>[0]),
+    signal: webAuthnAbortService.createNewAbortSignal(),
+  });
+  if (errorLlave || !credencial) return mensajeErrorLlave(errorLlave ?? { code: "error_temporal" }) ?? "";
+  const cuerpo = JSON.stringify({ challengeId: desafio.challenge_id, credential: serializeCredentialRequestResponse(credencial) });
+  descartarDesafioAnticipado(); // Supabase no acepta el mismo desafío dos veces
+  const r = await fetch("/desbloquear/llave", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpo }).catch(() => null);
+  if (!r) return "Sin conexión. Revisá la señal y probá de nuevo.";
+  const respuesta = (await r.json().catch(() => null)) as { ok?: boolean; uid?: string; error?: { code?: string } } | null;
+  if (r.status === 409 || (respuesta?.uid && respuesta.uid !== userId)) return OTRA_PERSONA;
+  if (respuesta?.error?.code === "sin_sesion") return SIN_SESION;
+  if (r.ok && respuesta?.ok) return null;
+  return mensajeErrorLlave(respuesta?.error ?? { code: "error_temporal" }) ?? "";
+}
+
 /**
  * Pantalla de bloqueo por inactividad: tapa todo y pide Face ID (o volver a entrar con la contraseña).
  * Con `volver`, es la página /desbloquear (a donde manda el servidor): siempre bloqueada y, al
  * desbloquear, vuelve a esa dirección.
  */
 export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: number; volver?: string }) {
-  const router = useRouter();
   const { desbloqueo } = useEquipo();
   const bloqueadoEnPagina = useSyncExternalStore(escucharBloqueo, estaBloqueado, () => false);
   const bloqueado = volver !== undefined || bloqueadoEnPagina;
@@ -103,22 +151,25 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
 
   const desbloquear = useCallback(async () => {
     setEstado({ esperando: true, error: null });
-    const supabase = crearClienteNavegador();
-    const { data, error } = await supabase.auth.signInWithPasskey();
-    if (error || !data?.user) {
-      setEstado({ esperando: false, error: mensajeErrorLlave(error) });
-      return;
+    let error: string | null = null;
+    try {
+      error = await desbloquearConLlave(userId);
+    } catch {
+      // Algo inesperado (opciones raras, una extensión del navegador): que el botón vuelva a andar.
+      error = "No se pudo usar la llave de acceso. Probá de nuevo o entrá con tu email y contraseña.";
     }
-    if (data.user.id !== userId) {
-      // Llave de otra persona (equipo compartido): no se cambia de usuario sin avisar.
-      // Se cierra esa sesión y se vuelve a entrar.
-      await supabase.auth.signOut();
+    if (error === OTRA_PERSONA) {
       setEstado({ esperando: false, error: "Esa llave es de otra persona. Entrá de nuevo con la tuya o con tu email y contraseña." });
-      window.setTimeout(() => router.replace("/login"), 2500);
+      // A entrar de nuevo: cierra la sesión de quien estaba y va al login (sin Face ID automático).
+      window.setTimeout(() => salirAlLogin(), 2500);
       return;
     }
-    if (!(await confirmarDesbloqueo())) {
-      setEstado({ esperando: false, error: "No se pudo desbloquear. Probá de nuevo o entrá con tu email y contraseña." });
+    if (error === SIN_SESION) {
+      window.location.replace("/login"); // la sesión se cerró en otro lado: entrar de nuevo
+      return;
+    }
+    if (error !== null) {
+      setEstado({ esperando: false, error: error || null }); // "" = cancelado: sin mensaje
       return;
     }
     marcarUso(true);
@@ -128,7 +179,7 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
       return;
     }
     desbloquearPagina();
-  }, [userId, marcarUso, router, volver]);
+  }, [userId, marcarUso, volver]);
 
   // Apenas aparece el bloqueo (con la app a la vista), se pide Face ID solo, como en las apps de
   // los bancos. Si el iPhone exige un toque antes, falla en silencio y queda el botón.

@@ -3,6 +3,8 @@ import { Bloqueo } from "@/components/Bloqueo";
 import { OfertaLlave } from "@/components/OfertaLlave";
 import { MenuLateral } from "@/components/MenuLateral";
 import { scriptBloqueo } from "@/lib/bloqueo";
+import { scriptDesafio } from "@/lib/desafio-llave";
+import { configSupabase } from "@/lib/supabase/config";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { exigirApp } from "@/lib/guardia";
 import { SesionViva } from "@/components/sesion/SesionViva";
@@ -28,6 +30,10 @@ export default async function LayoutAutenticado({
             __html: scriptBloqueo(userId, perfil.bloqueo_minutos),
           }}
         />
+      )}
+      {perfil && (
+        // Si quedó bloqueada, pide ya el desafío de la llave (Face ID sale antes).
+        <script dangerouslySetInnerHTML={{ __html: scriptDesafio(configSupabase().url, configSupabase().anonKey, true) }} />
       )}
       <div
         data-contenido-app

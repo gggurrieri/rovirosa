@@ -53,6 +53,7 @@ export function mensajeErrorLlave(error: { name?: string; code?: string; message
   if (/InvalidStateError|ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED/i.test(texto)) return "Este equipo ya tiene una llave tuya. Ya podés entrar con ella.";
   if (/not support|NotSupportedError/i.test(texto)) return "Este equipo no permite entrar con llave de acceso. Entrá con tu email y contraseña.";
   if (/webauthn_challenge_expired/i.test(texto)) return "Tardó demasiado. Probá de nuevo.";
+  if (/error_temporal|fetch|network|Failed to fetch|5\d\d/i.test(texto)) return "No se pudo conectar. Revisá la señal y probá de nuevo.";
   if (/webauthn_verification_failed|not_found|credential/i.test(texto))
     return "No reconocimos la llave de este equipo. Entrá con tu email y contraseña y volvé a activar Face ID.";
   return "No se pudo usar la llave de acceso. Probá de nuevo o entrá con tu email y contraseña.";

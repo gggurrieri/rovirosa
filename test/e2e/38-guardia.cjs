@@ -157,7 +157,17 @@ async function vencerSesion(ctx) {
   await pc.waitForURL(/\/desbloquear/, { timeout: 15000 });
   c.ok(c.sql("select count(*) from public.costos_fijos where nombre = 'Prueba bloqueada'") === "0", "Bloqueada, una acción (cargar un costo fijo) no se ejecuta y lleva a Face ID");
 
-  // 6. El link del chofer sigue limitando el tamaño de lo que se manda (proxy chico, solo ahí)
+  // 6. Desbloquear con la llave (/desbloquear/llave) es solo para quien ya está adentro, desde la app
+  const cuerpoLlave = JSON.stringify({ challengeId: "x", credential: { id: "a", rawId: "a", type: "public-key", response: { clientDataJSON: "a", authenticatorData: "a", signature: "a" } } });
+  const sinOrigen = await anonima.request.post(`${c.APP}/desbloquear/llave`, { headers: { "content-type": "application/json" }, data: cuerpoLlave });
+  const textoPlano = await anonima.request.post(`${c.APP}/desbloquear/llave`, { headers: { origin: c.APP, "content-type": "text/plain" }, data: cuerpoLlave });
+  const sinSesion = await anonima.request.post(`${c.APP}/desbloquear/llave`, { headers: { origin: c.APP, "content-type": "application/json" }, data: cuerpoLlave });
+  c.ok(
+    sinOrigen.status() === 403 && textoPlano.status() === 415 && sinSesion.status() === 401 && (await sinSesion.json()).error.code === "sin_sesion",
+    `Desbloquear con llave: sin origen 403, formulario de otro sitio 415, sin sesión 401 (${sinOrigen.status()}, ${textoPlano.status()}, ${sinSesion.status()})`,
+  );
+
+  // 7. El link del chofer sigue limitando el tamaño de lo que se manda (proxy chico, solo ahí)
   const grande = await anonima.request.post(`${c.APP}/entrega/token-cualquiera`, { data: "x".repeat(500_000), headers: { "content-type": "text/plain" } });
   c.ok(grande.status() === 413, "El link del chofer rechaza envíos de más de 400 KB");
 
