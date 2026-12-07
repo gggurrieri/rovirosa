@@ -86,9 +86,7 @@ do $$ begin
   perform pg_temp.espera_error($q$insert into public.aplicaciones_pago (pago_id, item_id, monto_centavos)
     select 'bbbbbbbb-0000-4000-8000-000000000002', id, saldo_centavos from t_item$q$, 'Se cobraría más que el precio del ítem', '7b');
   perform pg_temp.espera_error($q$insert into public.aplicaciones_pago (pago_id, item_id, monto_centavos)
-    select 'bbbbbbbb-0000-4000-8000-000000000001',
-           (select v.id from public.v_items_saldo v where v.estado_cobro = 'pendiente' and v.id <> t_item.id limit 1), saldo_centavos
-    from t_item$q$, 'Se aplicaría más que el monto del pago', '7c');
+    select 'bbbbbbbb-0000-4000-8000-000000000001', id, saldo_centavos from t_item$q$, 'Se aplicaría más que el monto del pago', '7c');
   raise notice 'OK 7: pago parcial deja el ítem en parcial; cobrar o aplicar de más se rechaza';
 end $$;
 

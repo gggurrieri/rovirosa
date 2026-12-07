@@ -38,6 +38,9 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Gastos</h1>
         <div className="flex flex-wrap items-center gap-2">
+        <Link href="/gastos/costos-fijos" className="flex h-11 items-center rounded-lg border border-borde-campo bg-white px-4 text-base font-medium text-slate-800">
+          📌 Costos fijos
+        </Link>
         <Link href="/gastos/cotizaciones" className="flex h-11 items-center rounded-lg border border-borde-campo bg-white px-4 text-base font-medium text-slate-800">
           💱 Cotizaciones
         </Link>

@@ -210,6 +210,27 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 - **Dónde se ve:** tarjeta "Ganancia del viaje" en cada viaje y sección **Ganancia** en Métricas (por mes con el mantenimiento descontado, por unidad y los viajes que menos dejaron). La ven el dueño y la administración.
 - No mira si ya se cobró (eso es Cobros). Todavía no está en la grilla de Viajes ni en la exportación.
 
+## Recibo de pago en PDF
+
+- **Dónde:** al registrar un pago aparece **Mandar recibo por WhatsApp** (un toque) y **Ver recibo (PDF)**. Los mismos botones están en cada pago de **Cobros**. Solo dueño y administración.
+- **Qué dice:** empresa y CUIT, **Recibo N° 0001** (correlativo por empresa), fecha del pago, "Recibimos de X la suma de $ … (pesos … en letras) en efectivo / por transferencia / con cheque", a qué viajes y autos se aplicó, lo que queda a favor y el total. Pesos o dólares.
+- **No es factura:** el pie dice "Documento no válido como factura". La factura electrónica sigue saliendo por ARCA.
+- **El número** se asigna la primera vez que se manda o se abre (así no quedan huecos) y no cambia nunca: mandarlo otra vez usa el mismo número y el mismo link.
+- **Foto fija:** el contenido queda guardado al emitirse; si después se aplica lo que estaba a favor, ese recibo no cambia. De los viajes que todavía no se entregaron no muestra origen ni destino (el link se puede reenviar).
+- **Regla nueva en la base:** un pago solo se aplica a autos del mismo cliente (la pantalla ya lo hacía).
+- **El cliente** abre el PDF con un link secreto, sin iniciar sesión. Muestra solo lo que el cliente ya sabe (no notas, titular ni datos internos), no se guarda en caché ni lo indexan los buscadores.
+- **Sin WhatsApp cargado:** avisa, ofrece **Cargar el WhatsApp** en la ficha del cliente, y el PDF se puede bajar igual para mandarlo por otro lado. No se numera un recibo que no salió.
+- **Pago anulado:** ya no ofrece el recibo; si se había mandado, el link sigue abriendo y el PDF sale marcado **ANULADO**.
+
+## Costos fijos mensuales
+
+- **Dónde:** Gastos → **Costos fijos** (también desde Configuración). Dueño y administración.
+- **Qué se carga:** seguro, patente, GPS, contador, cochera o lo que sea: nombre, monto, pesos o dólares, **por mes o por año** (el anual se reparte en 12), de una unidad o de toda la empresa, y desde qué mes.
+- **Cambiar monto:** el nuevo vale desde el mes que elijas; los meses anteriores quedan como estaban (la base guarda la historia). Si se elige el mismo mes en que empezó, es una corrección.
+- **Dar de baja:** cuenta hasta el mes elegido (incluido). **Anular** (cargado por error, con motivo): deja de contar en todos los meses; anular un aumento vuelve al monto anterior. Nada se borra.
+- **Métricas → Ganancia:** precio − gastos del viaje − chofer − mantenimiento − **costos fijos del mes**. Cada costo cuenta el mes entero. Los dólares van a la cotización de hoy; sin cotización no se suman y la ganancia queda provisoria. "Por unidad" sigue sin costos fijos.
+- No controla si la cuota se pagó (no es "cuentas a pagar").
+
 ## Fotos y ubicación al retirar y entregar
 
 - **El chofer**, con su link: en **📸 Retiro**, toca **Retirar** en cada auto y la app lo guía: frente → lateral izquierdo → trasera → lateral derecho → tablero (km y luces de aviso), más daños con una nota. **Frente, trasera y tablero son obligatorias**; los laterales se pueden saltear. Al confirmar se guardan la hora y la ubicación del celular. En **Entregar con firma** saca las mismas fotos antes de la firma.

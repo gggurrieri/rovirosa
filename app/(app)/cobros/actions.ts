@@ -6,7 +6,10 @@ import { parsearPlata, validarAplicaciones } from "@/lib/cobros";
 import { comprobanteDelFormulario, subirComprobante } from "@/lib/comprobante-servidor";
 import { obtenerSesion } from "@/lib/datos";
 import { existePago, obtenerPendientes } from "@/lib/datos-cobros";
-import { hoyEnArgentina } from "@/lib/formato";
+import { hoyEnArgentina, type Moneda } from "@/lib/formato";
+import { mensajeRecibo } from "@/lib/recibos";
+import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
+import { urlBase } from "@/lib/url-base";
 import { mensajeDeBase } from "@/lib/errores";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -130,4 +133,36 @@ export async function adjuntarComprobante(_anterior: EstadoFormulario, formData:
   if (error) return { error: mensajeDeBase(error) };
 
   redirect(`/cobros?comprobante=${validacion.data.id}`);
+}
+
+export type EstadoRecibo = { error: string | null; clienteId?: string };
+
+/** "Mandar recibo por WhatsApp": emite el recibo (si no tenía) y abre WhatsApp con el link listo. */
+export async function mandarRecibo(_anterior: EstadoRecibo, formData: FormData): Promise<EstadoRecibo> {
+  const id = z.guid().safeParse(formData.get("pago_id"));
+  if (!id.success) return { error: "No se encontró el pago." };
+  const supabase = await crearClienteServidor();
+
+  // El número se revisa ANTES de emitir: si no sirve, no se numera un recibo que nadie recibió.
+  const { data: pago, error: errorPago } = await supabase.from("pagos").select("cliente_id, clientes(whatsapp)").eq("id", id.data).maybeSingle();
+  if (errorPago || !pago) return { error: "No se encontró el pago." };
+  const whatsapp = (pago.clientes as unknown as { whatsapp: string | null } | null)?.whatsapp ?? "";
+  const numero = normalizarWhatsApp(whatsapp);
+  if (!numero) return { error: "Falta el WhatsApp del cliente (o no es válido). Podés bajar el PDF y mandarlo por otro lado.", clienteId: pago.cliente_id };
+
+  const emitido = await supabase.rpc("emitir_recibo", { p_pago_id: id.data });
+  if (emitido.error) return { error: mensajeDeBase(emitido.error) };
+  const token = (emitido.data as { token: string }).token;
+  const { data: recibo, error } = await supabase.rpc("recibo_publico", { p_token: token });
+  if (error || !recibo) return { error: "No se pudo armar el recibo. Probá de nuevo." };
+  const r = recibo as { numero: number; empresa: string; cliente: string; monto_centavos: number; moneda: Moneda };
+  const texto = mensajeRecibo({
+    cliente: r.cliente,
+    empresa: r.empresa,
+    numero: Number(r.numero),
+    montoCentavos: Number(r.monto_centavos),
+    moneda: r.moneda,
+    link: `${await urlBase()}/recibo/${token}`,
+  });
+  redirect(linkWhatsAppA(numero, texto));
 }

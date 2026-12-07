@@ -27,6 +27,7 @@ export default async function Configuracion() {
       </GrupoMenu>
       <GrupoMenu titulo="Empresa y cobros">
         <ItemMenu href="/configuracion/empresa" icono="🏢" titulo="Empresa" detalle={`${empresa.nombre} · vence a los ${empresa.dias_vencimiento} días`} />
+        <ItemMenu href="/gastos/costos-fijos" icono="📌" titulo="Costos fijos" detalle="Seguro, patente, GPS, contador · se descuentan de la ganancia" />
         {perfil?.rol === "dueno" && <ItemMenu href="/mas/datos-cobro" icono="💳" titulo="Datos para cobrar" detalle="Alias, CBU, mensajes y plazos" />}
       </GrupoMenu>
     </div>

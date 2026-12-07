@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { costosDelMes } from "@/lib/costos-fijos";
+import { leerCostosFijos } from "@/lib/datos-costos-fijos";
 import { ajustesGanancia, gananciaDeViajes, mantenimientosDelPeriodo } from "@/lib/datos-ganancia";
 import { formatearPlata } from "@/lib/formato";
 import { formatearMargen, gananciaPorMes, menosRentables, porUnidad, textoCostoChofer } from "@/lib/ganancia";
@@ -11,13 +13,17 @@ const finDeMes = (mes: string) => {
 const plata = (n: number) => formatearPlata(n);
 const conSigno = (n: number) => <span className={n < 0 ? "text-red-700" : ""}>{formatearPlata(n)}</span>;
 
-/** Ganancia real: por mes (con mantenimiento), por unidad y los viajes que menos dejaron. */
+/** Ganancia real: por mes (con mantenimiento y costos fijos), por unidad y los viajes que menos dejaron. */
 export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: boolean }) {
   const desde = `${meses[0]}-01`;
   const hasta = finDeMes(meses[meses.length - 1]);
   const ajustes = await ajustesGanancia();
-  const [filas, mantenimientos] = await Promise.all([gananciaDeViajes({ desde, hasta }, ajustes), mantenimientosDelPeriodo(desde, hasta)]);
-  const porMes = gananciaPorMes(filas, mantenimientos, meses);
+  const [filas, mantenimientos, costosFijos] = await Promise.all([
+    gananciaDeViajes({ desde, hasta }, ajustes),
+    mantenimientosDelPeriodo(desde, hasta),
+    leerCostosFijos(),
+  ]);
+  const porMes = gananciaPorMes(filas, mantenimientos, meses, (mes) => costosDelMes(costosFijos, mes, ajustes.cotizacionUsd));
   const actual = porMes[porMes.length - 1];
   const delMes = filas.filter((f) => f.fecha_salida.slice(0, 7) === actual.mes);
   const unidades = porUnidad(delMes);
@@ -29,14 +35,14 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
       <div>
         <h2 className="text-xl font-bold">Ganancia</h2>
         <p className="text-base text-slate-600">
-          Precio de los autos − gastos del viaje − chofer − mantenimiento. Los viajes cuentan en el mes en que salieron.
+          Precio de los autos − gastos del viaje − chofer − mantenimiento − costos fijos. Los viajes cuentan en el mes en que salieron.
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <div className="col-span-2 min-w-0 rounded-2xl bg-white p-4 shadow-sm lg:col-span-2">
           <p className="text-sm font-medium text-slate-600">
-            {actual.provisorios > 0 ? "Ganancia provisoria" : "Ganancia"} de {mesTexto}
+            {actual.provisorios > 0 || actual.costos_fijos_sin_cotizacion > 0 ? "Ganancia provisoria" : "Ganancia"} de {mesTexto}
           </p>
           <p className={`mt-1 text-3xl font-bold wrap-anywhere tabular-nums ${actual.ganancia < 0 ? "text-red-700" : ""}`}>{plata(actual.ganancia)}</p>
           <p className="mt-1 text-sm text-slate-600">
@@ -50,9 +56,28 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
               puede cambiar.
             </p>
           )}
+          {actual.costos_fijos_sin_cotizacion > 0 && (
+            <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+              ⚠️ Hay costos fijos en dólares sin sumar porque falta la{" "}
+              <Link href="/gastos/cotizaciones" className="underline underline-offset-4">
+                cotización del dólar
+              </Link>
+              .
+            </p>
+          )}
+          {costosFijos.length === 0 && (
+            <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-medium text-sky-900">
+              Falta descontar los costos fijos (seguro, patente, GPS…).{" "}
+              <Link href="/gastos/costos-fijos" className="inline-flex min-h-toque items-center underline underline-offset-4">
+                Cargá tus costos fijos
+              </Link>{" "}
+              para ver la ganancia real.
+            </p>
+          )}
         </div>
         <Dato titulo="Gastos de viaje" valor={plata(actual.gastos)} nota={`Chofer: ${plata(actual.chofer)}`} />
         <Dato titulo="Mantenimiento" valor={plata(actual.mantenimiento)} nota="Service, cubiertas y demás del mes" />
+        <Dato titulo="Costos fijos" valor={plata(actual.costos_fijos)} nota="Seguro, patente y demás del mes" href="/gastos/costos-fijos" className="col-span-2 lg:col-span-1" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
@@ -73,10 +98,10 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
                   <tr key={m.mes} className="border-t border-slate-100">
                     <td className="py-2 capitalize">
                       {nombreMes(m.mes)}
-                      {m.provisorios > 0 && <span title="Con datos incompletos"> *</span>}
+                      {(m.provisorios > 0 || m.costos_fijos_sin_cotizacion > 0) && <span title="Con datos incompletos"> *</span>}
                     </td>
                     <td className="py-2 text-right">{plata(m.ingresos)}</td>
-                    <td className="py-2 text-right">{plata(m.gastos + m.chofer + m.mantenimiento)}</td>
+                    <td className="py-2 text-right">{plata(m.gastos + m.chofer + m.mantenimiento + m.costos_fijos)}</td>
                     <td className="py-2 text-right font-semibold">{conSigno(m.ganancia)}</td>
                     <td className="py-2 text-right">{formatearMargen(m.margen)}</td>
                   </tr>
@@ -84,10 +109,12 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
               </tbody>
             </table>
           </div>
-          {porMes.some((m) => m.provisorios > 0) && <p className="text-xs text-slate-600">* Provisoria: hay viajes con datos incompletos.</p>}
+          {porMes.some((m) => m.provisorios > 0 || m.costos_fijos_sin_cotizacion > 0) && (
+            <p className="text-xs text-slate-600">* Provisoria: hay viajes con datos incompletos o costos en dólares sin cotización.</p>
+          )}
         </Tarjeta>
 
-        <Tarjeta titulo={`Por unidad en ${mesTexto}`} ayuda="Ganancia de los viajes de cada unidad (sin mantenimiento).">
+        <Tarjeta titulo={`Por unidad en ${mesTexto}`} ayuda="Ganancia de los viajes de cada unidad (sin mantenimiento ni costos fijos).">
           {unidades.length === 0 ? (
             <p className="text-base text-slate-600">Sin viajes este mes.</p>
           ) : (
@@ -148,6 +175,12 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
                 </>
               )}
             </li>
+            <li>
+              Costos fijos: seguro, patente y demás, en el mes que corresponden (los anuales, repartidos en 12) ·{" "}
+              <Link href="/gastos/costos-fijos" className="py-3 font-medium text-sky-700 underline underline-offset-4">
+                Ver
+              </Link>
+            </li>
             <li>No mira si ya se cobró: eso está en Cobros.</li>
           </ul>
         </Tarjeta>
@@ -156,13 +189,20 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
   );
 }
 
-function Dato({ titulo, valor, nota }: { titulo: string; valor: string; nota?: string }) {
-  return (
-    <div className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">
+function Dato({ titulo, valor, nota, href, className = "" }: { titulo: string; valor: string; nota?: string; href?: string; className?: string }) {
+  const contenido = (
+    <>
       <p className="text-sm font-medium text-slate-600">{titulo}</p>
       <p className="mt-1 text-xl font-bold wrap-anywhere tabular-nums">{valor}</p>
       {nota && <p className="mt-1 text-xs text-slate-600">{nota}</p>}
-    </div>
+    </>
+  );
+  return href ? (
+    <Link href={href} className={`block min-w-0 rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50 ${className}`}>
+      {contenido}
+    </Link>
+  ) : (
+    <div className={`min-w-0 rounded-2xl bg-white p-4 shadow-sm ${className}`}>{contenido}</div>
   );
 }
 

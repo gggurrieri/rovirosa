@@ -121,8 +121,7 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
     marcarUso(true);
     setEstado({ esperando: false, error: null });
     if (volver !== undefined) {
-      router.replace(volver);
-      router.refresh();
+      window.location.replace(volver); // una sola carga (volver ya viene validado: siempre una ruta propia)
       return;
     }
     desbloquearPagina();

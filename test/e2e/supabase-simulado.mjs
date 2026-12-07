@@ -62,6 +62,17 @@ function traducir(tabla, params) {
   return { sql, valores };
 }
 
+/** Nombre de parámetro → tipo, de una función de public (para no confundir una lista vacía). */
+async function tiposDeParametros(funcion) {
+  const { rows } = await pool.query(
+    `select a.nombre, format_type(a.tipo, null) as tipo
+       from pg_proc p, unnest(p.proargnames, p.proargtypes::oid[]) as a(nombre, tipo)
+      where p.proname = $1 and p.pronamespace = 'public'::regnamespace`,
+    [funcion],
+  );
+  return Object.fromEntries(rows.map((r) => [r.nombre, r.tipo]));
+}
+
 async function comoUsuario(sub, fn) {
   const c = await pool.connect();
   try {
@@ -322,8 +333,11 @@ http.createServer(async (req, res) => {
       const args = await cuerpo(req);
       const claves = Object.keys(args);
       // Listas de textos (por ejemplo, uuid[]) van como arreglo de Postgres; el resto de los objetos, como jsonb.
+      // Una lista vacía es ambigua: se mira el tipo del parámetro (jsonb → '[]', si no '{}').
+      const tipos = claves.some((k) => Array.isArray(args[k]) && args[k].length === 0) ? await tiposDeParametros(rpc[1]) : {};
       const valores = claves.map((k) => {
         const v = args[k];
+        if (Array.isArray(v) && v.length === 0 && tipos[k] === "jsonb") return "[]";
         if (Array.isArray(v) && v.every((x) => typeof x === "string")) return v;
         return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
       });

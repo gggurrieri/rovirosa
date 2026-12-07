@@ -18,7 +18,7 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
       )}
       <BotonLlave automatico={!salida} />
       <FormularioLogin />
-      <Link href="/registro" className="mt-8 text-center text-base font-medium text-sky-700">
+      <Link href="/registro" prefetch={false} className="mt-8 text-center text-base font-medium text-sky-700">
         ¿Te invitaron? Creá tu usuario
       </Link>
     </main>

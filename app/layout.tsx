@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   title: "TrakRoad",
   description: "Viajes y cobros de transporte de autos",
   applicationName: "TrakRoad",
+  // Archivo fijo en public/: lo entrega la red de Netlify al instante, sin despertar el servidor.
+  manifest: "/manifest.webmanifest",
   // En el iPhone, "Agregar a inicio" la abre a pantalla completa con este nombre.
   appleWebApp: { capable: true, title: "TrakRoad", statusBarStyle: "default" },
 };
