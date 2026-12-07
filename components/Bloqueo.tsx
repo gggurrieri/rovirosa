@@ -138,12 +138,15 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ challengeId: desafio.challenge_id, credential: serializeCredentialRequestResponse(credencial) }),
     }).catch(() => null);
-    const cuerpo = (await r?.json().catch(() => null)) as { ok?: boolean; uid?: string; otraPersona?: boolean; error?: { name?: string; code?: string; message?: string } } | null;
+    const cuerpo = (await r?.json().catch(() => null)) as { ok?: boolean; uid?: string; otraPersona?: boolean; error?: { code?: string } } | null;
     if (r?.status === 409 || (cuerpo?.uid && cuerpo.uid !== userId)) {
-      // Llave de otra persona (equipo compartido): el servidor ya cerró esa sesión; se vuelve a entrar.
-      if (cuerpo?.uid && cuerpo.uid !== userId) await supabase.auth.signOut();
+      // Llave de otra persona (equipo compartido): el servidor no guardó nada; se vuelve a entrar.
       setEstado({ esperando: false, error: "Esa llave es de otra persona. Entrá de nuevo con la tuya o con tu email y contraseña." });
       window.setTimeout(() => router.replace("/login"), 2500);
+      return;
+    }
+    if (cuerpo?.error?.code === "sin_sesion") {
+      window.location.replace("/login"); // la sesión se cerró en otro lado: entrar de nuevo
       return;
     }
     if (!r?.ok || !cuerpo?.ok) {
