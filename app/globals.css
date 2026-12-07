@@ -113,3 +113,19 @@ html[data-oculta] [data-contenido-app] {
     opacity: 1;
   }
 }
+
+/*
+ * Fechas en iPhone: Safari le da al campo de fecha un ancho propio y lo centra, y se sale
+ * de la tarjeta. Así ocupa el ancho de los demás campos, con el texto a la izquierda.
+ */
+@layer base {
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+  }
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}

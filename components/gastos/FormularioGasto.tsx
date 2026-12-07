@@ -204,14 +204,17 @@ export function FormularioGasto({
       {moneda !== "ARS" && <p className="-mt-2 text-sm text-tinta-3">La oficina lo pasa a pesos con la cotización del día.</p>}
 
       {tipo === "combustible" && (
-        <div className="grid grid-cols-2 gap-3">
-          <Campo etiqueta="Litros (opcional)">
-            {(a) => <input {...a} inputMode="decimal" autoComplete="off" value={f.litros} onChange={(e) => cambiar("litros", e.target.value)} placeholder="210,5" className={estiloCampo} />}
-          </Campo>
-          <Campo etiqueta="Km del tablero (opcional)">
-            {(a) => <input {...a} inputMode="numeric" autoComplete="off" value={f.km} onChange={(e) => cambiar("km", e.target.value)} placeholder="154.320" className={estiloCampo} />}
-          </Campo>
-        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm text-tinta-3">Opcionales: sirven para controlar el consumo del camión.</legend>
+          <div className="grid grid-cols-2 items-end gap-3">
+            <Campo etiqueta="Litros">
+              {(a) => <input {...a} inputMode="decimal" autoComplete="off" value={f.litros} onChange={(e) => cambiar("litros", e.target.value)} placeholder="Ej.: 210,5" className={estiloCampo} />}
+            </Campo>
+            <Campo etiqueta="Km del tablero">
+              {(a) => <input {...a} inputMode="numeric" autoComplete="off" value={f.km} onChange={(e) => cambiar("km", e.target.value)} placeholder="Ej.: 154.320" className={estiloCampo} />}
+            </Campo>
+          </div>
+        </fieldset>
       )}
 
       <Campo etiqueta="Fecha">

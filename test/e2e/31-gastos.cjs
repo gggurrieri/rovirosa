@@ -30,8 +30,8 @@ const gastos = (where = "true") => c.sql(`select count(*) from public.gastos whe
   await seccion.locator("button:has-text('Cargar gasto')").click();
   await seccion.locator("label:has-text('Combustible')").click();
   await seccion.getByLabel("Monto").fill("185000");
-  await seccion.getByLabel("Litros (opcional)").fill("210,5");
-  await seccion.getByLabel("Km del tablero (opcional)").fill("154.320");
+  await seccion.getByLabel("Litros", { exact: true }).fill("210,5");
+  await seccion.getByLabel("Km del tablero", { exact: true }).fill("154.320");
   await seccion.locator("input[aria-label='Foto del ticket']").setInputFiles({ name: "ticket.jpg", mimeType: "image/jpeg", buffer: jpeg });
   await seccion.locator("img[alt='Foto del ticket']").waitFor();
   await chofer.screenshot({ path: `${c.CAPTURAS}/gastos-1-chofer-form.png`, fullPage: true });
