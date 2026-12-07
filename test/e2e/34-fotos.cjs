@@ -112,7 +112,10 @@ async function firmar(page, grupo) {
   await cel.context().setOffline(false);
   await cel.evaluate(() => window.dispatchEvent(new Event("online")));
   await cel.waitForFunction(() => !document.body.innerText.includes("Sin señal: se manda sola"), null, { timeout: 30000 });
-  c.ok(fotos(`item_id = '${I2}' and subida_en is not null`) === "1", "Al volver la señal, la foto se manda sola (sin duplicarse)");
+  // El aviso se va apenas arranca el reenvío: esperar a que la base tenga la foto confirmada (hasta 30 s)
+  for (let i = 0; i < 60 && fotos(`item_id = '${I2}' and subida_en is not null`) === "0"; i++) await cel.waitForTimeout(500);
+  await cel.waitForTimeout(1000); // margen por si llegara una copia
+  c.ok(fotos(`item_id = '${I2}' and subida_en is not null`) === "1" && fotos(`item_id = '${I2}'`) === "1", "Al volver la señal, la foto se manda sola (sin duplicarse)");
   await retiro.locator("button:has-text('Saltear')").click();
   await subir(retiro, "Trasera", nombre2);
   await retiro.locator("button:has-text('Saltear')").click();

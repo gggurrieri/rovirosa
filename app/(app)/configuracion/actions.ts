@@ -8,6 +8,7 @@ import { parsearCSVTarifas } from "@/lib/configuracion";
 import { obtenerSesion } from "@/lib/datos";
 import { calcularDistancia, type Conocidos, coordenadasValidas, type ResultadoDistancia } from "@/lib/distancias";
 import { configORS } from "@/lib/ors";
+import { esModoChofer, parsearPorcentaje, validarCostoChofer } from "@/lib/ganancia";
 import { mensajeDeBase } from "@/lib/errores";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -192,4 +193,25 @@ export async function calcularKm(origen: string, destino: string, conocidos: Con
     origen: coordenadasValidas(conocidos?.origen) ? conocidos.origen : null,
     destino: coordenadasValidas(conocidos?.destino) ? conocidos.destino : null,
   });
+}
+
+/** Cómo se le paga al chofer, para la ganancia por viaje (solo el dueño; la base lo vuelve a validar). */
+export async function guardarCostoChofer(modo: string, texto: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (await noEsDueno()) return { ok: false, ...SOLO_DUENO };
+  if (!esModoChofer(modo)) return { ok: false, error: "Elegí una forma de pago del chofer." };
+  let valor = 0;
+  if (modo === "porcentaje") {
+    const p = parsearPorcentaje(texto);
+    if (!p.ok) return p;
+    valor = p.valor;
+  } else if (modo !== "ninguno") {
+    const p = parsearPlata(texto);
+    if (!p.ok) return p;
+    valor = p.centavos;
+  }
+  const error = validarCostoChofer({ modo, valor });
+  if (error) return { ok: false, error };
+  const supabase = await crearClienteServidor();
+  const r = await supabase.rpc("guardar_costo_chofer", { p_modo: modo, p_valor: valor });
+  return r.error ? { ok: false, error: mensajeDeBase(r.error) } : { ok: true };
 }

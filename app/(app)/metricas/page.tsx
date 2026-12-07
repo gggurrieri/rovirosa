@@ -3,9 +3,11 @@ import Link from "next/link";
 import { BarrasHorizontales } from "@/components/graficos/BarrasHorizontales";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Linea } from "@/components/graficos/Linea";
+import { obtenerSesion } from "@/lib/datos";
 import { obtenerMetricas } from "@/lib/datos-metricas";
 import { formatearPlata } from "@/lib/formato";
 import { formatearPlataCorta, NOMBRE_TRAMO, nombreMes } from "@/lib/metricas";
+import { Ganancia } from "./Ganancia";
 
 export const metadata: Metadata = { title: "Métricas · TrakRoad" };
 
@@ -22,7 +24,7 @@ const largo = (n: number) => formatearPlata(n);
 const corto = (n: number) => formatearPlataCorta(n);
 
 export default async function Metricas() {
-  const m = await obtenerMetricas(6);
+  const [m, { perfil }] = await Promise.all([obtenerMetricas(6), obtenerSesion()]);
   const meses = m.meses.map((x) => nombreMes(x.mes));
   const actual = m.meses[m.meses.length - 1];
   const sinDatos = m.meses.every((x) => ars(x.facturado) === 0 && ars(x.cobrado) === 0) && ars(m.por_cobrar) === 0;
@@ -32,7 +34,7 @@ export default async function Metricas() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-2xl font-bold">Métricas</h1>
-        <p className="text-base text-slate-600">Cobranza de los últimos 6 meses, en pesos.</p>
+        <p className="text-base text-slate-600">Cobranza y ganancia de los últimos 6 meses, en pesos.</p>
       </div>
 
       {sinDatos ? (
@@ -135,6 +137,8 @@ export default async function Metricas() {
           </div>
         </>
       )}
+      <Ganancia meses={m.meses.map((x) => x.mes)} esDueno={perfil?.rol === "dueno"} />
+
       <Link href="/" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario lg:hidden">
         ← Inicio
       </Link>
