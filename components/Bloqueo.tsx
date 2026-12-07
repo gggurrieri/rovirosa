@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
+import { Girando } from "@/components/sesion/Girando";
 import { type Desafio, descartarDesafioAnticipado, guardarDesafio, tomarDesafioAnticipado } from "@/lib/desafio-llave";
 // Las piezas de la llave que usa Supabase por dentro (signInWithPasskey), para hacerla en pasos.
 import {
@@ -56,7 +57,7 @@ function salirAlLogin() {
  * Desbloquear con la llave: desafío (el pedido al abrir, o uno nuevo), Face ID y un solo viaje al
  * servidor. Devuelve null si desbloqueó, OTRA_PERSONA, SIN_SESION, "" si se canceló, o el mensaje.
  */
-async function desbloquearConLlave(userId: string): Promise<string | null> {
+async function desbloquearConLlave(userId: string, alFirmar: () => void): Promise<string | null> {
   if (!browserSupportsWebAuthn()) return mensajeErrorLlave({ name: "NotSupportedError" });
   let desafio = await tomarDesafioAnticipado();
   if (!desafio) {
@@ -70,6 +71,7 @@ async function desbloquearConLlave(userId: string): Promise<string | null> {
     signal: webAuthnAbortService.createNewAbortSignal(),
   });
   if (errorLlave || !credencial) return mensajeErrorLlave(errorLlave ?? { code: "error_temporal" }) ?? "";
+  alFirmar(); // Face ID listo: ahora "Entrando…"
   const cuerpo = JSON.stringify({ challengeId: desafio.challenge_id, credential: serializeCredentialRequestResponse(credencial) });
   descartarDesafioAnticipado(); // Supabase no acepta el mismo desafío dos veces
   const r = await fetch("/desbloquear/llave", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpo }).catch(() => null);
@@ -90,7 +92,7 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
   const { desbloqueo } = useEquipo();
   const bloqueadoEnPagina = useSyncExternalStore(escucharBloqueo, estaBloqueado, () => false);
   const bloqueado = volver !== undefined || bloqueadoEnPagina;
-  const [estado, setEstado] = useState<{ esperando: boolean; error: string | null }>({ esperando: false, error: null });
+  const [estado, setEstado] = useState<{ esperando: boolean; error: string | null; entrando?: boolean }>({ esperando: false, error: null });
   const ultimoGuardado = useRef(0);
   const ultimoLatido = useRef(0);
 
@@ -153,7 +155,7 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
     setEstado({ esperando: true, error: null });
     let error: string | null = null;
     try {
-      error = await desbloquearConLlave(userId);
+      error = await desbloquearConLlave(userId, () => setEstado({ esperando: true, error: null, entrando: true }));
     } catch {
       // Algo inesperado (opciones raras, una extensión del navegador): que el botón vuelva a andar.
       error = "No se pudo usar la llave de acceso. Probá de nuevo o entrá con tu email y contraseña.";
@@ -173,11 +175,11 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
       return;
     }
     marcarUso(true);
-    setEstado({ esperando: false, error: null });
     if (volver !== undefined) {
       window.location.replace(volver); // una sola carga (volver ya viene validado: siempre una ruta propia)
-      return;
+      return; // sigue "Entrando…" hasta que carga la pantalla
     }
+    setEstado({ esperando: false, error: null });
     desbloquearPagina();
   }, [userId, marcarUso, volver]);
 
@@ -198,7 +200,11 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
 
   return (
     <div role="dialog" aria-modal="true" aria-label="TrakRoad bloqueado" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-sky-700 px-6 text-white">
-      <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-4xl font-bold text-sky-700">T</div>
+      <div className="relative flex h-20 w-20 items-center justify-center">
+        {/* Mientras espera: un halo que late alrededor del ícono (quieto con "reducir movimiento") */}
+        {estado.esperando && <span aria-hidden="true" className="absolute inset-0 rounded-3xl bg-white/40 motion-safe:animate-ping" />}
+        <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-4xl font-bold text-sky-700">T</div>
+      </div>
       <div className="text-center">
         <p className="text-2xl font-bold">TrakRoad</p>
         <p className="mt-2 text-base text-sky-100">Se bloqueó porque no la usaste por un rato.</p>
@@ -207,9 +213,16 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
         type="button"
         onClick={desbloquear}
         disabled={estado.esperando}
-        className="flex h-16 w-full max-w-sm items-center justify-center rounded-xl bg-white text-lg font-semibold text-sky-800 active:bg-sky-50 disabled:opacity-60"
+        className="flex h-16 w-full max-w-sm items-center justify-center rounded-xl bg-white text-lg font-semibold text-sky-800 active:bg-sky-50 disabled:opacity-90"
       >
-        {estado.esperando ? "Esperando…" : `🔐 Desbloquear con ${desbloqueo}`}
+        {estado.esperando ? (
+          <span role="status" className="flex items-center gap-3">
+            <Girando />
+            {estado.entrando ? "Entrando…" : `Abriendo ${desbloqueo}…`}
+          </span>
+        ) : (
+          `🔐 Desbloquear con ${desbloqueo}`
+        )}
       </button>
       {estado.error && (
         <p role="alert" className="max-w-sm rounded-xl bg-white/15 px-4 py-3 text-center text-base">

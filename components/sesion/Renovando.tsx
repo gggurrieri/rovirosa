@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Girando } from "./Girando";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
 
 const CLAVE = "trakroad_renovando";
@@ -53,7 +54,8 @@ export function Renovando() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
       <p className="text-2xl font-bold text-slate-900">TrakRoad</p>
-      <p role="status" className="text-lg text-slate-600">
+      <p role="status" className="flex items-center gap-3 text-lg text-slate-600">
+        <Girando className="text-sky-700" />
         Un momento…
       </p>
     </main>
