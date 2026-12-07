@@ -222,6 +222,15 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 - **Sin WhatsApp cargado:** avisa, ofrece **Cargar el WhatsApp** en la ficha del cliente, y el PDF se puede bajar igual para mandarlo por otro lado. No se numera un recibo que no salió.
 - **Pago anulado:** ya no ofrece el recibo; si se había mandado, el link sigue abriendo y el PDF sale marcado **ANULADO**.
 
+## Costos fijos mensuales
+
+- **Dónde:** Gastos → **Costos fijos** (también desde Configuración). Dueño y administración.
+- **Qué se carga:** seguro, patente, GPS, contador, cochera o lo que sea: nombre, monto, pesos o dólares, **por mes o por año** (el anual se reparte en 12), de una unidad o de toda la empresa, y desde qué mes.
+- **Cambiar monto:** el nuevo vale desde el mes que elijas; los meses anteriores quedan como estaban (la base guarda la historia). Si se elige el mismo mes en que empezó, es una corrección.
+- **Dar de baja:** cuenta hasta el mes elegido (incluido). **Anular** (cargado por error, con motivo): deja de contar en todos los meses; anular un aumento vuelve al monto anterior. Nada se borra.
+- **Métricas → Ganancia:** precio − gastos del viaje − chofer − mantenimiento − **costos fijos del mes**. Cada costo cuenta el mes entero. Los dólares van a la cotización de hoy; sin cotización no se suman y la ganancia queda provisoria. "Por unidad" sigue sin costos fijos.
+- No controla si la cuota se pagó (no es "cuentas a pagar").
+
 ## Fotos y ubicación al retirar y entregar
 
 - **El chofer**, con su link: en **📸 Retiro**, toca **Retirar** en cada auto y la app lo guía: frente → lateral izquierdo → trasera → lateral derecho → tablero (km y luces de aviso), más daños con una nota. **Frente, trasera y tablero son obligatorias**; los laterales se pueden saltear. Al confirmar se guardan la hora y la ubicación del celular. En **Entregar con firma** saca las mismas fotos antes de la firma.

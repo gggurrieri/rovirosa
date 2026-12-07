@@ -195,6 +195,17 @@ describe("resumen del mes", () => {
     expect(r.margen).toBeCloseTo(63.571, 2);
   });
 
+  it("descuenta los costos fijos y avisa los que no se pudieron contar", () => {
+    const r = resumenGanancia(filas, 30_000_000, { total: 45_000_000, sinCotizacion: 1 });
+    expect(r.costos_fijos).toBe(45_000_000);
+    expect(r.costos_fijos_sin_cotizacion).toBe(1);
+    expect(r.ganancia).toBe(400_000_000);
+  });
+
+  it("sin viajes no hay margen, pero los costos fijos igual pesan", () => {
+    expect(resumenGanancia([], 0, { total: 45_000_000, sinCotizacion: 0 })).toMatchObject({ viajes: 0, ganancia: -45_000_000, margen: null });
+  });
+
   it("sin viajes no hay margen", () => {
     expect(resumenGanancia([], 0)).toMatchObject({ viajes: 0, ganancia: 0, margen: null });
   });
@@ -224,6 +235,14 @@ describe("gananciaPorMes", () => {
       ["2026-10", 1, 25_000_000],
       ["2026-11", 1, 215_000_000],
       ["2026-12", 0, 0],
+    ]);
+  });
+  it("cada mes descuenta sus costos fijos", () => {
+    const chofer = { modo: "ninguno" as const, valor: 0 };
+    const r = gananciaPorMes([calcularGanancia(base, chofer, null)], [], ["2026-10", "2026-11"], (mes) => ({ total: mes === "2026-11" ? 5_000_000 : 1_000_000, sinCotizacion: 0 }));
+    expect(r.map((m) => [m.mes, m.costos_fijos, m.ganancia])).toEqual([
+      ["2026-10", 1_000_000, -1_000_000],
+      ["2026-11", 5_000_000, 220_000_000],
     ]);
   });
 });

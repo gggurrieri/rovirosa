@@ -181,17 +181,24 @@ export type ResumenGanancia = {
   chofer: number;
   ganancia_viajes: number;
   mantenimiento: number;
+  /** Costos fijos del período en pesos (seguro, patente…) */
+  costos_fijos: number;
+  /** Costos fijos en dólares que no se pudieron contar porque falta la cotización */
+  costos_fijos_sin_cotizacion: number;
   ganancia: number;
   margen: number | null;
 };
 
-/** Ganancia del período: todos los viajes que salieron, menos los mantenimientos del período. */
-export function resumenGanancia(filas: ViajeGanancia[], mantenimiento: number): ResumenGanancia {
+export type CostosFijosPeriodo = { total: number; sinCotizacion: number };
+const SIN_COSTOS_FIJOS: CostosFijosPeriodo = { total: 0, sinCotizacion: 0 };
+
+/** Ganancia del período: todos los viajes que salieron, menos los mantenimientos y los costos fijos del período. */
+export function resumenGanancia(filas: ViajeGanancia[], mantenimiento: number, fijos: CostosFijosPeriodo = SIN_COSTOS_FIJOS): ResumenGanancia {
   const v = filas.filter(cuenta);
   const suma = (f: (x: ViajeGanancia) => number) => v.reduce((t, x) => t + f(x), 0);
   const ingresos = suma((x) => x.ingresos);
   const ganancia_viajes = suma((x) => x.ganancia);
-  const ganancia = ganancia_viajes - mantenimiento;
+  const ganancia = ganancia_viajes - mantenimiento - fijos.total;
   return {
     viajes: v.length,
     provisorios: v.filter((x) => !x.confiable).length,
@@ -200,6 +207,8 @@ export function resumenGanancia(filas: ViajeGanancia[], mantenimiento: number): 
     chofer: suma((x) => x.chofer_costo),
     ganancia_viajes,
     mantenimiento,
+    costos_fijos: fijos.total,
+    costos_fijos_sin_cotizacion: fijos.sinCotizacion,
     ganancia,
     margen: ingresos > 0 ? (ganancia * 100) / ingresos : null,
   };
@@ -233,13 +242,19 @@ export function menosRentables(filas: ViajeGanancia[], n = 5): ViajeGanancia[] {
 
 export type GananciaMes = ResumenGanancia & { mes: string };
 
-/** Ganancia de cada mes ("2026-11"): viajes por fecha de salida, mantenimientos por fecha. */
-export function gananciaPorMes(filas: ViajeGanancia[], mantenimientos: { fecha: string; monto: number }[], meses: string[]): GananciaMes[] {
+/** Ganancia de cada mes ("2026-11"): viajes por fecha de salida, mantenimientos por fecha y los costos fijos de ese mes. */
+export function gananciaPorMes(
+  filas: ViajeGanancia[],
+  mantenimientos: { fecha: string; monto: number }[],
+  meses: string[],
+  fijosDelMes: (mes: string) => CostosFijosPeriodo = () => SIN_COSTOS_FIJOS,
+): GananciaMes[] {
   return meses.map((mes) => ({
     mes,
     ...resumenGanancia(
       filas.filter((f) => f.fecha_salida.slice(0, 7) === mes),
       mantenimientos.filter((m) => m.fecha.slice(0, 7) === mes).reduce((t, m) => t + m.monto, 0),
+      fijosDelMes(mes),
     ),
   }));
 }
