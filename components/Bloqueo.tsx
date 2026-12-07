@@ -22,7 +22,9 @@ const desbloquearPagina = () => {
 };
 
 const CADA = 10_000; // guarda el último uso como mucho cada 10 segundos
-const LATIDO = 60_000; // y le avisa al servidor que sigue usándola como mucho cada minuto
+const LATIDO = 60_000; // y le avisa al servidor que sigue usándola como mucho cada minuto…
+/** …o más seguido si el bloqueo es corto: el servidor nunca queda más de un cuarto del plazo atrás. */
+export const cadaLatido = (minutos: number) => (minutos > 0 ? Math.min(LATIDO, Math.max(CADA, (minutos * 60_000) / 4)) : LATIDO);
 
 /** El servidor lleva su propia cuenta del bloqueo (cookie httpOnly): se le avisa si este equipo tiene llave. */
 export const avisarLlaveAlServidor = (conLlave: boolean) =>
@@ -51,13 +53,14 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
       if (!forzar && ahora - ultimoGuardado.current < CADA) return;
       ultimoGuardado.current = ahora;
       almacen.guardar(claveUltimoUso(userId), String(ahora));
-      // Leer o completar un formulario largo también es usarla: que el servidor no la dé por inactiva
-      if (ahora - ultimoLatido.current >= LATIDO) {
+      // Leer o completar un formulario largo también es usarla: que el servidor no la dé por inactiva.
+      // Al pasar a segundo plano (forzar) se avisa siempre: así el servidor sabe la hora exacta.
+      if (forzar || ahora - ultimoLatido.current >= cadaLatido(minutos)) {
         ultimoLatido.current = ahora;
-        void fetch("/desbloquear/latido", { method: "POST" }).catch(() => {});
+        void fetch("/desbloquear/latido", { method: "POST", keepalive: true }).catch(() => {});
       }
     },
-    [userId],
+    [userId, minutos],
   );
   const revisar = useCallback(() => {
     const t = almacen.leer(claveUltimoUso(userId));

@@ -12,19 +12,40 @@ const CLAVE = "trakroad_renovando";
  */
 export function Renovando() {
   useEffect(() => {
-    let intentos = 0;
+    // Cuántas veces se intentó en los últimos 60 s, para no recargar sin fin. Si sessionStorage
+    // no anda (modo privado raro), se usa window.name, que también sobrevive a la recarga.
+    const leer = () => {
+      try {
+        return sessionStorage.getItem(CLAVE);
+      } catch {
+        return window.name.startsWith(CLAVE) ? window.name.slice(CLAVE.length) : null;
+      }
+    };
+    const guardar = (v: string) => {
+      try {
+        sessionStorage.setItem(CLAVE, v);
+      } catch {
+        window.name = CLAVE + v;
+      }
+    };
+    let previo: { n: number; t: number } | null = null;
     try {
-      const previo = JSON.parse(sessionStorage.getItem(CLAVE) ?? "null") as { n: number; t: number } | null;
-      intentos = previo && Date.now() - previo.t < 30_000 ? previo.n : 0;
-      sessionStorage.setItem(CLAVE, JSON.stringify({ n: intentos + 1, t: Date.now() }));
+      previo = JSON.parse(leer() ?? "null");
     } catch {}
+    const intentos = previo && Date.now() - previo.t < 60_000 ? previo.n : 0;
+    guardar(JSON.stringify({ n: intentos + 1, t: Date.now() }));
     const alLogin = () => window.location.replace("/login");
     if (intentos >= 2) return alLogin();
-    // Sin respuesta en 10 s (sin señal, Supabase caído): al login, que ofrece Face ID.
-    const limite = window.setTimeout(alLogin, 10_000);
+    // Sin respuesta en 25 s (sin señal en la ruta, Supabase caído): al login, que ofrece Face ID.
+    // Supabase reintenta solo ante errores de red; con 3G puede tardar más de 10 s.
+    let listo = false;
+    const limite = window.setTimeout(() => !listo && alLogin(), 25_000);
     crearClienteNavegador()
       .auth.refreshSession()
-      .then(({ data, error }) => (error || !data.session ? alLogin() : window.location.reload()))
+      .then(({ data, error }) => {
+        listo = true;
+        return error || !data.session ? alLogin() : window.location.reload();
+      })
       .catch(alLogin)
       .finally(() => window.clearTimeout(limite));
   }, []);

@@ -6,7 +6,7 @@
 // - todo bien → sigue y, en acciones y rutas, cuenta la actividad para el bloqueo.
 //
 // IMPORTANTE: Next.js no vuelve a armar el layout al pasar de una pantalla a otra, así que la
-// guardia va en CADA pantalla, acción y ruta privada (test/guardia.test.ts lo controla).
+// guardia va en CADA pantalla, acción y ruta privada (lib/guardia.test.ts lo controla).
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { forbidden, redirect, unauthorized } from "next/navigation";
@@ -27,7 +27,7 @@ async function revisar(): Promise<Revision> {
   const almacen = await cookies();
   const enCookies = estadoSesionCookies(almacen.getAll(), Math.floor(Date.now() / 1000));
   if (enCookies === "sin_sesion") return { estado: "sin_sesion" };
-  const escribible = sePuedenGuardarCookies(almacen);
+  const escribible = sePuedenGuardarCookies();
   if (enCookies === "vencida" && !escribible) return { estado: "vencida" };
   // getClaims verifica la firma del pase (con la clave pública de Supabase, sin ir a la red salvo
   // la primera vez). En acciones y rutas, con el pase vencido, lo renueva y guarda las cookies.
@@ -38,9 +38,10 @@ async function revisar(): Promise<Revision> {
   const ahora = Date.now();
   const estado = estadoBloqueoServidor(bloqueo, uid, ahora);
   if (estado === "bloqueado") return { estado: "bloqueada", uid };
-  // Usar la app (una acción, una descarga) cuenta como actividad para el bloqueo por inactividad.
-  // Al armar pantallas no se puede guardar: ahí cuenta el "latido" que manda la pantalla.
-  if (estado === "libre" && escribible) {
+  // Una descarga cuenta como actividad para el bloqueo por inactividad. En pantallas no se puede
+  // guardar, y en acciones no conviene (tocar una cookie hace que Next vuelva a armar la pantalla
+  // entera): ahí cuenta el "latido" que manda la pantalla mientras se usa (components/Bloqueo.tsx).
+  if (estado === "libre" && escribible && !(await headers()).has("next-action")) {
     almacen.set(COOKIE_BLOQUEO, armarCookieBloqueo({ ...bloqueo!, ts: ahora }), opcionesCookieBloqueo(await esHttps()));
   }
   return { estado: "ok", uid };
@@ -85,14 +86,28 @@ export async function exigirAppRuta(request: Request): Promise<{ uid: string } |
   const r = await revisar();
   if (r.estado === "ok") return { uid: r.uid };
   const url = new URL(request.url);
-  const esPagina = request.method === "GET";
+  // GET, o un formulario común (POST desde el navegador, como "Descargar todo"): se lleva a una
+  // pantalla. Un fetch de la app recibe el código (401/423) y decide.
+  const esPagina = request.method === "GET" || (request.headers.get("sec-fetch-mode") === "navigate" && request.method === "POST");
+  const estado = request.method === "GET" ? 307 : 303;
   if (r.estado === "bloqueada") {
     if (!esPagina) return { respuesta: new NextResponse("Bloqueada: desbloqueá con tu llave", { status: 423 }) };
-    const volver = `${url.pathname}${url.search}`;
-    return { respuesta: NextResponse.redirect(new URL(`/desbloquear?volver=${encodeURIComponent(volver)}`, url), 307) };
+    // Después de un POST se vuelve a la pantalla de donde salió el formulario, no a la descarga.
+    const volver = request.method === "GET" ? `${url.pathname}${url.search}` : (rutaDe(request.headers.get("referer"), url) ?? "/");
+    return { respuesta: NextResponse.redirect(new URL(`/desbloquear?volver=${encodeURIComponent(volver)}`, url), estado) };
   }
   if (!esPagina) return { respuesta: new NextResponse("Iniciá sesión de nuevo", { status: 401 }) };
-  return { respuesta: NextResponse.redirect(new URL("/login", url), 307) };
+  return { respuesta: NextResponse.redirect(new URL("/login", url), estado) };
+}
+
+/** La dirección (camino y búsqueda) de un referer del mismo sitio, o null. */
+function rutaDe(referer: string | null, url: URL) {
+  try {
+    const r = new URL(referer ?? "");
+    return r.origin === url.origin ? `${r.pathname}${r.search}` : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Login y registro: con sesión válida no tienen sentido, se va a Inicio. */

@@ -1,21 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+// Lo mismo que usa Next para decidir si cookies().set() está permitido (areCookiesMutableInCurrentPhase).
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { configSupabase } from "./config";
 import { esCookieDeSesion, estadoSesionCookies } from "./sesion-cookies";
 
-type Almacen = Awaited<ReturnType<typeof cookies>>;
-
 /**
- * ¿Este pedido puede guardar cookies? Sí en acciones y rutas; no al armar una pantalla
- * (Next.js tira un error). Se prueba borrando una cookie que no existe: no cambia nada.
+ * ¿Este pedido puede guardar cookies? Sí en acciones y rutas; no al armar una pantalla.
+ * Se pregunta SIN escribir nada: si una acción toca una cookie, Next vuelve a armar la pantalla
+ * entera (más lento, y un formulario abierto pierde lo que mostraba).
  */
-export function sePuedenGuardarCookies(almacen: Almacen) {
-  try {
-    almacen.set("trakroad_prueba", "", { maxAge: 0, path: "/" });
-    return true;
-  } catch {
-    return false;
-  }
+export function sePuedenGuardarCookies() {
+  const store = workUnitAsyncStorage.getStore();
+  return store?.type === "request" && store.phase === "action";
 }
 
 /** Estado de la sesión según las cookies de este pedido (sin red ni verificación). */
@@ -40,7 +37,7 @@ export async function crearClienteServidor() {
   const { url, anonKey } = configSupabase();
   const todas = almacen.getAll();
   const vencida = estadoSesionCookies(todas, Math.floor(Date.now() / 1000)) === "vencida";
-  const visibles = vencida && !sePuedenGuardarCookies(almacen) ? todas.filter((c) => !esCookieDeSesion(c.name)) : todas;
+  const visibles = vencida && !sePuedenGuardarCookies() ? todas.filter((c) => !esCookieDeSesion(c.name)) : todas;
 
   return createServerClient(url, anonKey, {
     cookies: {

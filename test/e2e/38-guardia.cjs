@@ -119,6 +119,10 @@ async function vencerSesion(ctx) {
   }
   c.ok(!!tr, "Con llave, el servidor lleva la cuenta del bloqueo");
   await cel.goto("about:blank");
+  // Al salir de la pantalla, la app avisa al servidor (latido): esperar a que llegue antes de
+  // simular la hora vieja, si no la respuesta del latido la pisa.
+  await new Promise((r) => setTimeout(r, 1500));
+  tr = (await cel.context().cookies()).find((k) => k.name === "tr_bloqueo");
   const [u, m] = tr.value.split(".");
   await cel.context().clearCookies({ name: "tr_bloqueo" });
   await cel.context().addCookies([{ name: "tr_bloqueo", value: `${u}.${m}.${Date.now() - 60 * 60_000}`, url: c.APP, httpOnly: true, sameSite: "Lax" }]);

@@ -85,7 +85,7 @@ export const obtenerSesion = cache(async () => {
   // Pase vencido al armar una pantalla: no se puede renovar desde acá ("Renovando…" lo hace el
   // celular). Sin esto, la pantalla mandaría al login a alguien que sigue con sesión.
   const almacen = await cookies();
-  if (estadoSesionCookies(almacen.getAll(), Math.floor(Date.now() / 1000)) === "vencida" && !sePuedenGuardarCookies(almacen)) unauthorized();
+  if (estadoSesionCookies(almacen.getAll(), Math.floor(Date.now() / 1000)) === "vencida" && !sePuedenGuardarCookies()) unauthorized();
   const supabase = await crearClienteServidor();
   // Velocidad: la verificación de la sesión y la lectura del perfil salen juntas (la base está
   // lejos del servidor y cada pedido es una ida y vuelta). Para pedir el perfil se usa el id de la
