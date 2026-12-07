@@ -107,7 +107,7 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
           </select>
         </label>
         <label className="col-span-2 flex min-h-11 items-center gap-2 text-base text-tinta-2 lg:col-span-1">
-          <input type="checkbox" name="anulados" value="1" defaultChecked={filtros.anulados} className="h-5 w-5" />
+          <input type="checkbox" name="anulados" value="1" defaultChecked={filtros.anulados} className="h-6 w-6 accent-primario" />
           Ver anulados
         </label>
         <div className="col-span-2 flex gap-2 lg:col-span-1">
