@@ -158,7 +158,9 @@ async function vencerSesion(ctx) {
   c.ok(c.sql("select count(*) from public.costos_fijos where nombre = 'Prueba bloqueada'") === "0", "Bloqueada, una acción (cargar un costo fijo) no se ejecuta y lleva a Face ID");
 
   // 6. Desbloquear con la llave (/desbloquear/llave) es solo para quien ya está adentro, desde la app
-  const cuerpoLlave = JSON.stringify({ challengeId: "x", credential: { id: "a", rawId: "a", type: "public-key", response: { clientDataJSON: "a", authenticatorData: "a", signature: "a" } } });
+  const datosLlave = Buffer.alloc(37);
+  datosLlave[32] = 0x05; // persona presente y verificada (si no, corta antes por falta de Face ID)
+  const cuerpoLlave = JSON.stringify({ challengeId: "x", credential: { id: "a", rawId: "a", type: "public-key", response: { clientDataJSON: "a", authenticatorData: datosLlave.toString("base64url"), signature: "a" } } });
   const sinOrigen = await anonima.request.post(`${c.APP}/desbloquear/llave`, { headers: { "content-type": "application/json" }, data: cuerpoLlave });
   const textoPlano = await anonima.request.post(`${c.APP}/desbloquear/llave`, { headers: { origin: c.APP, "content-type": "text/plain" }, data: cuerpoLlave });
   const sinSesion = await anonima.request.post(`${c.APP}/desbloquear/llave`, { headers: { origin: c.APP, "content-type": "application/json" }, data: cuerpoLlave });

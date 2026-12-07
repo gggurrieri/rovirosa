@@ -67,7 +67,8 @@ async function desbloquearConLlave(userId: string, alFirmar: () => void): Promis
     guardarDesafio(desafio); // si se cancela Face ID, el próximo toque lo reusa
   }
   const { data: credencial, error: errorLlave } = await getCredential({
-    publicKey: deserializeCredentialRequestOptions(desafio.options as Parameters<typeof deserializeCredentialRequestOptions>[0]),
+    // Siempre pedir Face ID, huella o código (el servidor lo exige para desbloquear).
+    publicKey: deserializeCredentialRequestOptions({ ...desafio.options, userVerification: "required" } as Parameters<typeof deserializeCredentialRequestOptions>[0]),
     signal: webAuthnAbortService.createNewAbortSignal(),
   });
   if (errorLlave || !credencial) return mensajeErrorLlave(errorLlave ?? { code: "error_temporal" }) ?? "";
