@@ -17,11 +17,11 @@ const Encabezado = ({ f, color }: { f: FilaCobranza; color: string }) => (
       <Link href={`/clientes/${f.cliente_id}`} className="inline-flex min-h-toque min-w-0 items-center text-base font-semibold break-words">
         {f.nombre}
       </Link>
-      <p className={`shrink-0 text-right text-base font-bold tabular-nums ${color}`}>
+      <p className={`flex min-h-toque shrink-0 items-center text-right text-base font-bold tabular-nums ${color}`}>
         <Montos montos={f.saldo} />
       </p>
     </div>
-    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+    <p className="flex flex-wrap items-center gap-2 text-sm text-tinta-3">
       <ChipEtapa etapa={f.etapa} />
       <span>debe desde hace {f.dias} días</span>
     </p>
@@ -39,7 +39,7 @@ export function ListaParaReclamar({ filas, total, clase = "" }: { filas: FilaCob
           <li key={f.cliente_id} className="p-4">
             <Encabezado f={f} color="text-red-700" />
             <div className="mt-3">
-              <BotonRecordar clienteId={f.cliente_id} grande />
+              <BotonRecordar clienteId={f.cliente_id} grande contenido="Recordar por WhatsApp" />
             </div>
           </li>
         ))}

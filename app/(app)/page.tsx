@@ -81,7 +81,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           <Link href="/cobros?ver=vencidos" className="@container flex min-w-0 flex-col px-4 pt-4 pb-3 active:bg-fondo">
             <span className="text-sm font-medium text-tinta-3">Vencido</span>
             <span
-              className={`text-[clamp(1.25rem,12cqi,2rem)] leading-tight font-bold wrap-anywhere tabular-nums ${tieneMonto(vencido) ? "text-peligro" : "text-tinta"}`}
+              data-monto
+              className={`block text-[clamp(1.25rem,12cqi,2rem)] leading-tight font-bold wrap-anywhere tabular-nums ${tieneMonto(vencido) ? "text-peligro" : "text-tinta"}`}
             >
               <Montos montos={vencido} />
             </span>
@@ -89,7 +90,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           <Link href="/cobros?ver=todos" className="flex min-h-toque min-w-0 items-center justify-between gap-3 px-4 py-2 active:bg-fondo">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-medium text-tinta-3">Por cobrar</span>
-              <span className="text-base font-semibold wrap-anywhere tabular-nums">
+              <span data-monto className="text-base font-semibold wrap-anywhere tabular-nums">
                 <Montos montos={porCobrar} />
               </span>
             </span>
