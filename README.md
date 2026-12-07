@@ -375,3 +375,12 @@ Antes, un *proxy* (middleware) revisaba la sesión antes de cada pedido. En Netl
 - Si la app abre bloqueada (o en `/desbloquear`), un script del `<head>` (`lib/desafio-llave.ts`) le pide a Supabase el desafío de la llave antes de que cargue el resto. `Bloqueo` lo usa (o pide uno nuevo si tiene más de 2 minutos) y, si Face ID se cancela, el toque reusa el mismo.
 - Después de Face ID, un solo viaje: `/desbloquear/llave` verifica la firma con Supabase, comprueba que sea la misma persona que estaba (si no, no guarda nada), guarda la sesión y desbloquea. Solo desbloquea: sin sesión abierta responde 401 y la app va al login.
 - El login con llave (`app/login/BotonLlave.tsx`) sigue igual (`signInWithPasskey` + `/desbloquear/confirmar`).
+
+## Tablero de adopción (para el equipo de TrakRoad)
+
+`/plataforma` muestra si cada empresa usa la herramienta: días de uso por persona, viajes y cobros cargados por semana, plata recuperada, días de cobro, pasos de activación y alertas (alguien que no entra hace 3 días, una semana sin viajes, entregas sin cobros registrados, vencidos que crecen, un rol sin usuario). Los umbrales están en `lib/plataforma.ts` (`UMBRALES`).
+
+- Solo lo ven los **admins de plataforma** (tabla `admins_plataforma`). Se cargan a mano en la base, en el SQL Editor de Supabase: `insert into public.admins_plataforma (user_id) select id from auth.users where email = '…';`. Desde la app no se puede leer ni escribir esa tabla.
+- La función `adopcion_plataforma()` cruza empresas, por eso devuelve solo números, nombres y roles (sin emails, clientes, viajes ni patentes) y nada si quien llama no es admin.
+- Los ingresos de los admins (soporte) no cuentan como uso de la empresa.
+- Para un admin aparece **Más → Adopción**; para el resto, el link da "no encontrado".

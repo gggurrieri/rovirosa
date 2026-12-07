@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { cerrarSesion } from "@/app/login/actions";
 import { GrupoMenu, ItemMenu } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
+import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import { NOMBRE_ROL } from "@/lib/usuarios";
 
 export const metadata: Metadata = { title: "Más · TrakRoad" };
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Más · TrakRoad" };
  */
 export default async function Mas() {
   await exigirApp();
-  const { email, perfil } = await obtenerSesion();
+  const [{ email, perfil }, admin] = await Promise.all([obtenerSesion(), soyAdminPlataforma()]);
   const dueno = perfil?.rol === "dueno";
   const gestiona = perfil?.rol === "dueno" || perfil?.rol === "administrativo";
   const inicial = (perfil?.nombre ?? email).trim().charAt(0).toUpperCase();
@@ -51,6 +52,12 @@ export default async function Mas() {
           {dueno && <ItemMenu href="/configuracion" icono="⚙️" titulo="Configuración" detalle="Tarifas, unidades y choferes" className="lg:hidden" />}
           {dueno && <ItemMenu href="/mas/usuarios" icono="👥" titulo="Usuarios" detalle="Invitar y desactivar" />}
           {dueno && <ItemMenu href="/mas/exportar" icono="⬇️" titulo="Exportar todos los datos" detalle="Un .zip con planillas de Excel" />}
+        </GrupoMenu>
+      )}
+
+      {admin && (
+        <GrupoMenu titulo="TrakRoad">
+          <ItemMenu href="/plataforma" icono="📊" titulo="Adopción" detalle="¿Las empresas usan la app? (solo soporte)" />
         </GrupoMenu>
       )}
 
