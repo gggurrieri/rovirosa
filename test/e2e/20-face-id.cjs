@@ -81,8 +81,17 @@ async function conFaceID(page) {
   c.ok(await oculto(), "Al volver a abrirla, los montos están ocultos antes de cargar nada");
   await bloqueo.waitFor();
   await reconoce(true);
+  // Mientras entra, la pantalla muestra que está trabajando (ruedita y "Entrando…")
+  await cel.route("**/desbloquear/llave", async (r) => {
+    await new Promise((listo) => setTimeout(listo, 1500));
+    await r.continue();
+  });
   await bloqueo.locator("button:has-text('Desbloquear')").click();
+  await bloqueo.locator("[role=status]:has-text('Entrando…')").waitFor({ timeout: 5000 });
+  await cel.screenshot({ path: `${c.CAPTURAS}/faceid-4-entrando.png` });
+  c.ok(true, "Después de Face ID, la pantalla muestra \"Entrando…\" con la ruedita");
   await bloqueo.waitFor({ state: "detached" });
+  await cel.unroute("**/desbloquear/llave");
   c.ok(!(await oculto()), "Si el pedido automático no anduvo: un toque en \"Desbloquear\" y vuelve a Inicio");
   cel.off("request", anotar);
   // Más rápido: el desafío se pide apenas abre (antes de cargar la app) y se usa en el pedido
