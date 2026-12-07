@@ -1,8 +1,10 @@
+import { exigirApp } from "@/lib/guardia";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/datos";
 
 /** Mantenimiento: lo ven y lo cargan el dueño y administración (la base también lo exige). */
 export default async function LayoutMantenimiento({ children }: { children: React.ReactNode }) {
+  await exigirApp();
   const { perfil } = await obtenerSesion();
   if (perfil?.rol === "dueno" || perfil?.rol === "administrativo") return children;
   return (

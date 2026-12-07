@@ -1,9 +1,12 @@
+import { exigirAppRuta } from "@/lib/guardia";
 // Exporta a Excel (CSV) exactamente los gastos que muestra la pantalla con estos filtros.
 import { leerGastos } from "@/lib/datos-gastos";
 import { hoyEnArgentina } from "@/lib/formato";
 import { csvGastos, filtrosGastosDesdeURL } from "@/lib/gastos";
 
 export async function GET(request: Request) {
+  const guardia = await exigirAppRuta(request);
+  if ("respuesta" in guardia) return guardia.respuesta;
   const filtros = filtrosGastosDesdeURL(new URL(request.url).searchParams, hoyEnArgentina());
   const gastos = await leerGastos(filtros);
   const filas = gastos.map((g) => ({ ...g, ruta: `${g.origen} → ${g.destino}` }));

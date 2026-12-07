@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import Link from "next/link";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { ListaParaLlamar, ListaParaReclamar, TituloSeccion } from "@/components/Cobranza";
@@ -32,6 +33,7 @@ const tieneMonto = (m: TipoMontos) =>
   Object.values(m).some((v) => (v ?? 0) > 0);
 
 export default async function Inicio({ searchParams }: PageProps<"/">) {
+  await exigirApp();
   const sp = await searchParams;
   const hoy = hoyEnArgentina();
   const pedido = mesDesdeTexto(sp.mes);

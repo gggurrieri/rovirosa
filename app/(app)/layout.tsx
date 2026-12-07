@@ -4,6 +4,8 @@ import { OfertaLlave } from "@/components/OfertaLlave";
 import { MenuLateral } from "@/components/MenuLateral";
 import { scriptBloqueo } from "@/lib/bloqueo";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
+import { exigirApp } from "@/lib/guardia";
+import { SesionViva } from "@/components/sesion/SesionViva";
 import { SinAcceso } from "./SinAcceso";
 
 /**
@@ -13,6 +15,7 @@ import { SinAcceso } from "./SinAcceso";
 export default async function LayoutAutenticado({
   children,
 }: LayoutProps<"/">) {
+  await exigirApp(); // también en cada page.tsx: al cambiar de pantalla Next.js no vuelve a armar el layout
   const { userId, email, perfil, acceso, autenticadoHace, autenticadoEn } = await obtenerSesion();
   const empresa = perfil?.empresa || "TrakRoad";
 
@@ -54,6 +57,7 @@ export default async function LayoutAutenticado({
         </main>
         <BarraInferior />
       </div>
+      <SesionViva />
       {perfil && <Bloqueo userId={userId} minutos={perfil.bloqueo_minutos} />}
     </>
   );

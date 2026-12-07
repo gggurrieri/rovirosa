@@ -1,3 +1,4 @@
+import { exigirAppRuta } from "@/lib/guardia";
 // Abre el comprobante de un pago con un link temporal: la página nunca muestra la
 // ruta del archivo ni un link permanente. RLS decide si el usuario puede verlo.
 import { NextResponse } from "next/server";
@@ -7,6 +8,8 @@ import { obtenerPago } from "@/lib/datos-cobros";
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(_request: Request, { params }: RouteContext<"/cobros/pagos/[id]/comprobante">) {
+  const guardia = await exigirAppRuta(_request);
+  if ("respuesta" in guardia) return guardia.respuesta;
   const { id } = await params;
   const pago = ES_UUID.test(id) ? await obtenerPago(id) : null;
   const link = pago?.comprobante_path ? await linkComprobante(pago.comprobante_path) : null;

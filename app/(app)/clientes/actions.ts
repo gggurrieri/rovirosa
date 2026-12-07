@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -15,6 +16,7 @@ export type EstadoAccion = { error: string | null; clienteId?: string };
  * y abre WhatsApp con el mensaje armado. La persona solo tiene que tocar "Enviar".
  */
 export async function recordar(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirAppAccion();
   const id = z.guid().safeParse(formData.get("cliente_id"));
   if (!id.success) return { error: "No se encontró el cliente." };
   const supabase = await crearClienteServidor();
@@ -41,6 +43,7 @@ export async function recordar(_anterior: EstadoAccion, formData: FormData): Pro
 
 /** "Ya lo llamé": el dueño deja constancia de la llamada y el cliente sale de "Para que llames vos". */
 export async function yaLlame(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirAppAccion();
   const id = z.guid().safeParse(formData.get("cliente_id"));
   if (!id.success) return { error: "No se encontró el cliente." };
   const supabase = await crearClienteServidor();
@@ -62,6 +65,7 @@ const datosCliente = z.object({
 });
 
 export async function guardarCliente(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirAppAccion();
   const validacion = datosCliente.safeParse({
     id: formData.get("id"),
     nombre: String(formData.get("nombre") ?? ""),
@@ -103,6 +107,7 @@ const datosCobro = z.object({
 });
 
 export async function guardarDatosCobro(_anterior: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirAppAccion();
   const validacion = datosCobro.safeParse({
     datos_cobro: String(formData.get("datos_cobro") ?? ""),
     mensaje: String(formData.get("mensaje") ?? ""),

@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { cerrarSesion } from "@/app/login/actions";
 import { GrupoMenu, ItemMenu } from "@/components/ui";
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "Más · TrakRoad" };
  * no están en el menú: son herramientas de soporte y del equipo, se llega con el link.
  */
 export default async function Mas() {
+  await exigirApp();
   const { email, perfil } = await obtenerSesion();
   const dueno = perfil?.rol === "dueno";
   const gestiona = perfil?.rol === "dueno" || perfil?.rol === "administrativo";

@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { obtenerTarifasConfig } from "@/lib/datos-configuracion";
@@ -8,6 +9,7 @@ import { FormularioTarifa } from "./FormularioTarifa";
 export const metadata: Metadata = { title: "Tarifa · TrakRoad" };
 
 export default async function Tarifa({ params }: PageProps<"/configuracion/tarifas/[id]">) {
+  await exigirApp();
   const { id } = await params;
   const tarifas = await obtenerTarifasConfig();
   const tarifa = id === "nueva" ? null : (tarifas.find((t) => t.id === id) ?? notFound());

@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TONO_ESTADO } from "@/components/mantenimiento/PanelUnidad";
@@ -12,6 +13,7 @@ const ORDEN = { vencido: 0, proximo: 1, sin_datos: 2, ok: 3 } as const;
 
 /** Las unidades con su km, lo más urgente de su plan y lo gastado en el año. */
 export default async function Mantenimiento() {
+  await exigirApp();
   const hoy = hoyEnArgentina();
   const d = await datosMantenimiento();
   const anio = hoy.slice(0, 4);

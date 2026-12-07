@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -18,6 +19,7 @@ const datos = z.object({
 });
 
 export async function usarSaldo(_anterior: EstadoUsar, formData: FormData): Promise<EstadoUsar> {
+  await exigirAppAccion();
   let excluidos: unknown = [];
   try {
     excluidos = JSON.parse(String(formData.get("excluidos") ?? "[]"));

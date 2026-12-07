@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obtenerAgenda } from "@/lib/datos-calendario";
@@ -7,6 +8,7 @@ import { FormularioBloqueo } from "./FormularioBloqueo";
 export const metadata: Metadata = { title: "Bloquear · TrakRoad" };
 
 export default async function Bloquear({ searchParams }: PageProps<"/calendario/bloquear">) {
+  await exigirApp();
   const sp = await searchParams;
   const hoy = hoyEnArgentina();
   const desde = typeof sp.desde === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.desde) ? sp.desde : hoy;

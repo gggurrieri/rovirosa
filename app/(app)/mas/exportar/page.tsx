@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { Aviso, claseBoton, LinkVolver, Tarjeta } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
@@ -12,6 +13,7 @@ const ERRORES: Record<string, string> = {
 
 /** Tus datos son tuyos: un toque y te llevás todo en planillas de Excel. */
 export default async function Exportar({ searchParams }: PageProps<"/mas/exportar">) {
+  await exigirApp();
   const { perfil } = await obtenerSesion();
   const { error } = await searchParams;
   const mensaje = typeof error === "string" ? ERRORES[error] : undefined;

@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -29,6 +30,7 @@ const esquemaNuevo = z.object({
 
 /** Cargar un costo fijo nuevo. */
 export async function agregarCostoFijo(_anterior: EstadoCosto, formData: FormData): Promise<EstadoCosto> {
+  await exigirAppAccion();
   const monto = parsearPlata(String(formData.get("monto") ?? ""));
   if (!monto.ok) return { error: monto.error };
   const v = esquemaNuevo.safeParse({
@@ -55,6 +57,7 @@ export async function agregarCostoFijo(_anterior: EstadoCosto, formData: FormDat
 
 /** Nuevo monto desde un mes (los meses anteriores quedan como estaban). */
 export async function cambiarMontoCostoFijo(id: string, montoTexto: string, desde: string): Promise<Resultado> {
+  await exigirAppAccion();
   if (!UUID.test(String(id))) return { ok: false, error: "No se encontró el costo." };
   const monto = parsearPlata(String(montoTexto));
   if (!monto.ok) return { ok: false, error: monto.error };
@@ -68,6 +71,7 @@ export async function cambiarMontoCostoFijo(id: string, montoTexto: string, desd
 
 /** Deja de contar después del mes elegido. */
 export async function darDeBajaCostoFijo(id: string, ultimoMes: string): Promise<Resultado> {
+  await exigirAppAccion();
   if (!UUID.test(String(id))) return { ok: false, error: "No se encontró el costo." };
   if (!esMes(String(ultimoMes))) return { ok: false, error: "Elegí el último mes que se paga." };
   const supabase = await crearClienteServidor();
@@ -79,6 +83,7 @@ export async function darDeBajaCostoFijo(id: string, ultimoMes: string): Promise
 
 /** Cargado por error: deja de contar en todos los meses. */
 export async function anularCostoFijo(id: string, motivo: string): Promise<Resultado> {
+  await exigirAppAccion();
   if (!UUID.test(String(id))) return { ok: false, error: "No se encontró el costo." };
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("anular_costo_fijo", { p_id: id, p_motivo: String(motivo).slice(0, 300) });

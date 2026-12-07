@@ -1,8 +1,10 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueo } from "@/components/Bloqueo";
+import { SesionViva } from "@/components/sesion/SesionViva";
 import { scriptBloqueo } from "@/lib/bloqueo";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { IconoCamion, IconoCobros, IconoInicio, IconoMas, IconoMetricas } from "./Iconos";
@@ -24,6 +26,7 @@ const SECCIONES = [
 ];
 
 export default async function LayoutMuestra({ children }: { children: React.ReactNode }) {
+  await exigirApp();
   const { userId, perfil } = await obtenerSesion();
   if (!userId) redirect("/login");
   if (!puedeVerOperacion(perfil)) redirect("/");
@@ -81,6 +84,7 @@ export default async function LayoutMuestra({ children }: { children: React.Reac
         </nav>
       </div>
       <Bloqueo userId={userId} minutos={perfil.bloqueo_minutos} />
+      <SesionViva />
     </div>
   );
 }

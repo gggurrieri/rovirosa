@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { armarFila, estadoDelDia, NOMBRE_MOTIVO, rangoCalendario, type Vista } from "@/lib/calendario";
@@ -11,6 +12,7 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const corta = (f: string) => formatearFecha(f).slice(0, 5);
 
 export default async function Calendario({ searchParams }: PageProps<"/calendario">) {
+  await exigirApp();
   const sp = await searchParams;
   const hoy = hoyEnArgentina();
   const vista: Vista = sp.vista === "mes" ? "mes" : "2s";

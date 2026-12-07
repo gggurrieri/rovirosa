@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obtenerUnidadesConfig } from "@/lib/datos-configuracion";
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Unidades · TrakRoad" };
 const NOMBRE_TIPO = { mosquito: "Mosquito", camioneta_carro: "Camioneta con carro", otro: "Otro" } as const;
 
 export default async function Unidades({ searchParams }: PageProps<"/configuracion/unidades">) {
+  await exigirApp();
   const { guardada } = await searchParams;
   const unidades = (await obtenerUnidadesConfig()).sort((a, b) => Number(b.activa) - Number(a.activa));
   return (

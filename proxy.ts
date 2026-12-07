@@ -1,35 +1,20 @@
-// En Next.js 16 el "middleware" se llama "proxy". Corre antes de cada página.
+// En Next.js 16 el "middleware" se llama "proxy". En Netlify corre en los servidores "edge",
+// que tardan en despertar: por eso ya NO revisa la sesión (eso lo hace lib/guardia.ts dentro del
+// servidor principal, en cada pantalla, acción y descarga). Queda solo para el link del chofer.
 import { type NextRequest, NextResponse } from "next/server";
-import { actualizarSesion } from "@/lib/supabase/proxy";
 
-export async function proxy(request: NextRequest) {
-  try {
-    return await actualizarSesion(request);
-  } catch (error) {
-    // Sin esto, un problema de configuración se ve como una pantalla genérica
-    // de "la página no cargó". Mejor decir qué pasa (sin mostrar claves).
-    console.error("[proxy]", error);
-    const mensaje = error instanceof Error ? error.message : "Error desconocido";
-    return new NextResponse(paginaDeError(mensaje), {
-      status: 500,
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
+export function proxy(request: NextRequest) {
+  // El link del chofer es público: se cortan de entrada los envíos de más de 400 KB (una firma
+  // pesa unos 20 KB), así nadie gasta el plan gratis mandando archivos enormes sin sesión.
+  if (request.method === "POST") {
+    // Sin largo declarado (por ejemplo, envío "por partes") tampoco: los navegadores siempre lo mandan.
+    const largo = request.headers.get("content-length");
+    if (!largo || !/^\d+$/.test(largo)) return new NextResponse("Falta el largo del envío", { status: 411 });
+    if (Number(largo) > 400_000) return new NextResponse("Demasiado grande", { status: 413 });
   }
-}
-
-function paginaDeError(mensaje: string) {
-  const seguro = mensaje.replace(/[<>&"]/g, "");
-  return `<!doctype html><html lang="es-AR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>TrakRoad · Error</title></head>
-<body style="font-family:system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;color:#0f172a">
-<h1 style="font-size:1.4rem">La app no está bien configurada</h1>
-<p style="font-size:1.05rem;line-height:1.5">${seguro}</p>
-<p style="color:#475569">Si ves esto en Netlify: revisá las variables de entorno y volvé a desplegar.</p>
-</body></html>`;
+  return NextResponse.next();
 }
 
 export const config = {
-  // Todo menos archivos estáticos, imágenes, el manifiesto y el service worker (tienen que
-  // poder bajarse sin sesión, si no el celular no puede instalar la app).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/entrega/:path*"],
 };

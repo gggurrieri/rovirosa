@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -19,6 +20,7 @@ const HECHO: Record<string, string> = {
 };
 
 export default async function Usuarios({ searchParams }: PageProps<"/mas/usuarios">) {
+  await exigirApp();
   const { perfil, userId } = await obtenerSesion();
   if (perfil?.rol !== "dueno") {
     return (

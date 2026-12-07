@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -33,6 +34,7 @@ const COBRO: Record<string, { texto: string; clases: string }> = {
 };
 
 export default async function DetalleViaje({ params, searchParams }: PageProps<"/viajes/[id]">) {
+  await exigirApp();
   const { id } = await params;
   const { creado, estado: cambio, editado, entregado, entrega_deshecha } = await searchParams;
   if (!ES_UUID.test(id)) notFound();

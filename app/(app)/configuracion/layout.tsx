@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/datos";
 
@@ -6,6 +7,7 @@ import { obtenerSesion } from "@/lib/datos";
  * La base también lo exige; acá se evita mostrar formularios que no se pueden guardar.
  */
 export default async function LayoutConfiguracion({ children }: { children: React.ReactNode }) {
+  await exigirApp();
   const { perfil } = await obtenerSesion();
   if (perfil?.rol === "dueno") return children;
   return (

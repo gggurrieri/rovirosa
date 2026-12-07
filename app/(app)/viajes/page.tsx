@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Boton, EstadoVacio } from "@/components/ui";
@@ -25,6 +26,7 @@ const COLOR_COBRO: Record<FilaGrilla["cobro"], string> = {
 };
 
 export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
+  await exigirApp();
   const filtros = filtrosDesdeURL(await searchParams);
   const [resultado, opciones] = await Promise.all([buscarViajes(filtros, POR_PAGINA), opcionesFiltros()]);
   const { total, totales, filas } = resultado;

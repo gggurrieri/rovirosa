@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BarrasHorizontales } from "@/components/graficos/BarrasHorizontales";
@@ -24,6 +25,7 @@ const largo = (n: number) => formatearPlata(n);
 const corto = (n: number) => formatearPlataCorta(n);
 
 export default async function Metricas() {
+  await exigirApp();
   const [m, { perfil }] = await Promise.all([obtenerMetricas(6), obtenerSesion()]);
   const meses = m.meses.map((x) => nombreMes(x.mes));
   const actual = m.meses[m.meses.length - 1];

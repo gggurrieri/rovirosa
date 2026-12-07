@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PanelUnidad } from "@/components/mantenimiento/PanelUnidad";
@@ -13,6 +14,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Una unidad: km, plan con su estado, registrar un mantenimiento e historial con costos. */
 export default async function MantenimientoUnidad({ params }: PageProps<"/mantenimiento/[unidad]">) {
+  await exigirApp();
   const { unidad: unidadId } = await params;
   if (!UUID.test(unidadId)) notFound();
   const hoy = hoyEnArgentina();

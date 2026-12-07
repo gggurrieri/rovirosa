@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Agregar comprobante · TrakRoad" };
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function AdjuntarComprobante({ params }: PageProps<"/cobros/pagos/[id]/adjuntar">) {
+  await exigirApp();
   const { id } = await params;
   if (!ES_UUID.test(id)) notFound();
   const pago = await obtenerPago(id);

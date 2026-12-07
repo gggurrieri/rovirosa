@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +12,7 @@ export const metadata: Metadata = { title: "Editar viaje · TrakRoad" };
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function EditarViaje({ params }: PageProps<"/viajes/[id]/editar">) {
+  await exigirApp();
   const { id } = await params;
   if (!ES_UUID.test(id)) notFound();
   // La versión se lee junto con el viaje: si alguien lo cambia mientras se edita,

@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotonRecibo } from "@/components/BotonRecibo";
@@ -23,6 +24,7 @@ const tieneMonto = (m: Record<string, number | undefined>) =>
   Object.values(m).some((v) => (v ?? 0) > 0);
 
 export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
+  await exigirApp();
   const { registrado, anulado, comprobante, usado, ver, completo } = await searchParams;
   const [clientes, pagos, cobranza] = await Promise.all([
     obtenerSaldosClientes(),

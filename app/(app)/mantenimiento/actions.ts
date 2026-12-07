@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { revalidatePath } from "next/cache";
 import { parsearPlata } from "@/lib/cobros";
@@ -38,6 +39,7 @@ export type DatosMantenimientoForm = {
 
 /** Registrar un service, un vencimiento renovado o una reparación (dueño y administración). */
 export async function registrarMantenimiento(d: DatosMantenimientoForm): Promise<Resultado & { repetido?: boolean }> {
+  await exigirAppAccion();
   if (!UUID.test(String(d?.id)) || !UUID.test(String(d.unidad_id))) return { ok: false, error: "No se pudo guardar. Recargá la página." };
   if (d.control_id !== null && !UUID.test(String(d.control_id))) return { ok: false, error: "Elegí qué se hizo." };
   if (!FECHA.test(String(d.fecha))) return { ok: false, error: "Elegí la fecha." };
@@ -73,6 +75,7 @@ export async function registrarMantenimiento(d: DatosMantenimientoForm): Promise
 }
 
 export async function anularMantenimiento(id: string, unidadId: string, motivo: string): Promise<Resultado> {
+  await exigirAppAccion();
   if (!UUID.test(String(id)) || !UUID.test(String(unidadId))) return { ok: false, error: "No se encontró el mantenimiento." };
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("anular_mantenimiento", { p_id: id, p_motivo: String(motivo).slice(0, 300) });
@@ -83,6 +86,7 @@ export async function anularMantenimiento(id: string, unidadId: string, motivo: 
 
 /** Corregir el km del tablero a mano (manda sobre los tickets y los viajes desde hoy). */
 export async function corregirKm(unidadId: string, texto: string): Promise<Resultado> {
+  await exigirAppAccion();
   if (!UUID.test(String(unidadId))) return { ok: false, error: "No se encontró la unidad." };
   const km = kmOpcional(texto);
   if (!km.ok) return km;
@@ -109,6 +113,7 @@ export type DatosControlForm = {
 
 /** El dueño arma o cambia un control del plan (la base exige que sea el dueño). */
 export async function guardarControl(d: DatosControlForm): Promise<Resultado> {
+  await exigirAppAccion();
   if (!UUID.test(String(d?.unidad_id)) || (d.id !== null && !UUID.test(String(d.id)))) return { ok: false, error: "No se encontró el control." };
   const nombre = String(d.nombre ?? "").trim().replace(/\s+/g, " ");
   if (nombre.length < 2) return { ok: false, error: "Escribí el nombre (por ejemplo, Service o Seguro)." };

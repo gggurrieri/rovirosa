@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { obtenerChoferesConfig } from "@/lib/datos-configuracion";
@@ -7,6 +8,7 @@ import { textoProximos } from "../proximos";
 export const metadata: Metadata = { title: "Choferes · TrakRoad" };
 
 export default async function Choferes({ searchParams }: PageProps<"/configuracion/choferes">) {
+  await exigirApp();
   const { guardado } = await searchParams;
   const choferes = (await obtenerChoferesConfig()).sort((a, b) => Number(b.activo) - Number(a.activo));
   return (

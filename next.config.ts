@@ -34,6 +34,9 @@ const nextConfig: NextConfig = {
   // Comprobantes de hasta 5 MB (más el margen del formulario). Netlify acepta hasta 6 MB.
   experimental: {
     serverActions: { bodySizeLimit: "6mb" },
+    // unauthorized() y forbidden(): la guardia (lib/guardia.ts) muestra "Renovando…" o manda a
+    // desbloquear sin cambiar la dirección de la pantalla pedida.
+    authInterrupts: true,
   },
   turbopack: {
     rules: {

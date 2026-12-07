@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import Link from "next/link";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { BotonRecordar } from "@/components/BotonRecordar";
@@ -23,6 +24,7 @@ const BOTON_TINTA = `${BOTON} bg-[var(--b-tinta)] active:bg-[var(--b-texto)] hov
 const LINK_CHICO = "inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-[var(--b-accion)] hover:underline disabled:opacity-60";
 
 export default async function MuestraInicio() {
+  await exigirApp();
   const hoy = hoyEnArgentina();
   const [items, viajes, cobranza] = await Promise.all([obtenerItemsSaldo(), obtenerViajesHoy(hoy), obtenerCobranza()]);
   const { porCobrar, vencido } = resumenCobros(items);

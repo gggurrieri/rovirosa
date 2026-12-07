@@ -1,4 +1,5 @@
 "use server";
+import { exigirAppAccion } from "@/lib/guardia";
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,6 +10,7 @@ export type Estado = { error: string | null };
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Elegí las fechas." });
 
 export async function crearBloqueo(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   const que = String(formData.get("que") ?? "");
   const [tipo, id] = que.split(":");
   const v = z
@@ -38,6 +40,7 @@ export async function crearBloqueo(_anterior: Estado, formData: FormData): Promi
 }
 
 export async function anularBloqueo(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
   const v = z
     .object({ id: z.guid(), motivo: z.string().trim().min(1, { error: "Escribí el motivo." }).max(300) })
     .safeParse({ id: formData.get("id"), motivo: String(formData.get("motivo") ?? "") });

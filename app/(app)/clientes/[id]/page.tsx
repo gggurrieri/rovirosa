@@ -1,3 +1,4 @@
+import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,6 +21,7 @@ const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const COBRO: Record<string, string> = { pendiente: "Pendiente", parcial: "Parcial", pagado: "Pagado", cancelado: "Cancelado" };
 
 export default async function FichaCliente({ params, searchParams }: PageProps<"/clientes/[id]">) {
+  await exigirApp();
   const { id } = await params;
   const { guardado } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
