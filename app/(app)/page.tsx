@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
-import { ListaParaLlamar, ListaParaReclamar } from "@/components/Cobranza";
+import { ListaParaLlamar, ListaParaReclamar, TituloSeccion } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
 import { Boton } from "@/components/ui";
 import { type Alerta, alertasRepetidas, formatearDesvio } from "@/lib/combustible";
@@ -70,45 +70,58 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
       {/* Celular: una sola columna en este orden (order-*), con "contents" las dos columnas se
           mezclan: 1) lo que se debe, 2) atrasados y en curso (empezar o terminar un viaje sin
-          bajar), 3) el mes, ¿quién está libre? y para reclamar, 4) próximos.
+          bajar), 3) para reclamar y para llamar, 4) avisos de combustible y mantenimiento,
+          5) el mes, 6) próximos y ¿quién está libre?.
           Computadora: dos columnas como siempre (lg:order-none). */}
       {/* Columna izquierda (en la computadora): cómo va el negocio */}
       <div className="contents lg:flex lg:flex-col lg:gap-5">
         {/* Ahora: lo que se debe hoy. El monto se achica con el ancho de la tarjeta (cqi): en un
             celular angosto o con letra ancha entra igual en un renglón, sin cortar el número. */}
-        <section className="order-1 grid grid-cols-2 gap-3 lg:order-none">
-          <Link
-            href="/cobros?ver=todos"
-            className="@container min-w-0 rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50"
-          >
-            <p className="text-sm font-medium text-slate-600">Por cobrar</p>
-            <p className="mt-1 text-[clamp(0.9rem,11.5cqi,1.25rem)] font-bold wrap-anywhere tabular-nums">
-              <Montos montos={porCobrar} />
-            </p>
-          </Link>
-          <Link
-            href="/cobros?ver=vencidos"
-            className={`@container min-w-0 rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50 ${tieneMonto(vencido) ? "border-l-4 border-red-600" : ""}`}
-          >
-            <p className="text-sm font-medium text-slate-600">Vencido</p>
-            <p
-              className={`mt-1 text-[clamp(0.9rem,11.5cqi,1.25rem)] font-bold wrap-anywhere tabular-nums ${tieneMonto(vencido) ? "text-red-700" : ""}`}
+        <section aria-label="Lo que te deben" className="order-1 divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta lg:order-none">
+          <Link href="/cobros?ver=vencidos" className="@container flex min-w-0 flex-col px-4 pt-4 pb-3 active:bg-fondo">
+            <span className="text-sm font-medium text-tinta-3">Vencido</span>
+            <span
+              className={`text-[clamp(1.25rem,12cqi,2rem)] leading-tight font-bold wrap-anywhere tabular-nums ${tieneMonto(vencido) ? "text-peligro" : "text-tinta"}`}
             >
               <Montos montos={vencido} />
-            </p>
+            </span>
+          </Link>
+          <Link href="/cobros?ver=todos" className="flex min-h-toque min-w-0 items-center justify-between gap-3 px-4 py-2 active:bg-fondo">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <span className="text-sm font-medium text-tinta-3">Por cobrar</span>
+              <span className="text-base font-semibold wrap-anywhere tabular-nums">
+                <Montos montos={porCobrar} />
+              </span>
+            </span>
+            <span className="shrink-0 text-sm font-medium text-primario">Cobros →</span>
           </Link>
         </section>
 
+
+        <Link
+          href="/calendario"
+          className="order-6 flex min-h-14 items-center justify-between rounded-tarjeta bg-superficie px-4 py-3 text-base font-semibold shadow-tarjeta active:bg-fondo lg:hidden"
+        >
+          <span>¿Quién está libre?</span>
+          <span className="text-sm font-medium text-primario">Unidades por día →</span>
+        </Link>
+
+        <ListaParaReclamar filas={recordar.slice(0, 3)} total={recordar.length} clase="order-3 lg:order-none" />
+        <ListaParaLlamar filas={llamar.slice(0, 3)} total={llamar.length} clase="order-3 lg:order-none" />
+
+        <AlertasCombustible alertas={alertasCombustible} />
+        <AvisosMantenimiento avisos={avisosMant} />
+
         {/* Resultados del mes */}
         <section
-          className="order-3 rounded-2xl bg-white p-4 shadow-sm lg:order-none"
+          className="order-5 rounded-tarjeta bg-superficie p-4 shadow-tarjeta lg:order-none"
           aria-label="Resultados del mes"
         >
           <div className="flex items-center justify-between">
             <Link
               href={`/?mes=${mesATexto(mesAnterior(mes))}`}
               aria-label="Mes anterior"
-              className="flex h-11 w-11 items-center justify-center rounded-full text-2xl text-sky-700 active:bg-slate-100"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-2xl text-primario active:bg-fondo"
             >
               ‹
             </Link>
@@ -119,14 +132,14 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
               <Link
                 href={`/?mes=${mesATexto(siguiente)}`}
                 aria-label="Mes siguiente"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-2xl text-sky-700 active:bg-slate-100"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-2xl text-primario active:bg-fondo"
               >
                 ›
               </Link>
             )}
           </div>
           {mesVacio ? (
-            <p className="py-4 text-center text-base text-slate-600">
+            <p className="py-3 text-center text-base text-tinta-3">
               Sin viajes este mes.
             </p>
           ) : (
@@ -148,31 +161,17 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
               <Fila titulo="Viajes" valor={resultados.viajes} />
             </dl>
           )}
-          <Link href="/metricas" className="mt-3 flex min-h-11 items-center justify-end text-sm font-medium text-sky-700">
-            Ver métricas con gráficos →
+          <Link href="/metricas" className="mt-1 flex min-h-toque items-center justify-end text-sm font-medium text-primario">
+            Ver métricas →
           </Link>
         </section>
-
-        <Link
-          href="/calendario"
-          className="order-3 flex min-h-14 items-center justify-between rounded-2xl bg-white px-4 py-3 text-base font-semibold shadow-sm active:bg-slate-50 lg:hidden"
-        >
-          <span>🚚 ¿Quién está libre?</span>
-          <span className="text-sm font-normal text-slate-600">Unidades por día →</span>
-        </Link>
-
-        <AlertasCombustible alertas={alertasCombustible} />
-        <AvisosMantenimiento avisos={avisosMant} />
-
-        <ListaParaReclamar filas={recordar.slice(0, 3)} total={recordar.length} clase="order-3 lg:order-none" />
-        <ListaParaLlamar filas={llamar.slice(0, 3)} total={llamar.length} clase="order-3 lg:order-none" />
       </div>
 
       {/* Columna derecha (en la computadora): los viajes del día */}
       <div className="contents lg:flex lg:flex-col lg:gap-5">
         {atrasados.length > 0 && (
           <ListaViajes
-            titulo={`Atrasados (${atrasados.length})`}
+            titulo="Atrasados"
             tono="alerta"
             viajes={atrasados}
             hoy={hoy}
@@ -181,21 +180,21 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           />
         )}
         <ListaViajes
-          titulo={`En curso (${enCurso.length})`}
+          titulo="En curso"
           vacio="Ningún viaje en la ruta."
           viajes={enCurso}
           hoy={hoy}
           mes={mesTexto}
           // Sin viajes en la ruta, el aviso "Ningún viaje" no ocupa el lugar de arriba
-          clase={enCurso.length > 0 ? "order-2 lg:order-none" : "order-4 lg:order-none"}
+          clase={enCurso.length > 0 ? "order-2 lg:order-none" : "order-6 lg:order-none"}
         />
         <ListaViajes
-          titulo={`Próximos 7 días (${proximos.length})`}
+          titulo="Próximos 7 días"
           vacio="Sin viajes programados."
           viajes={proximos}
           hoy={hoy}
           mes={mesTexto}
-          clase="order-4 lg:order-none"
+          clase="order-6 lg:order-none"
         />
       </div>
     </div>
@@ -206,18 +205,18 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 function AlertasCombustible({ alertas }: { alertas: Alerta[] }) {
   if (alertas.length === 0) return null;
   return (
-    <section aria-label="Avisos de combustible" className="order-2 flex flex-col gap-3 lg:order-none">
-      <h2 className="text-lg font-semibold text-red-800">⛽ Combustible de más</h2>
-      <ul className="flex flex-col gap-3">
+    <section aria-label="Avisos de combustible" className="order-4 flex flex-col gap-2 lg:order-none">
+      <TituloSeccion titulo="Combustible de más" tono="peligro" />
+      <ul className="divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta">
         {alertas.map((a) => (
           <li key={a.clave}>
-            <Link href={`/viajes/${a.viajes[0].id}`} className="block rounded-2xl border-l-4 border-red-600 bg-white p-4 shadow-sm active:bg-slate-50">
+            <Link href={`/viajes/${a.viajes[0].id}`} className="block p-4 active:bg-fondo">
               <p className="text-lg font-semibold break-words">{a.quien}</p>
-              <p className="text-base text-slate-700">
+              <p className="text-base text-tinta-2">
                 Gastó más de lo esperado en {a.viajes.length} viajes seguidos:{" "}
                 {a.viajes.map((v) => `#${v.numero} (${formatearDesvio(v.desvio)})`).join(", ")}
               </p>
-              <p className="mt-1 text-sm font-medium text-sky-700">Ver el último viaje →</p>
+              <p className="mt-1 text-sm font-medium text-primario">Ver el último viaje →</p>
             </Link>
           </li>
         ))}
@@ -231,25 +230,22 @@ function AvisosMantenimiento({ avisos }: { avisos: AvisoMantenimiento[] }) {
   if (avisos.length === 0) return null;
   const vencidos = avisos.filter((a) => a.estado.estado === "vencido").length;
   return (
-    <section aria-label="Avisos de mantenimiento" className="order-2 flex flex-col gap-3 lg:order-none">
-      <h2 className={`text-lg font-semibold ${vencidos > 0 ? "text-red-800" : "text-amber-900"}`}>🔧 Mantenimiento</h2>
-      <ul className="flex flex-col gap-3">
+    <section aria-label="Avisos de mantenimiento" className="order-4 flex flex-col gap-2 lg:order-none">
+      <TituloSeccion titulo="Mantenimiento" tono={vencidos > 0 ? "peligro" : "advertencia"} />
+      <ul className="divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta">
         {avisos.slice(0, 4).map((a) => (
           <li key={a.control_id}>
-            <Link
-              href={`/mantenimiento/${a.unidad_id}`}
-              className={`block rounded-2xl border-l-4 bg-white p-4 shadow-sm active:bg-slate-50 ${a.estado.estado === "vencido" ? "border-red-600" : "border-amber-500"}`}
-            >
+            <Link href={`/mantenimiento/${a.unidad_id}`} className="block p-4 active:bg-fondo">
               <p className="text-lg font-semibold break-words">
                 {a.control} · {a.unidad}
               </p>
-              <p className="text-base text-slate-700">{cuandoToca(a.estado)}</p>
+              <p className={`text-base font-medium ${a.estado.estado === "vencido" ? "text-peligro" : "text-advertencia-fuerte"}`}>{cuandoToca(a.estado)}</p>
             </Link>
           </li>
         ))}
       </ul>
       {avisos.length > 4 && (
-        <Link href="/mantenimiento" className="text-base font-medium text-sky-700">
+        <Link href="/mantenimiento" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
           Ver los {avisos.length} avisos →
         </Link>
       )}
@@ -271,11 +267,11 @@ function Fila({
   return (
     <div className="flex items-start justify-between gap-3 py-2">
       <dt>
-        <span className="font-medium text-slate-700">{titulo}</span>
-        {ayuda && <span className="block text-xs text-slate-600">{ayuda}</span>}
+        <span className="font-medium text-tinta-2">{titulo}</span>
+        {ayuda && <span className="block text-xs text-tinta-3">{ayuda}</span>}
       </dt>
       <dd
-        className={`text-right font-semibold tabular-nums ${destacado ? "text-emerald-700" : ""}`}
+        className={`text-right font-semibold tabular-nums ${destacado ? "text-exito" : ""}`}
       >
         {valor}
       </dd>
@@ -301,39 +297,23 @@ function ListaViajes({
   clase?: string;
 }) {
   return (
-    <section className={`flex flex-col gap-3 ${clase}`}>
-      <h2
-        className={`text-lg font-semibold ${tono === "alerta" ? "text-amber-800" : ""}`}
-      >
-        {tono === "alerta" && "⚠️ "}
-        {titulo}
-      </h2>
+    <section className={`flex flex-col gap-2 ${clase}`}>
+      <TituloSeccion titulo={titulo} cantidad={viajes.length} tono={tono === "alerta" ? "advertencia" : undefined} />
       {viajes.length === 0 ? (
-        <p className="rounded-2xl bg-white p-4 text-base text-slate-600 shadow-sm">
-          {vacio}
-        </p>
+        <p className="rounded-tarjeta bg-superficie p-4 text-base text-tinta-3 shadow-tarjeta">{vacio}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta">
           {viajes.map((v) => (
-            <li
-              key={v.id}
-              className={`rounded-2xl bg-white p-4 shadow-sm ${tono === "alerta" ? "border-l-4 border-amber-500" : ""}`}
-            >
+            <li key={v.id} className="p-4">
               <Link href={`/viajes/${v.id}`} className="block">
-                <p className="text-sm text-slate-600">
-                  <span className="font-semibold text-slate-700">
-                    #{v.numero}
-                  </span>{" "}
-                  ·{" "}
-                  {v.fecha_salida === hoy
-                    ? "hoy"
-                    : formatearFecha(v.fecha_salida)}
-                  {tono === "alerta" && " · debía salir y no empezó"}
+                <p className="text-sm text-tinta-3">
+                  <span className="font-semibold text-tinta-2">#{v.numero}</span> · {v.fecha_salida === hoy ? "hoy" : formatearFecha(v.fecha_salida)}
+                  {tono === "alerta" && <span className="font-medium text-advertencia-fuerte"> · debía salir y no empezó</span>}
                 </p>
-                <p className="mt-1 text-lg font-semibold break-words">
+                <p className="mt-0.5 text-lg font-semibold break-words">
                   {v.origen} → {v.destino}
                 </p>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-tinta-3">
                   {[
                     v.unidad,
                     v.chofer,
@@ -345,7 +325,7 @@ function ListaViajes({
                     .join(" · ")}
                 </p>
               </Link>
-              <div className="mt-3">
+              <div className="mt-3 empty:hidden">
                 <Accion viaje={v} hoy={hoy} mes={mes} />
               </div>
             </li>
@@ -375,7 +355,7 @@ function Accion({
   if (viaje.estado === "en_viaje")
     return (
       <Boton href={`/viajes/${viaje.id}/entregar`} tamano="accion" ancho>
-        ✍️ Entregar con firma
+        Entregar con firma
       </Boton>
     );
   if (viaje.estado === "en_retiro")
@@ -387,7 +367,7 @@ function Accion({
       <BotonAccionRapida {...comun} hacia="en_viaje" texto="Empezó el viaje" />
     );
   return (
-    <p className="text-sm text-slate-600">
+    <p className="text-sm text-tinta-3">
       Sale el {formatearFecha(viaje.fecha_salida)}
     </p>
   );
@@ -417,7 +397,7 @@ function AvisoAccion({
       className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base text-emerald-900"
     >
       <span>
-        ✅ Viaje #{numero}: {NOMBRE_ESTADO[hacia as EstadoViaje].toLowerCase()}.
+        Viaje #{numero}: {NOMBRE_ESTADO[hacia as EstadoViaje].toLowerCase()}.
       </span>
       <BotonAccionRapida
         viajeId={hecho}
