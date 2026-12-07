@@ -57,6 +57,19 @@ c.sql(`insert into public.mantenimientos (id, empresa_id, unidad_id, fecha, mont
   await cel.screenshot({ path: `${c.CAPTURAS}/ganancia-2-viaje.png`, fullPage: true });
   c.ok(await c.sinScrollHorizontal(cel), "Sin scroll horizontal a 375 px en el viaje");
 
+  // 2b. Un viaje en viaje (sin entregar) no muestra ganancia ni margen: casi todo sería precio y engaña
+  const EN_VIAJE = c.sql(`select id from public.viajes where empresa_id = '${EMPRESA}' and estado = 'en_viaje' limit 1`);
+  await cel.goto(`${c.APP}/viajes/${EN_VIAJE}`);
+  await tarjeta.waitFor();
+  t = await tarjeta.innerText();
+  c.ok(t.includes("Se calcula cuando se entregue") && !t.includes("Margen") && !t.includes("Provisoria"), "Sin entregar: no muestra un número de ganancia ni margen");
+
+  // 2c. Deshacer queda dentro de "Otras opciones", no suelto bajo el botón grande
+  const accion = cel.locator("section[aria-label='Acción principal']");
+  c.ok(!(await accion.locator("button:has-text('Deshacer')").isVisible()), "Deshacer no se ve suelto en el viaje en curso");
+  await accion.locator("summary:has-text('Otras opciones')").click();
+  c.ok(await accion.locator("button:has-text('Deshacer: volver a')").isVisible(), "Deshacer está en Otras opciones");
+
   // 3. Al aprobar el peaje, deja de ser provisoria
   c.sql(`update public.gastos set revision = 'aprobado', revisado_por = '${DUENO}', revisado_en = now() where id = 'eeeeeeee-0000-4000-8000-0000000000f1'`);
   await cel.reload();

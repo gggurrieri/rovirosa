@@ -12,7 +12,7 @@ if (r.status !== 0) throw new Error(`No se pudo cargar la historia de demo: ${r.
   const page = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(page, "dueno@demo.com");
   await page.goto(`${c.APP}/`);
-  await Promise.all([page.waitForURL(/\/metricas$/), page.click("a:has-text('Ver métricas con gráficos')")]);
+  await Promise.all([page.waitForURL(/\/metricas$/), page.click("a:has-text('Ver métricas')")]);
   const t = await c.texto(page);
   c.ok(t.includes(`Por cobrar ${c.plata(c.porCobrar())}`) && t.includes(`Vencido ${c.plata(c.vencido())}`), "Resumen: por cobrar y vencido iguales a los de Inicio");
   for (const titulo of ["Recuperado por mes", "Facturado y cobrado por mes", "Antigüedad de la deuda", "Días de cobro por mes", "Quién debe más"]) {

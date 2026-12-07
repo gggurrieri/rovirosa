@@ -83,6 +83,7 @@ const c = require("./comun.cjs");
   await page.goto(`${c.APP}/`);
   c.ok((await c.texto(page)).includes(`Vencido ${c.plata(c.vencido())}`), "Inicio muestra el vencido nuevo");
   await page.goto(`${c.APP}/viajes/${viajePasado}`);
+  await page.click("summary:has-text('Otras opciones')");
   await page.click("text=Deshacer: volver a En viaje");
   await page.waitForURL(/estado=en_viaje/);
   c.ok(c.vencido() === vencidoAntes && !(await c.texto(page)).includes("Entregado el"), "Deshacer: deja de estar vencido");

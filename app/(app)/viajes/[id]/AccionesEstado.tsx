@@ -15,7 +15,7 @@ export type AutoPendiente = { item_id: string; nombre: string };
  *   programado / en retiro → "Empezó el viaje" (igual que en Inicio)
  *   en viaje → "Entregar con firma" (cada entrega deja su constancia)
  *   entregado → "Cerrar viaje"
- * Lo demás (en retiro, entregar sin firma) queda en "Otras opciones".
+ * Lo demás (en retiro, entregar sin firma, deshacer) queda en "Otras opciones", para que un toque sin querer no cambie el estado.
  */
 export function AccionesEstado({
   viajeId,
@@ -69,7 +69,7 @@ export function AccionesEstado({
 
       <ErrorFormulario error={resultado.error} />
 
-      {(estado === "programado" || estado === "reprogramado" || estado === "en_viaje") && (
+      {(estado === "programado" || estado === "reprogramado" || estado === "en_viaje" || anterior) && (
         <details className="rounded-tarjeta bg-superficie px-4 shadow-tarjeta">
           <summary className="flex min-h-toque cursor-pointer items-center text-base font-medium text-tinta-2">Otras opciones</summary>
           <div className="flex flex-col gap-4 pb-4">
@@ -111,18 +111,19 @@ export function AccionesEstado({
                 )}
               </>
             )}
+            {anterior && (
+              <form action={accion} className="border-t border-borde pt-3">
+                {ocultos(anterior)}
+                <p className="mb-1 text-sm text-tinta-3">¿Lo marcaste por error?</p>
+                <Boton type="submit" variante="secundario" ancho enviando={enviando}>
+                  Deshacer: volver a {NOMBRE_ESTADO[anterior]}
+                </Boton>
+              </form>
+            )}
           </div>
         </details>
       )}
 
-      {anterior && (
-        <form action={accion}>
-          {ocultos(anterior)}
-          <Boton type="submit" variante="texto" tamano="compacto" enviando={enviando} className="text-tinta-3 underline">
-            Deshacer: volver a {NOMBRE_ESTADO[anterior]}
-          </Boton>
-        </form>
-      )}
     </section>
   );
 }

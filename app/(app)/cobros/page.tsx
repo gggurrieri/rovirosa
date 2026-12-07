@@ -238,7 +238,7 @@ function TarjetaPago({ pago }: { pago: Pago }) {
         ) : (
           <Link
             href={`/cobros/pagos/${pago.id}/anular`}
-            className="inline-flex min-h-toque items-center text-sm font-medium text-red-700"
+            className="ml-auto inline-flex min-h-toque items-center px-2 text-sm font-medium text-slate-600"
           >
             Anular
           </Link>

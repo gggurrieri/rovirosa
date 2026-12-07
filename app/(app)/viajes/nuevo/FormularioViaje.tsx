@@ -444,7 +444,7 @@ export function TarjetaAuto({
           <button
             type="button"
             onClick={() => onCambiar({ modoNuevo: true, cliente_nuevo: { nombre: auto.busqueda.trim(), whatsapp: "" }, busqueda: "" })}
-            className="self-start rounded-full bg-slate-100 px-3 py-2 text-sm font-medium text-slate-800"
+            className="inline-flex min-h-toque items-center self-start rounded-full bg-slate-100 px-4 text-sm font-medium text-slate-800"
           >
             + Cliente nuevo
           </button>

@@ -39,7 +39,7 @@ const scrollPara = async (page, selector) => {
   // Cada monto en un solo renglón (el "$" no queda separado del número), también con una letra
   // ancha (DejaVu Sans, la de la CI; parecida a un Android con letra grande)
   const renglones = (tarjeta) =>
-    page.locator(`main a:has-text('${tarjeta}') p >> nth=1`).evaluate((p) => p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight));
+    page.locator(`main a:has-text('${tarjeta}') [data-monto]`).first().evaluate((p) => p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight));
   for (const letra of ["la del sistema", "una letra ancha"]) {
     if (letra === "una letra ancha") await page.addStyleTag({ content: 'body, body * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
     for (const tarjeta of ["Por cobrar", "Vencido"]) {

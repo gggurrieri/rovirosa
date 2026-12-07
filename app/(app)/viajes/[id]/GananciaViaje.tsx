@@ -8,7 +8,12 @@ export async function GananciaViaje({ viajeId, esDueno }: { viajeId: string; esD
   const ajustes = await ajustesGanancia();
   const [g] = await gananciaDeViajes({ viajeId }, ajustes);
   if (!g) return null;
-  const motivo = textoMotivos(g.motivos, { pendientes: g.gastos_pendientes, observados: g.gastos_observados });
+  // Sin entregar, el número es casi todo precio (todavía no hay gastos): mostrarlo como ganancia engaña.
+  const sinEntregar = g.motivos.includes("sin_entregar");
+  const motivo = textoMotivos(
+    g.motivos.filter((m) => m !== "sin_entregar"),
+    { pendientes: g.gastos_pendientes, observados: g.gastos_observados },
+  );
   const perdida = g.ganancia < 0;
   const filas: [string, number][] = [
     ["Combustible", g.gastos.combustible],
@@ -21,11 +26,17 @@ export async function GananciaViaje({ viajeId, esDueno }: { viajeId: string; esD
 
   return (
     <section aria-label="Ganancia del viaje" className="rounded-2xl bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">{g.confiable ? "Ganancia del viaje" : "Ganancia provisoria"}</h2>
-      <p className={`text-3xl font-bold wrap-anywhere tabular-nums ${perdida ? "text-red-700" : "text-slate-900"}`}>{formatearPlata(g.ganancia)}</p>
-      <p className="text-sm text-slate-600">
-        Margen: <span className="font-semibold tabular-nums">{formatearMargen(g.margen)}</span> del precio
-      </p>
+      <h2 className="text-lg font-semibold">{g.confiable || sinEntregar ? "Ganancia del viaje" : "Ganancia provisoria"}</h2>
+      {sinEntregar ? (
+        <p className="text-base text-slate-600">Se calcula cuando se entregue, con los gastos del viaje ya cargados. Por ahora:</p>
+      ) : (
+        <>
+          <p className={`text-3xl font-bold wrap-anywhere tabular-nums ${perdida ? "text-red-700" : "text-slate-900"}`}>{formatearPlata(g.ganancia)}</p>
+          <p className="text-sm text-slate-600">
+            Margen: <span className="font-semibold tabular-nums">{formatearMargen(g.margen)}</span> del precio
+          </p>
+        </>
+      )}
       {motivo && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">⚠️ {motivo}</p>}
 
       <dl className="mt-3 flex flex-col gap-1 text-base">
@@ -51,9 +62,11 @@ export async function GananciaViaje({ viajeId, esDueno }: { viajeId: string; esD
             </>
           )}
         </p>
-        <div className="mt-1 border-t border-slate-200 pt-2">
-          <Fila nombre={perdida ? "Pérdida" : "Ganancia"} valor={formatearPlata(g.ganancia)} fuerte />
-        </div>
+        {!sinEntregar && (
+          <div className="mt-1 border-t border-slate-200 pt-2">
+            <Fila nombre={perdida ? "Pérdida" : "Ganancia"} valor={formatearPlata(g.ganancia)} fuerte />
+          </div>
+        )}
       </dl>
       <p className="mt-2 text-sm text-slate-600">No incluye mantenimiento de la unidad (se descuenta por mes en Métricas) ni lo que falta cobrar.</p>
     </section>

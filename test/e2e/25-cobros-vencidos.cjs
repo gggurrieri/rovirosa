@@ -32,10 +32,10 @@ const pestana = (page) => page.locator("nav[aria-label='Qué clientes ver'] [ari
 
   // 3. Los cuadros de Inicio abren la pestaña que corresponde a su número
   await cel.goto(`${c.APP}/`);
-  await Promise.all([cel.waitForURL(/cobros\?ver=vencidos$/), cel.click("a:has(p:text-is('Vencido'))")]);
+  await Promise.all([cel.waitForURL(/cobros\?ver=vencidos$/), cel.click("a:has(span:text-is('Vencido'))")]);
   c.ok((await pestana(cel)) === `Vencidos (${vencidos})`, "Inicio → Vencido abre la pestaña Vencidos");
   await cel.goto(`${c.APP}/`);
-  await Promise.all([cel.waitForURL(/cobros\?ver=todos$/), cel.click("a:has(p:text-is('Por cobrar'))")]);
+  await Promise.all([cel.waitForURL(/cobros\?ver=todos$/), cel.click("a:has(span:text-is('Por cobrar'))")]);
   c.ok((await pestana(cel)) === `Todos (${todos})`, "Inicio → Por cobrar abre la pestaña Todos");
 
   // 4. Un valor raro en la dirección no rompe la pantalla

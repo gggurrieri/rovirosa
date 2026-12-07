@@ -319,7 +319,7 @@ export function FormularioPago({
         >
           {enviando ? "Guardando…" : centavos > 0 ? `Registrar pago de ${formatearPlata(centavos, moneda)}` : "Registrar pago"}
         </button>
-        <Link href="/cobros" className="text-center text-base font-medium text-slate-600">
+        <Link href="/cobros" className="inline-flex min-h-toque items-center justify-center text-base font-medium text-slate-600">
           Cancelar
         </Link>
       </div>
