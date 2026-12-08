@@ -89,6 +89,23 @@ begin
   raise notice 'OK 3: la admin ve cada empresa con sus propios números, sin mezclar y sin lo que cargó soporte';
 end $$;
 
+-- 3c. Una entrega del viaje que cargó soporte tampoco cuenta como uso: sin ella no salta
+--     "Hay entregas pero nunca se registró un cobro" (soporte también cargó el cobro de prueba)
+reset role;
+insert into public.clientes (id, empresa_id, nombre) values ('cccccccc-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', 'Cliente de soporte');
+insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos, moneda, fecha_entrega)
+select '00000000-0000-4000-8000-000000000002', id, 'cccccccc-0000-4000-8000-000000000002', 100000, 'ARS', date '2026-11-24'
+from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000002';
+set role authenticated;
+do $$
+declare otra jsonb;
+begin
+  select x into otra from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000002';
+  if (otra->'ultimo'->>'entrega') is not null then raise exception 'FALLA 3c: cuenta la entrega del viaje de soporte: %', otra->'ultimo'; end if;
+  if (otra->>'entregados_90')::int <> 1 then raise exception 'FALLA 3c: los números de plata sí cuentan todo: %', otra->>'entregados_90'; end if;
+  raise notice 'OK 3c: la entrega de un viaje de soporte no cuenta como uso (la plata sí)';
+end $$;
+
 -- 4. Personas: días de uso de los últimos 60 días, llave, admin marcada; sin choferes ni emails
 do $$
 declare
