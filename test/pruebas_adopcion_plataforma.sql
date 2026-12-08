@@ -118,6 +118,16 @@ begin
   select x into otra from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000002';
   if (otra->'ultimo'->>'entrega') is not null then raise exception 'FALLA 3c: cuenta la entrega cobrada del viaje de soporte: %', otra->'ultimo'; end if;
   if (otra->>'entregados_90')::int <> 1 or (otra->>'cobrados_90')::int <> 1 then raise exception 'FALLA 3c: los números de plata sí cuentan todo: %', otra; end if;
+end $$;
+-- Un viaje sin "creado_por" (cargado antes de que existiera el dato) entregado y cobrado sí cuenta
+reset role;
+update public.viajes set creado_por = null where empresa_id = '00000000-0000-4000-8000-000000000002';
+set role authenticated;
+do $$
+declare otra jsonb;
+begin
+  select x into otra from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000002';
+  if (otra->'ultimo'->>'entrega') is distinct from '2026-11-24' then raise exception 'FALLA 3c: se pierde la entrega cobrada de un viaje sin creado_por: %', otra->'ultimo'; end if;
   raise notice 'OK 3c: un auto de soporte entregado y cobrado no cuenta como entrega; sin cobrar, sí (la plata cuenta todo)';
 end $$;
 

@@ -78,7 +78,7 @@ begin
            -- Sin los autos de viajes de soporte que ya están cobrados (prueba de punta a punta de
            -- soporte). Un auto de soporte entregado y SIN cobrar sí cuenta: es plata por cobrar.
            max(s.fecha_entrega) filter (where s.estado_cobro <> 'cancelado' and s.fecha_entrega <= v_hoy
-                                          and not (s.estado_cobro = 'pagado' and v.creado_por in (select user_id from admins))) as ultima_entrega
+                                          and not (s.estado_cobro = 'pagado' and coalesce(v.creado_por in (select user_id from admins), false))) as ultima_entrega
     from public.v_items_saldo s
     join public.viajes v on v.id = s.viaje_id
     group by s.empresa_id
