@@ -89,6 +89,48 @@ begin
   raise notice 'OK 3: la admin ve cada empresa con sus propios números, sin mezclar y sin lo que cargó soporte';
 end $$;
 
+-- 3c. Un auto del viaje que cargó soporte, entregado y cobrado (prueba de soporte), no cuenta
+--     como entrega: así no salta "Hay entregas pero nunca se registró un cobro" al lado de
+--     "100 % cobrado". Entregado y SIN cobrar sí cuenta (plata por cobrar).
+reset role;
+insert into public.clientes (id, empresa_id, nombre) values ('cccccccc-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', 'Cliente de soporte');
+insert into public.items_viaje (id, empresa_id, viaje_id, cliente_id, precio_centavos, moneda, fecha_entrega)
+select 'dddddddd-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', id, 'cccccccc-0000-4000-8000-000000000002', 100000, 'ARS', date '2026-11-24'
+from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000002';
+set role authenticated;
+do $$
+declare otra jsonb; rov jsonb;
+begin
+  select x into otra from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000002';
+  select x into rov from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000001';
+  if (otra->'ultimo'->>'entrega') <> '2026-11-24' then raise exception 'FALLA 3c: el auto de soporte sin cobrar no cuenta: %', otra->'ultimo'; end if;
+  if (rov->'ultimo'->>'entrega') is null then raise exception 'FALLA 3c: se perdieron las entregas de la empresa: %', rov->'ultimo'; end if;
+end $$;
+reset role;
+insert into public.pagos (id, empresa_id, cliente_id, fecha, monto_centavos, moneda, titular, creado_por)
+values ('eeeeeeee-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'cccccccc-0000-4000-8000-000000000002', date '2026-11-24', 100000, 'ARS', 'Prueba', 'aaaaaaaa-0000-4000-8000-000000000009');
+insert into public.aplicaciones_pago (empresa_id, pago_id, item_id, monto_centavos)
+values ('00000000-0000-4000-8000-000000000002', 'eeeeeeee-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-000000000001', 100000);
+set role authenticated;
+do $$
+declare otra jsonb;
+begin
+  select x into otra from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000002';
+  if (otra->'ultimo'->>'entrega') is not null then raise exception 'FALLA 3c: cuenta la entrega cobrada del viaje de soporte: %', otra->'ultimo'; end if;
+  if (otra->>'entregados_90')::int <> 1 or (otra->>'cobrados_90')::int <> 1 then raise exception 'FALLA 3c: los números de plata sí cuentan todo: %', otra; end if;
+end $$;
+-- Un viaje sin "creado_por" (cargado antes de que existiera el dato) entregado y cobrado sí cuenta
+reset role;
+update public.viajes set creado_por = null where empresa_id = '00000000-0000-4000-8000-000000000002';
+set role authenticated;
+do $$
+declare otra jsonb;
+begin
+  select x into otra from jsonb_array_elements(public.adopcion_plataforma()->'empresas') x where x->>'id' = '00000000-0000-4000-8000-000000000002';
+  if (otra->'ultimo'->>'entrega') is distinct from '2026-11-24' then raise exception 'FALLA 3c: se pierde la entrega cobrada de un viaje sin creado_por: %', otra->'ultimo'; end if;
+  raise notice 'OK 3c: un auto de soporte entregado y cobrado no cuenta como entrega; sin cobrar, sí (la plata cuenta todo)';
+end $$;
+
 -- 4. Personas: días de uso de los últimos 60 días, llave, admin marcada; sin choferes ni emails
 do $$
 declare
