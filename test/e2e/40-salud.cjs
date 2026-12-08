@@ -1,0 +1,65 @@
+// Salud de la plataforma: /api/salud responde, los flujos clave se anotan solos (sin nombres
+// ni montos) y la admin ve el bloque "Salud de la plataforma" en /plataforma con Face ID.
+const c = require("./comun.cjs");
+const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo) en las pruebas
+
+/** Lo anota el servidor después de responder: se espera un poco. */
+async function esperarFlujo(flujo) {
+  for (let i = 0; i < 40; i++) {
+    const n = Number(c.sql(`select count(*) from public.eventos_flujo where flujo = '${flujo}'`));
+    if (n > 0) return n;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return 0;
+}
+
+(async () => {
+  // 1. El chequeo de salud: público, sin datos, sin caché
+  const r = await fetch(`${c.APP}/api/salud`);
+  const cuerpo = await r.json();
+  c.ok(r.status === 200 && cuerpo.ok === true && Number.isInteger(cuerpo.base_ms), `/api/salud responde que la base anda (${JSON.stringify(cuerpo)})`);
+  c.ok(Object.keys(cuerpo).sort().join() === "base_ms,ok", "/api/salud no devuelve ningún dato más");
+  c.ok((r.headers.get("cache-control") ?? "").includes("no-store"), "/api/salud no queda en caché");
+
+  const navegador = await c.abrirNavegador();
+  const page = await c.nuevaPagina(navegador);
+
+  // 2. Iniciar sesión queda medido, con la empresa y el rol (sin nombres)
+  await c.entrar(page, "dueno@demo.com");
+  c.ok((await esperarFlujo("login")) === 1, "El inicio de sesión quedó medido");
+  c.ok(
+    c.sql("select empresa_id || ' ' || rol || ' ' || resultado from public.eventos_flujo where flujo = 'login'") ===
+      "00000000-0000-4000-8000-000000000001 dueno ok",
+    "Con la empresa y el rol de quien entró",
+  );
+
+  // 3. La admin ve la salud: un problema abierto, uno resuelto y los flujos
+  c.sql("update public.empresas set creado_en = now() - interval '30 days'");
+  c.sql(`insert into public.admins_plataforma (user_id) values ('${GABI}')`);
+  c.sql(`insert into public.chequeos_salud (en, objetivo, estado, ms) select now() - g * interval '10 minutes', 'app', 'ok', 400 + g from generate_series(0, 20) g`);
+  c.sql("insert into public.alertas_salud (clave, gravedad, texto, desde) values ('flujo_lento:recordatorio', 'leve', '🟠 Lento: \"Recordatorio de cobro\" tarda 4,0 s', now() - interval '20 minutes')");
+  c.sql("insert into public.alertas_salud (clave, gravedad, texto, desde, resuelta_en) values ('app_caida', 'grave', '🔴 La app no responde', now() - interval '2 days', now() - interval '2 days' + interval '15 minutes')");
+  await c.entrarConFaceID(page);
+  await page.goto(`${c.APP}/plataforma`);
+  const t = await c.texto(page);
+  c.ok(t.includes("Salud de la plataforma") && t.includes("Anda, pero lento"), "Ve el bloque de salud con su estado");
+  c.ok(t.includes("Lento: \"Recordatorio de cobro\" tarda 4,0 s · desde hace 20 min"), "Muestra el problema abierto y desde cuándo");
+  c.ok(t.includes("La app no responde") && t.includes("duró 15 min"), "Muestra los problemas de los últimos días y cuánto duraron");
+  c.ok(t.includes("Iniciar sesión") && t.includes("Funcionó (24 h)") && t.includes("100 %"), "Muestra los flujos medidos y cuánto funcionó");
+  c.ok(t.includes("Telegram sin configurar"), "Avisa que el bot de Telegram no está configurado");
+  c.ok(await c.sinScrollHorizontal(page), "Sin scroll horizontal a 375 px");
+  await page.screenshot({ path: `${c.CAPTURAS}/salud-375.png`, fullPage: true });
+
+  const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
+  await c.entrar(pc, "dueno@demo.com");
+  await c.entrarConFaceID(pc);
+  await pc.goto(`${c.APP}/plataforma`);
+  await c.texto(pc);
+  c.ok(await c.sinScrollHorizontal(pc), "Sin scroll horizontal a 1280 px");
+  await pc.screenshot({ path: `${c.CAPTURAS}/salud-1280.png`, fullPage: true });
+  c.ok(Number(c.sql("select count(*) from public.eventos_flujo where flujo = 'login_llave'")) >= 1, "Entrar con Face ID también quedó medido");
+
+  for (const p of [page, pc]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" ")}`);
+  await navegador.close();
+  c.terminar();
+})();

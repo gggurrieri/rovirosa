@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { validarPlazos } from "@/lib/cobranza";
 import { mensajeDeBase } from "@/lib/errores";
+import { anotarFlujo, inicio } from "@/lib/flujos";
 import { type AutoAdeudado, armarMensaje, linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -19,6 +20,7 @@ export async function recordar(_anterior: EstadoAccion, formData: FormData): Pro
   await exigirAppAccion();
   const id = z.guid().safeParse(formData.get("cliente_id"));
   if (!id.success) return { error: "No se encontró el cliente." };
+  const desde = inicio();
   const supabase = await crearClienteServidor();
 
   // El número se revisa ANTES de registrar: si no sirve, no queda un recordatorio que nunca salió.
@@ -28,6 +30,7 @@ export async function recordar(_anterior: EstadoAccion, formData: FormData): Pro
   if (!numero) return { error: "Falta el WhatsApp del cliente (o no es válido).", clienteId: id.data };
 
   const { data, error } = await supabase.rpc("registrar_recordatorio", { p_cliente_id: id.data });
+  anotarFlujo(supabase, "recordatorio", desde, error);
   if (error) return { error: mensajeDeBase(error), clienteId: id.data };
   const d = data as { cliente: string; empresa: string; etapa: number; datos_cobro: string | null; mensaje: string | null; autos: (AutoAdeudado & { saldo: unknown })[] };
   const texto = armarMensaje({

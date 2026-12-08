@@ -38,8 +38,17 @@ export const cadaLatido = (minutos: number) => (minutos > 0 ? Math.min(LATIDO, M
 /** El servidor lleva su propia cuenta del bloqueo (cookie httpOnly): se le avisa si este equipo tiene llave. */
 export const avisarLlaveAlServidor = (conLlave: boolean) =>
   fetch("/desbloquear/armar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conLlave }) }).catch(() => {});
-/** Después de identificarse con la llave, el servidor también desbloquea (revisa que sea reciente). */
-export const confirmarDesbloqueo = () => fetch("/desbloquear/confirmar", { method: "POST" }).then((r) => r.ok).catch(() => false);
+/**
+ * Después de identificarse con la llave, el servidor también desbloquea (revisa que sea reciente).
+ * `ms`: cuánto tardó entrar con Face ID (para el tablero de salud de la plataforma).
+ */
+export const confirmarDesbloqueo = (ms?: number) =>
+  fetch("/desbloquear/confirmar", {
+    method: "POST",
+    ...(ms === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify({ ms: Math.round(ms) }) }),
+  })
+    .then((r) => r.ok)
+    .catch(() => false);
 
 const OTRA_PERSONA = "otra_persona";
 const SIN_SESION = "sin_sesion";

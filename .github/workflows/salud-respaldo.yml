@@ -1,0 +1,54 @@
+# Respaldo del chequeo de salud. El chequeo principal lo hace la base cada 10 minutos y avisa
+# por Telegram; pero si se cae Supabase entero, la base no puede avisar. Este chequeo corre
+# afuera (en GitHub) cada 2 horas: si la app o la base no responden, manda el aviso por Telegram.
+# Cada 2 horas y no cada hora: el repo es privado y GitHub da 2000 minutos gratis por mes
+# (cada corrida usa ~1 minuto; las pruebas de cada PR ya usan ~10).
+# Secrets: TELEGRAM_TOKEN y TELEGRAM_CHAT_ID (los mismos del bot que usa la base).
+name: Salud (respaldo)
+
+on:
+  schedule:
+    - cron: "23 */2 * * *" # cada 2 horas, a los 23 minutos
+  workflow_dispatch: # para correrlo a mano desde la pestaña Actions
+
+jobs:
+  chequeo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ¿Responden la app y la base?
+        id: chequeo
+        env:
+          URL_APP: https://trakroad.netlify.app
+        run: |
+          # Dos intentos separados por un minuto: un corte de segundos no es una caída.
+          for intento in 1 2; do
+            app=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$URL_APP/login" || echo 000)
+            salud=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$URL_APP/api/salud" || echo 000)
+            echo "Intento $intento: app $app, base $salud"
+            if [ "$app" = "200" ] && [ "$salud" = "200" ]; then echo "problema=" >> "$GITHUB_OUTPUT"; exit 0; fi
+            [ "$intento" = 1 ] && sleep 60
+          done
+          if [ "$app" != "200" ]; then
+            echo "problema=La app no responde (código $app)" >> "$GITHUB_OUTPUT"
+          else
+            echo "problema=La base de datos no responde (código $salud): puede estar pausada o caída" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Aviso por Telegram
+        if: steps.chequeo.outputs.problema != ''
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PROBLEMA: ${{ steps.chequeo.outputs.problema }}
+        run: |
+          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::error::$PROBLEMA. Faltan los secrets TELEGRAM_TOKEN y TELEGRAM_CHAT_ID para avisar."
+            exit 1
+          fi
+          curl -sS --fail --max-time 20 -o /dev/null "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=TrakRoad · 🔴 ${PROBLEMA} (chequeo de respaldo desde GitHub)"
+          # Además, la corrida queda en rojo: GitHub también avisa por email.
+          echo "::error::$PROBLEMA"
+          exit 1

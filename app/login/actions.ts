@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_BLOQUEO } from "@/lib/bloqueo";
 import { z } from "zod";
+import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type EstadoLogin = { error: string | null; email: string };
@@ -20,11 +21,15 @@ export async function iniciarSesion(_anterior: EstadoLogin, formData: FormData):
     return { error: validacion.error.issues[0].message, email };
   }
 
+  const desde = inicio();
   const supabase = await crearClienteServidor();
   const { error } = await supabase.auth.signInWithPassword(validacion.data);
   if (error) {
+    // Sin sesión no se puede anotar (la base no sabe de qué empresa es). Si Supabase está
+    // caído, lo detecta el chequeo automático de cada 10 minutos.
     return { error: mensajeDeError(error.code), email };
   }
+  anotarFlujo(supabase, "login", desde);
   // Recién identificado con la contraseña: el bloqueo del servidor arranca de cero.
   (await cookies()).delete(COOKIE_BLOQUEO);
   redirect("/");

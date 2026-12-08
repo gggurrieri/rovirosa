@@ -25,6 +25,7 @@ export function BotonLlave({ automatico }: { automatico: boolean }) {
   }, []);
   const entrar = useCallback(async () => {
     setEstado({ entrando: true, error: null });
+    const desde = performance.now();
     const supabase = crearClienteNavegador();
     const { data, error } = await supabase.auth.signInWithPasskey();
     if (error || !data?.user) {
@@ -32,7 +33,7 @@ export function BotonLlave({ automatico }: { automatico: boolean }) {
       return;
     }
     almacen.guardar(claveUltimoUso(data.user.id), String(Date.now()));
-    await confirmarDesbloqueo(); // el bloqueo del servidor también arranca de cero
+    await confirmarDesbloqueo(performance.now() - desde); // el bloqueo del servidor también arranca de cero
     // La sesión nueva ya está en las cookies: una sola carga de Inicio, que el servidor arma con
     // ella (antes eran dos seguidas, replace + refresh, y en servidores fríos sumaban segundos).
     window.location.replace("/");

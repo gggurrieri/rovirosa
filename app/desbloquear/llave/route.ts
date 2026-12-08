@@ -12,6 +12,7 @@ import { mismoOrigen } from "@/lib/bloqueo";
 import { personaVerificada } from "@/lib/llave-verificacion";
 import { guardarCookieBloqueo } from "@/lib/bloqueo-cookie";
 import { minutosDeBloqueoDe } from "@/lib/datos";
+import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { configSupabase } from "@/lib/supabase/config";
 import { esCookieDeSesion } from "@/lib/supabase/sesion-cookies";
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: { code: "sin_verificacion" } }, { status: 401 });
   }
 
+  const desde = inicio();
   // Verificar con un cliente aparte que NO guarda nada todavía: las cookies de la sesión nueva
   // quedan en espera hasta comprobar que es la misma persona.
   let enEspera: CookieNueva[] = [];
@@ -93,6 +95,7 @@ export async function POST(request: Request) {
   if (error || !uid) {
     // Sin código (Supabase caído, sin red): es un problema pasajero, no de la llave.
     const code = error?.code ?? "error_temporal";
+    anotarFlujo(supabase, "desbloqueo_llave", desde, code === "error_temporal" ? "error_servidor" : "rechazado");
     return NextResponse.json({ error: { code } }, { status: code === "error_temporal" ? 502 : 401 });
   }
   if (uid !== userId) {
@@ -111,5 +114,6 @@ export async function POST(request: Request) {
   const respuesta = NextResponse.json({ ok: true, uid });
   const minutos = await minutosDeBloqueoDe(supabase, uid);
   if (minutos !== null) guardarCookieBloqueo(respuesta, { uid, minutos, ts: Date.now() }, new URL(request.url).protocol === "https:");
+  anotarFlujo(supabase, "desbloqueo_llave", desde);
   return respuesta;
 }

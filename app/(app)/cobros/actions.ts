@@ -12,6 +12,7 @@ import { mensajeRecibo } from "@/lib/recibos";
 import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { urlBase } from "@/lib/url-base";
 import { mensajeDeBase } from "@/lib/errores";
+import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type EstadoFormulario = { error: string | null };
@@ -60,6 +61,8 @@ export async function registrarPago(_anterior: EstadoFormulario, formData: FormD
   // ya cambiaron por el primer envío.
   if (await existePago(pago.id)) redirect(`/cobros?registrado=${pago.id}`);
 
+  // Se mide desde acá: validar saldos, subir el comprobante y guardar (lo que espera la persona).
+  const desde = inicio();
   // Se valida contra los saldos de este momento, no contra lo que vio el formulario.
   const pendientes = (await obtenerPendientes()).filter((i) => i.cliente_id === pago.cliente_id);
   const error = validarAplicaciones(pendientes, monto.centavos, pago.moneda, pago.aplicaciones);
@@ -89,6 +92,7 @@ export async function registrarPago(_anterior: EstadoFormulario, formData: FormD
     p_aplicaciones: pago.aplicaciones,
     p_comprobante_path: rutaComprobante,
   });
+  anotarFlujo(supabase, "registrar_cobro", desde, errorBase);
   if (errorBase) return { error: mensajeDeBase(errorBase) };
 
   redirect(`/cobros?registrado=${pago.id}`);

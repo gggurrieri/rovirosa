@@ -6,6 +6,7 @@ import { z } from "zod";
 import { existeViaje, obtenerOpcionesViaje, obtenerViaje, viajeOriginal } from "@/lib/datos-viajes";
 import { armarCambios } from "@/lib/edicion";
 import { mensajeDeBase } from "@/lib/errores";
+import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { armarViaje } from "@/lib/viajes";
 
@@ -71,6 +72,7 @@ export async function crearViaje(_anterior: EstadoFormulario, formData: FormData
     return { error: "Hay autos con precio $ 0. Confirmalo antes de guardar." };
   }
 
+  const desde = inicio();
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("crear_viaje", {
     p_id: datos.id,
@@ -85,6 +87,7 @@ export async function crearViaje(_anterior: EstadoFormulario, formData: FormData
     p_notas: datos.notas,
     p_items: armado.items,
   });
+  anotarFlujo(supabase, "cargar_viaje", desde, error);
   if (error) return { error: mensajeDeBase(error) };
 
   redirect(`/viajes/${datos.id}?creado=1`);
