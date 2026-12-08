@@ -3,7 +3,7 @@
 -- =============================================================================
 -- Para demos y ensayos (y, más adelante, las empresas de prueba de cada cliente nuevo).
 -- La marca la pone solo quien administra TrakRoad, a mano en la base:
---   update public.empresas set es_prueba = true where nombre = 'Rovirosa (ensayo)';
+--   update public.empresas set es_prueba = true where id = '<id>' returning nombre;
 -- Una empresa no puede marcarse a sí misma (la política de update de empresas deja
 -- cambiar otras columnas): si pudiera, se escondería del tablero de soporte.
 -- En /plataforma se ve igual, al final, con "De prueba" y sin alertas.
@@ -250,6 +250,7 @@ declare
   v_linea text;
   v_avisos text[];
   v_empresas int := 0;
+  v_prueba int;
 begin
   select count(*), count(*) filter (where estado = 'ok') into v_total, v_ok
   from public.chequeos_salud where objetivo = 'app' and en >= v_desde and en < v_hasta and estado <> 'pendiente';
@@ -317,7 +318,15 @@ begin
   end loop;
 
   if v_empresas > 15 then
-    v_txt := v_txt || E'\n\n…y ' || (v_empresas - 15) || ' empresas más: el detalle está en Más → Adopción y salud.';
+    v_txt := v_txt || E'\n\n…y ' || (v_empresas - 15) || case when v_empresas - 15 = 1 then ' empresa más' else ' empresas más' end
+                   || ': el detalle está en Más → Adopción y salud.';
+  end if;
+  -- Que no parezca un resumen cortado: cuántas quedaron afuera por ser de prueba
+  select count(*) into v_prueba from public.empresas where es_prueba;
+  if v_empresas = 0 then
+    v_txt := v_txt || E'\n\nTodavía no hay empresas reales' || case when v_prueba > 0 then format(' (%s de prueba, no se cuentan).', v_prueba) else '.' end;
+  elsif v_prueba > 0 then
+    v_txt := v_txt || E'\n\n(' || v_prueba || case when v_prueba = 1 then ' empresa de prueba no se cuenta.)' else ' empresas de prueba no se cuentan.)' end;
   end if;
   return v_txt;
 end;

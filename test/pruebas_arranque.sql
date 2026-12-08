@@ -17,5 +17,8 @@ do $$ declare e uuid := (select id from public.empresas where nombre = 'Rovirosa
              and chofer_habitual_id not in (select id from public.choferes where empresa_id = e)) then raise exception 'FALLA 1: chofer de otra empresa'; end if;
   if (select count(*) from public.tarifas where empresa_id = e) <> 0 or (select count(*) from public.viajes where empresa_id = e) <> 0 then raise exception 'FALLA 1: no está limpia'; end if;
   if not exists (select 1 from public.invitaciones where empresa_id = e and email = 'admin@correo.com' and rol = 'administrativo') then raise exception 'FALLA 1: invitación'; end if;
-  raise notice 'OK 1: empresa limpia con la flota de la demo, el dueño adentro, invitación al administrativo; correrlo dos veces no duplica';
+  if not (select es_prueba from public.empresas where id = '00000000-0000-4000-8000-000000000001') or (select es_prueba from public.empresas where id = e) then
+    raise exception 'FALLA 1: la demo tiene que quedar de prueba y la real no';
+  end if;
+  raise notice 'OK 1: empresa limpia con la flota de la demo, el dueño adentro, invitación al administrativo, la demo de prueba; correrlo dos veces no duplica';
 end $$;

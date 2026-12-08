@@ -414,5 +414,5 @@ Antes del paso 3, abrí tu bot en Telegram y tocá **Iniciar**: un bot no puede 
 Para mandar los avisos a otra dirección de la app (otro dominio): `update public.plataforma_config set url_app = 'https://…';`.
 
 **Empresas de prueba** (demos y ensayos): marcalas en el SQL Editor para que no cuenten como uso:
-`update public.empresas set es_prueba = true where nombre = 'Rovirosa (ensayo)';` (con `false` vuelve a contar).
-En **Adopción y salud** aparecen al final, con "De prueba" y sin alertas, y no salen en el resumen diario de Telegram. La salud de la app (chequeos y tiempos de los flujos) sí las incluye. Solo se marca desde la base: una empresa no puede marcarse a sí misma. Para las cuentas de demo, mejor esto que hacerlas admins de la plataforma: un admin ve todas las empresas.
+`update public.empresas set es_prueba = true where id = '<id de la empresa>' returning nombre;` (por id: el nombre se puede repetir; `returning` confirma cuál quedó marcada; con `false` vuelve a contar). `supabase/admin/arrancar_empresa_real.sql` ya marca la demo.
+En **Adopción y salud** aparecen al final, con "De prueba" y sin alertas, y no salen en el resumen diario de Telegram. La salud de la app (chequeos y tiempos de los flujos) sí las incluye. Su tarjeta sigue mostrando los viajes y cobros de las últimas 4 semanas: si una empresa de prueba empieza a usarse en serio, desmarcala. Solo se marca desde la base: una empresa no puede marcarse a sí misma. Para las cuentas de demo, mejor esto que hacerlas admins de la plataforma: un admin ve todas las empresas.

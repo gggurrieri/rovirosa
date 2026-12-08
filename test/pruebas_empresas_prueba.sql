@@ -112,8 +112,19 @@ declare v text := public.salud_resumen_texto();
 begin
   if v like '%Otra transportista%' then raise exception 'FALLA 5: la empresa de prueba aparece en el resumen: %', v; end if;
   if v not like '%Rovirosa (demo):%' then raise exception 'FALLA 5: falta la empresa real: %', v; end if;
+  if v not like '%(1 empresa de prueba no se cuenta.)%' then raise exception 'FALLA 5: no dice cuántas quedaron afuera: %', v; end if;
   raise notice 'OK 5: el resumen diario no incluye las empresas de prueba';
 end $$;
+
+-- 5b. Si todas son de prueba, lo dice (no parece un resumen cortado)
+update public.empresas set es_prueba = true;
+do $$
+declare v text := public.salud_resumen_texto();
+begin
+  if v not like '%Todavía no hay empresas reales (2 de prueba, no se cuentan).%' then raise exception 'FALLA 5b: %', v; end if;
+  raise notice 'OK 5b: si todas son de prueba, el resumen lo aclara';
+end $$;
+update public.empresas set es_prueba = false where id = '00000000-0000-4000-8000-000000000001';
 
 -- 6. Desmarcada por soporte, vuelve al resumen
 update public.empresas set es_prueba = false where id = '00000000-0000-4000-8000-000000000002';
