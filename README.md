@@ -405,7 +405,9 @@ Arriba de `/plataforma` está el bloque **Salud de la plataforma**. Todo vive en
 3. Tu número de chat: escribile a **@userinfobot** en Telegram y te lo dice.
 4. En Supabase → **Integrations → Vault → Add new secret** (no en el SQL Editor: ahí queda en el historial): `telegram_token` con el token y `telegram_chat_id` con el número de chat.
 5. Probá en el SQL Editor: `select public.enviar_telegram('Hola desde TrakRoad');`
-6. En GitHub → Settings → Secrets → Actions: `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` (para el respaldo).
+6. En GitHub → Settings → Secrets → Actions: `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` (para el respaldo). Probalo en **Actions → Salud (respaldo) → Run workflow**, tildando "Mandar un mensaje de prueba": tiene que llegar "✅ Respaldo de GitHub conectado". Si la corrida sale en rojo, los secrets no coinciden con los del Vault.
+
+Antes del paso 3, abrí tu bot en Telegram y tocá **Iniciar**: un bot no puede escribirle a quien no le escribió antes (Telegram responde "chat not found"). Si el token se ve en una captura o un chat, cambialo con `/revoke` en @BotFather y actualizalo en los dos lugares.
 
 **No publicar el esquema `net` en la API** (Supabase → Settings → API → Exposed schemas: solo `public` y `graphql_public`). pg_net lo instala Supabase con permisos abiertos que no se pueden sacar; si `net` se publicara, cualquiera con la clave pública podría pedir URLs desde la base o leer las respuestas de Telegram.
 

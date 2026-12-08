@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "23 */2 * * *" # cada 2 horas, a los 23 minutos
   workflow_dispatch: # para correrlo a mano desde la pestaña Actions
+    inputs:
+      prueba:
+        description: "Mandar un mensaje de prueba a Telegram (para confirmar que los secrets están bien)"
+        type: boolean
+        default: false
 
 permissions: {} # no lee ni escribe nada del repo
 
@@ -44,6 +49,25 @@ jobs:
           else
             echo "problema=" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Mensaje de prueba por Telegram
+        if: inputs.prueba && steps.chequeo.outputs.problema == ''
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::error::Faltan los secrets TELEGRAM_TOKEN y TELEGRAM_CHAT_ID."
+            exit 1
+          fi
+          # --fail: si el token o el chat están mal, Telegram responde 401/400 y la corrida queda en rojo.
+          if ! curl -sS --fail --max-time 20 -o /dev/null "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=TrakRoad · ✅ Respaldo de GitHub conectado: si se cae la app o la base, te aviso desde acá."; then
+            echo "::error::Telegram rechazó el mensaje: revisá que TELEGRAM_TOKEN y TELEGRAM_CHAT_ID sean los mismos que en el Vault de Supabase."
+            exit 1
+          fi
+          echo "Mensaje de prueba enviado."
 
       - name: Aviso por Telegram
         if: steps.chequeo.outputs.problema != ''
