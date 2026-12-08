@@ -134,8 +134,7 @@ grant execute on function public.salud_ping() to anon, authenticated;
 -- -----------------------------------------------------------------------------
 -- Registrar un flujo (lo llama el servidor de la app después de responder)
 -- -----------------------------------------------------------------------------
--- Con sesión: la empresa y el rol salen del usuario. Tope de 120 por minuto por
--- empresa: si alguien llama a mano para ensuciar los números, no puede inundar.
+-- Con sesión: la empresa y el rol salen del usuario (con topes, abajo).
 create or replace function public.registrar_flujo(p_flujo text, p_ms int, p_resultado text, p_codigo text default null)
 returns void
 language plpgsql

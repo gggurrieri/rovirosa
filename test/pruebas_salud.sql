@@ -355,7 +355,9 @@ do $$ begin
   raise notice 'OK 10d: si Telegram no recibe el aviso, el tablero lo muestra';
 end $$;
 
--- 10e. Desde la app nadie usa pg_net ni lee sus tablas
+-- 10e. Desde la app nadie usa pg_net ni lee sus tablas. En Supabase pg_net es de supabase_admin y
+--      no se le pueden sacar los permisos: ahí lo protege que el esquema net NO esté publicado
+--      en la API (Settings → API → Exposed schemas). Ver README.
 do $$ begin
   begin
     perform net.http_get('https://ejemplo.com');

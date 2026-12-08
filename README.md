@@ -407,4 +407,6 @@ Arriba de `/plataforma` está el bloque **Salud de la plataforma**. Todo vive en
 5. Probá en el SQL Editor: `select public.enviar_telegram('Hola desde TrakRoad');`
 6. En GitHub → Settings → Secrets → Actions: `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` (para el respaldo).
 
+**No publicar el esquema `net` en la API** (Supabase → Settings → API → Exposed schemas: solo `public` y `graphql_public`). pg_net lo instala Supabase con permisos abiertos que no se pueden sacar; si `net` se publicara, cualquiera con la clave pública podría pedir URLs desde la base o leer las respuestas de Telegram.
+
 Para mandar los avisos a otra dirección de la app (otro dominio): `update public.plataforma_config set url_app = 'https://…';`.
