@@ -69,6 +69,9 @@ begin
     raise notice 'Invitación a la demo para % (creá ese usuario en /registro).', v_email_demo;
   end if;
 
+  -- La demo queda como empresa de prueba: no cuenta como uso ni sale en el resumen diario
+  update public.empresas set es_prueba = true where id = v_demo and not es_prueba;
+
   perform public.admin_mover_usuario(v_email_dueno, v_empresa, 'dueno');
   raise notice '% ahora es dueño de "%".', v_email_dueno, v_nombre;
 
