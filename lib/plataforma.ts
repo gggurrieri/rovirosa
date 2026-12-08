@@ -35,6 +35,8 @@ export type EmpresaCruda = {
   dias_cobro_90: number | null;
   entregados_90: number;
   cobrados_90: number;
+  /** Empresa de demo o ensayo: se muestra, pero sin alertas y al final. */
+  es_prueba?: boolean;
 };
 
 export type AdopcionCruda = { hoy: string; semanas: string[]; empresas: EmpresaCruda[] };
@@ -55,7 +57,7 @@ export const UMBRALES = {
 
 export type Gravedad = "grave" | "leve";
 export type Alerta = { clave: string; gravedad: Gravedad; texto: string };
-export type Semaforo = "rojo" | "amarillo" | "verde" | "nueva";
+export type Semaforo = "rojo" | "amarillo" | "verde" | "nueva" | "prueba";
 
 export type UsoPersona = {
   /** "Dueño", "Administrativo 2": la base no devuelve nombres de personas. */
@@ -203,9 +205,12 @@ export function resumirEmpresa(e: EmpresaCruda, semanas: string[], hoy: string):
     const orden = cuentan.slice(0, i + 1).filter((x) => x.rol === p.rol).length;
     return usoDe({ ...p, orden }, semanas, hoy, repetido(p.rol));
   });
-  const alertas = alertasDe(e, personas, e.invitaciones, hoy);
+  // Una empresa de prueba no necesita atención: sin alertas, aunque nadie la use
+  const alertas = e.es_prueba ? [] : alertasDe(e, personas, e.invitaciones, hoy);
   const nueva = diasEntre(e.creada, hoy) < UMBRALES.diasDeGracia && !e.primer.viaje;
-  const semaforo: Semaforo = nueva
+  const semaforo: Semaforo = e.es_prueba
+    ? "prueba"
+    : nueva
     ? "nueva"
     : alertas.some((a) => a.gravedad === "grave")
       ? "rojo"
@@ -234,9 +239,9 @@ export function resumirEmpresa(e: EmpresaCruda, semanas: string[], hoy: string):
   };
 }
 
-const ORDEN: Record<Semaforo, number> = { rojo: 0, amarillo: 1, verde: 2, nueva: 3 };
+const ORDEN: Record<Semaforo, number> = { rojo: 0, amarillo: 1, verde: 2, nueva: 3, prueba: 4 };
 
-/** Todas las empresas, las que necesitan atención primero. */
+/** Todas las empresas, las que necesitan atención primero y las de prueba al final. */
 export function resumirAdopcion(a: AdopcionCruda): EmpresaResumida[] {
   return a.empresas.map((e) => resumirEmpresa(e, a.semanas, a.hoy)).sort((x, y) => ORDEN[x.semaforo] - ORDEN[y.semaforo]);
 }

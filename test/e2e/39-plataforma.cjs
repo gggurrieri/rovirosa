@@ -60,6 +60,16 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo
   c.ok(t.includes("No hay usuario administrativo") && !t.includes("No hay usuario dueño"), "La otra empresa tiene dueño propio pero no administrativo");
   c.ok(t.includes("Todavía no cargaron ningún viaje"), "Avisa que la empresa no cargó viajes");
 
+  // 3b. Marcada como empresa de prueba (demo): sin alertas y al final
+  c.sql("update public.empresas set es_prueba = true where id = '00000000-0000-4000-8000-000000000002'");
+  await page.goto(`${c.APP}/plataforma?empresa=00000000-0000-4000-8000-000000000002`);
+  t = await c.texto(page);
+  c.ok(t.includes("De prueba") && t.includes("No cuenta como uso"), "La empresa de prueba se marca como tal en su tarjeta");
+  c.ok(t.includes("Empresa de prueba: no genera alertas") && !t.includes("No hay usuario administrativo"), "La empresa de prueba no muestra alertas");
+  const orden = await page.getByRole("navigation", { name: "Empresas" }).getByRole("link").allInnerTexts();
+  c.ok(orden.length === 2 && orden[1].includes("Otra transportista"), "La empresa de prueba va al final");
+  c.sql("update public.empresas set es_prueba = false where id = '00000000-0000-4000-8000-000000000002'");
+
   // 4. Computadora
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(pc, "dueno@demo.com");

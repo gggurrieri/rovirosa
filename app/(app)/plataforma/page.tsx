@@ -16,6 +16,7 @@ const SEMAFORO: Record<Semaforo, { tono: TonoChip; texto: string; acento: "pelig
   amarillo: { tono: "advertencia", texto: "A mirar", acento: "advertencia" },
   verde: { tono: "exito", texto: "En uso", acento: "exito" },
   nueva: { tono: "info", texto: "Recién empieza", acento: "ninguno" },
+  prueba: { tono: "neutro", texto: "De prueba", acento: "ninguno" },
 };
 
 // Paleta de Métricas (azul y naranja: se distinguen también con daltonismo)
@@ -112,7 +113,9 @@ function TarjetaEmpresa({ e, elegida }: { e: EmpresaResumida; elegida: boolean }
         <Chip tono={s.tono}>{s.texto}</Chip>
       </div>
       <p className="mt-1 text-base text-tinta-2">
-        {e.alertas.length === 0
+        {e.semaforo === "prueba"
+          ? "No cuenta como uso"
+          : e.alertas.length === 0
           ? "Sin alertas"
           : `${e.alertas.length} ${e.alertas.length === 1 ? "alerta" : "alertas"}${graves ? ` (${graves} ${graves === 1 ? "grave" : "graves"})` : ""}`}
       </p>
@@ -130,7 +133,9 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
       <h2 className="text-xl font-bold break-words">{e.nombre}</h2>
 
       <div className="flex flex-col gap-2" aria-label="Alertas">
-        {e.alertas.length === 0 ? (
+        {e.semaforo === "prueba" ? (
+          <Aviso tono="info">Empresa de prueba: no genera alertas ni aparece en el resumen diario de Telegram.</Aviso>
+        ) : e.alertas.length === 0 ? (
           <Aviso tono="exito">Sin alertas: la empresa usa la app.</Aviso>
         ) : (
           e.alertas.map((a) => (

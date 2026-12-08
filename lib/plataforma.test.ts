@@ -195,4 +195,26 @@ describe("orden", () => {
     });
     expect(r.map((e) => e.id)).toEqual(["rojo", "amarilla", "verde"]);
   });
+
+  it("las empresas de prueba van al final", () => {
+    const r = resumirAdopcion({
+      hoy: HOY,
+      semanas: SEMANAS,
+      empresas: [empresa({ id: "demo", es_prueba: true }), empresa({ id: "nueva", creada: "2026-11-24", primer: { viaje: null, cobro: null, recordatorio: null } }), empresa({ id: "verde" })],
+    });
+    expect(r.map((e) => e.id)).toEqual(["verde", "nueva", "demo"]);
+  });
+});
+
+describe("empresa de prueba", () => {
+  it("no genera alertas aunque nadie la use", () => {
+    const r = resumirEmpresa(empresa({ es_prueba: true, personas: [], vencidos: [1, 2, 3] }), SEMANAS, HOY);
+    expect(r.semaforo).toBe("prueba");
+    expect(r.alertas).toEqual([]);
+  });
+
+  it("sin la marca, la misma empresa sí alerta", () => {
+    const r = resumirEmpresa(empresa({ personas: [], vencidos: [1, 2, 3] }), SEMANAS, HOY);
+    expect(r.semaforo).toBe("rojo");
+  });
 });
