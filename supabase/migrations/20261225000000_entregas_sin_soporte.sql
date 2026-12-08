@@ -4,7 +4,8 @@
 -- La alerta "Hay entregas pero nunca se registró un cobro" comparaba entregas de TODOS los
 -- viajes con cobros cargados por la empresa (sin soporte). Si soporte cargaba un viaje y su
 -- cobro de prueba, la alerta saltaba igual, al lado de "100 % cobrado". Ahora la última
--- entrega usa el mismo criterio que viajes y cobros: sin los viajes que cargó soporte.
+-- entrega no cuenta los autos de viajes de soporte que ya están cobrados. Si soporte carga un
+-- viaje real (al arrancar una empresa) y la empresa lo entrega sin cobrar, la alerta sí salta.
 -- Los números de plata (vencido, recuperado, % cobrado) siguen contando todo: son el negocio
 -- de la empresa, no su uso de la app.
 
@@ -74,9 +75,10 @@ begin
                               and s.fecha_entrega > v_hoy - 90 and s.fecha_entrega <= v_hoy) as entregados_90,
            count(*) filter (where s.estado_cobro = 'pagado' and s.precio_centavos > 0
                               and s.fecha_entrega > v_hoy - 90 and s.fecha_entrega <= v_hoy) as cobrados_90,
-           -- Como viajes y cobros: sin los viajes que cargó soporte (es uso de la app, no plata)
+           -- Sin los autos de viajes de soporte que ya están cobrados (prueba de punta a punta de
+           -- soporte). Un auto de soporte entregado y SIN cobrar sí cuenta: es plata por cobrar.
            max(s.fecha_entrega) filter (where s.estado_cobro <> 'cancelado' and s.fecha_entrega <= v_hoy
-                                          and (v.creado_por is null or v.creado_por not in (select user_id from admins))) as ultima_entrega
+                                          and not (s.estado_cobro = 'pagado' and v.creado_por in (select user_id from admins))) as ultima_entrega
     from public.v_items_saldo s
     join public.viajes v on v.id = s.viaje_id
     group by s.empresa_id
