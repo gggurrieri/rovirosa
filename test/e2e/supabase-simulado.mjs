@@ -25,7 +25,7 @@ function token(user, metodo = "password") {
     amr: [{ method: metodo, timestamp: Math.floor(Date.now() / 1000) }] })}.${Buffer.from("firma-simulada").toString("base64url")}`;
 }
 // El "refresh token" lleva el usuario (como el de verdad, sirve para pedir un pase nuevo).
-const refresco = (u) => `r1.${b64({ id: u.id, email: u.email })}`;
+const refresco = (u, metodo = "password") => `r1.${b64({ id: u.id, email: u.email, metodo })}`;
 function leerToken(req) {
   const t = (req.headers.authorization ?? "").replace("Bearer ", "");
   try { return leerB64(t.split(".")[1]); } catch { return null; }
@@ -75,12 +75,14 @@ async function tiposDeParametros(funcion) {
   return Object.fromEntries(rows.map((r) => [r.nombre, r.tipo]));
 }
 
-async function comoUsuario(sub, fn) {
+async function comoUsuario(sub, fn, claims = null) {
   const c = await pool.connect();
   try {
     await c.query("begin");
     await c.query("set local role authenticated");
     await c.query("select set_config('request.jwt.claim.sub', $1, true)", [sub ?? ""]);
+    // Como Supabase: el pase entero queda disponible en auth.jwt() (por ejemplo, cómo se identificó)
+    await c.query("select set_config('request.jwt.claims', $1, true)", [claims ? JSON.stringify(claims) : ""]);
     const r = await fn(c);
     await c.query("commit");
     return r;
@@ -246,7 +248,7 @@ async function passkeys(req, url, enviar) {
     llave.last_used_at = new Date().toISOString();
     const { rows: [u] } = await pool.query("select id, email from auth.users where id = $1", [llave.sub]);
     console.log(`ENTRÓ CON LLAVE sub=${u.id.slice(-4)}`);
-    return enviar(200, { access_token: token(u, "passkey"), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u), user: usuario(u) });
+    return enviar(200, { access_token: token(u, "passkey"), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u, "passkey"), user: usuario(u) });
   }
   const una = /^\/auth\/v1\/passkeys\/([0-9a-f-]+)$/.exec(url.pathname);
   if (!sub) return enviar(401, { code: "no_authorization", msg: "Sin sesión" });
@@ -319,7 +321,9 @@ http.createServer(async (req, res) => {
       try { u = leerB64(String(refresh_token).split(".")[1]); } catch {}
       if (!u?.id) return enviar(400, { code: "refresh_token_not_found", error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
       console.log(`RENOVAR ${u.email}`);
-      return enviar(200, { access_token: token(u), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u), user: usuario(u) });
+      // Como Supabase: la sesión renovada conserva cómo se identificó la persona (contraseña o llave)
+      const metodo = u.metodo ?? "password";
+      return enviar(200, { access_token: token(u, metodo), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u, metodo), user: usuario(u) });
     }
     if (url.pathname === "/auth/v1/token") {
       const { email, password } = await cuerpo(req);
@@ -341,7 +345,8 @@ http.createServer(async (req, res) => {
 
     const rpc = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(url.pathname);
     if (rpc) {
-      const sub = leerToken(req)?.sub;
+      const pase = leerToken(req);
+      const sub = pase?.sub;
       const args = await cuerpo(req);
       const claves = Object.keys(args);
       // Listas de textos (por ejemplo, uuid[]) van como arreglo de Postgres; el resto de los objetos, como jsonb.
@@ -354,7 +359,7 @@ http.createServer(async (req, res) => {
         return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
       });
       const sql = `select public.${rpc[1]}(${claves.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`;
-      const filas = await comoUsuario(sub, async (c) => (await c.query(sql, valores)).rows);
+      const filas = await comoUsuario(sub, async (c) => (await c.query(sql, valores)).rows, pase);
       return enviar(200, filas[0].r);
     }
 
