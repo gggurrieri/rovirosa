@@ -17,8 +17,11 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  -- auth.uid() es null solo fuera de la app (SQL Editor, migraciones, tareas programadas)
-  if new.es_prueba is distinct from old.es_prueba and auth.uid() is not null then
+  -- Solo fuera de la app (SQL Editor, migraciones, tareas programadas): ni un usuario logueado
+  -- ni alguien sin sesión, tampoco a través de una función security definer (links del chofer)
+  if new.es_prueba is distinct from old.es_prueba
+     and (auth.uid() is not null
+          or coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') in ('anon', 'authenticated')) then
     raise exception 'Solo soporte de TrakRoad puede marcar una empresa como de prueba'
       using errcode = '42501';
   end if;

@@ -60,6 +60,32 @@ do $$ begin
   raise notice 'OK 3b: el dueño no la desmarca';
 end $$;
 
+-- 3c. Solo con el pase completo (como lo manda la API, sin claim.sub suelto), tampoco
+reset request.jwt.claim.sub;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000003", "role": "authenticated"}';
+do $$ begin
+  begin
+    update public.empresas set es_prueba = false where id = '00000000-0000-4000-8000-000000000002';
+    raise exception 'FALLA 3c: con el pase de la API el dueño desmarcó su empresa';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK 3c: con el pase de la API tampoco';
+end $$;
+
+-- 3d. Sin sesión, ni siquiera a través de una función de la base (links del chofer)
+reset role;
+set request.jwt.claims = '{"role": "anon"}';
+do $$ begin
+  begin
+    update public.empresas set es_prueba = false where id = '00000000-0000-4000-8000-000000000002';
+    raise exception 'FALLA 3d: sin sesión se desmarcó una empresa';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK 3d: sin sesión, tampoco desde una función de la base';
+end $$;
+reset request.jwt.claims;
+set role authenticated;
+
 -- 4. El tablero la devuelve marcada (ids reales, no buscados con RLS)
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000009';
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
