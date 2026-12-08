@@ -4,11 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Aviso, Chip, EncabezadoPagina, Tarjeta, type TonoChip } from "@/components/ui";
-import { obtenerAdopcion } from "@/lib/datos-plataforma";
+import { obtenerAdopcion, obtenerSalud } from "@/lib/datos-plataforma";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EmpresaResumida, type Montos, type Semaforo, nombreSemana, resumirAdopcion } from "@/lib/plataforma";
+import { Salud } from "./Salud";
 
-export const metadata: Metadata = { title: "Adopción · TrakRoad" };
+export const metadata: Metadata = { title: "Adopción y salud · TrakRoad" };
 
 const SEMAFORO: Record<Semaforo, { tono: TonoChip; texto: string; acento: "peligro" | "advertencia" | "exito" | "ninguno" }> = {
   rojo: { tono: "peligro", texto: "Necesita atención", acento: "peligro" },
@@ -48,12 +49,12 @@ function ultimoIngreso(ultimo: string | null, hoy: string) {
  */
 export default async function Plataforma({ searchParams }: PageProps<"/plataforma">) {
   await exigirApp();
-  const [adopcion, sp] = await Promise.all([obtenerAdopcion(), searchParams]);
+  const [adopcion, salud, sp] = await Promise.all([obtenerAdopcion(), obtenerSalud(), searchParams]);
   if (!adopcion) notFound();
   if (adopcion === "requiere_llave") {
     return (
       <div className="flex flex-col gap-5 lg:max-w-xl">
-        <EncabezadoPagina titulo="Adopción" />
+        <EncabezadoPagina titulo="Adopción y salud" />
         <Aviso tono="advertencia">Este tablero muestra todas las empresas: para verlo, entrá con Face ID (o tu huella), no con la contraseña.</Aviso>
         <p className="text-base text-tinta-2">
           Cerrá sesión y entrá con Face ID. Si todavía no lo activaste en este equipo, hacelo en{" "}
@@ -72,10 +73,12 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
 
   return (
     <div className="flex flex-col gap-5">
-      <EncabezadoPagina titulo="Adopción" />
+      <EncabezadoPagina titulo="Adopción y salud" />
       <p className="-mt-3 text-base text-tinta-2">
         ¿Las empresas usan TrakRoad? Los ingresos de soporte (admins de la plataforma) no cuentan como uso.
       </p>
+
+      {salud && salud !== "requiere_llave" && <Salud s={salud} />}
 
       {empresas.length === 0 ? (
         <Tarjeta>Todavía no hay empresas.</Tarjeta>

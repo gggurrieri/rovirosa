@@ -3,6 +3,7 @@
 import type { DatosEntrega, ResultadoEntrega } from "@/components/entrega/FormularioEntrega";
 import { registrarEntrega } from "@/lib/entregas-servidor";
 import { mensajeDeBase } from "@/lib/errores";
+import { anotarFlujoLink, inicio } from "@/lib/flujos";
 import { limpiarUbicacion, validarFoto } from "@/lib/fotos";
 import { type DatosGasto, type ResultadoGasto, registrarGasto } from "@/lib/gastos-servidor";
 import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
@@ -13,10 +14,17 @@ type Resultado = { ok: true } | { ok: false; error: string };
 /** El chofer registra una entrega con su link (sin usuario): la base valida el token. */
 export async function entregarConLink(token: string, d: DatosEntrega): Promise<ResultadoEntrega> {
   if (!TOKEN_SECRETO.test(String(token))) return { ok: false, error: "El link de entrega no es válido." };
+  const desde = inicio();
   const supabase = crearClienteAnonimo();
   const u = limpiarUbicacion(d.ubicacion);
-  return registrarEntrega((fn, args) => supabase.rpc(fn, args), "registrar_constancia_link",
+  // Se guarda el error de la base (si hubo) para saber si fue una falla o una regla de negocio.
+  let errorBase: { code?: string } | null = null;
+  const r = await registrarEntrega(
+    (fn, args) => supabase.rpc(fn, args).then((res) => ((errorBase = res.error ?? errorBase), res)),
+    "registrar_constancia_link",
     { p_token: token, p_lat: u?.lat ?? null, p_lng: u?.lng ?? null, p_precision: u?.precision ?? null }, d);
+  anotarFlujoLink(supabase, token, "entrega_link", desde, r.ok ? null : (errorBase ?? "rechazado"));
+  return r;
 }
 
 /**
@@ -39,6 +47,7 @@ export async function fotoConLink(token: string, f: FormData): Promise<Resultado
   const invalido = validarFoto(datos);
   if (invalido) return { ok: false, error: invalido };
 
+  const desde = inicio();
   const supabase = crearClienteAnonimo();
   const { data: ruta, error } = await supabase.rpc("preparar_foto_link", {
     p_token: token,
@@ -49,10 +58,17 @@ export async function fotoConLink(token: string, f: FormData): Promise<Resultado
     p_nota: datos.nota || null,
     p_bytes: datos.bytes.length,
   });
-  if (error) return { ok: false, error: mensajeDeBase(error) };
+  if (error) {
+    anotarFlujoLink(supabase, token, "foto_link", desde, error);
+    return { ok: false, error: mensajeDeBase(error) };
+  }
   const fallo = await subirFotoAuto(String(ruta), datos.bytes);
-  if (fallo) return { ok: false, error: fallo };
+  if (fallo) {
+    anotarFlujoLink(supabase, token, "foto_link", desde, "error_servidor"); // no se pudo subir el archivo
+    return { ok: false, error: fallo };
+  }
   const conf = await supabase.rpc("confirmar_foto_link", { p_token: token, p_id: datos.id });
+  anotarFlujoLink(supabase, token, "foto_link", desde, conf.error);
   return conf.error ? { ok: false, error: mensajeDeBase(conf.error) } : { ok: true };
 }
 

@@ -121,4 +121,24 @@ async function deslizar(page, texto, dentro = page) {
   await page.mouse.up();
 }
 
-module.exports = { deslizar, APP, CAPTURAS, sql, hoyAR, dias, plata, porCobrar, vencido, ok, abrirNavegador, nuevaPagina, entrar, texto, sinScrollHorizontal, terminar };
+/** Entra con contraseña, activa Face ID (autenticador virtual de Chromium) y vuelve a entrar con Face ID. */
+async function entrarConFaceID(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await page.goto(`${APP}/`);
+  const oferta = page.locator("section[aria-label='Activar Face ID']");
+  await oferta.waitFor();
+  await oferta.locator("button:has-text('Activar')").click();
+  await page.waitForSelector("[role=status]:has-text('Listo')");
+  await page.goto(`${APP}/mas`);
+  await Promise.all([page.waitForURL(/login/), page.click("button:has-text('Cerrar sesión')")]);
+  const boton = page.locator("button:has-text('Entrar con')");
+  await boton.waitFor();
+  await Promise.all([page.waitForURL((u) => u.pathname === "/"), boton.click()]);
+  await texto(page);
+}
+
+module.exports = { entrarConFaceID, deslizar, APP, CAPTURAS, sql, hoyAR, dias, plata, porCobrar, vencido, ok, abrirNavegador, nuevaPagina, entrar, texto, sinScrollHorizontal, terminar };

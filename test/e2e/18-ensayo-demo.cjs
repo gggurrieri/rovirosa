@@ -6,6 +6,12 @@ const { spawnSync } = require("node:child_process");
 
 const r = spawnSync("psql", ["-q", "-v", "ON_ERROR_STOP=1", "-f", "supabase/demo/historia_6_meses.sql"], { encoding: "utf8" });
 if (r.status !== 0) throw new Error(`No se pudo cargar la historia de demo: ${r.stderr}`);
+// "Para reclamar" muestra deudas de 7 a 30 días: la historia y el seed tienen fechas fijas que con
+// los días pasan a "Para que llames vos". Un cliente con entregas de hace 10 días, sea cuando sea.
+c.sql(`update public.items_viaje set fecha_entrega = public.hoy_ar() - 10
+  where fecha_entrega is not null and cliente_id = (
+    select cliente_id from public.v_items_saldo where saldo_centavos > 0 and fecha_entrega is not null
+    group by cliente_id order by sum(saldo_centavos) limit 1)`);
 
 const ALTO = 812; // iPhone de 375 × 812
 const informe = [];

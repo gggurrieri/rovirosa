@@ -3,6 +3,7 @@
 import "server-only";
 import { aCentavos, fallo } from "./datos";
 import type { AdopcionCruda, Montos } from "./plataforma";
+import type { SaludCruda } from "./salud";
 import { crearClienteServidor } from "./supabase/server";
 
 const montos = (m: Record<string, unknown> | null | undefined): Montos =>
@@ -32,4 +33,13 @@ export async function obtenerAdopcion(): Promise<AdopcionCruda | "requiere_llave
       vencido: montos(e.vencido),
     })),
   };
+}
+
+/** Salud y rendimiento de la plataforma. Mismas reglas que la adopción (admin + Face ID). */
+export async function obtenerSalud(): Promise<SaludCruda | "requiere_llave" | null> {
+  const { data, error } = await (await crearClienteServidor()).rpc("salud_plataforma");
+  if (error) fallo("la salud de la plataforma", error);
+  if (!data) return null;
+  if ((data as { requiere_llave?: boolean }).requiere_llave) return "requiere_llave";
+  return data as SaludCruda;
 }

@@ -12,6 +12,7 @@ import { mensajeRecibo } from "@/lib/recibos";
 import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { urlBase } from "@/lib/url-base";
 import { mensajeDeBase } from "@/lib/errores";
+import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type EstadoFormulario = { error: string | null };
@@ -76,6 +77,8 @@ export async function registrarPago(_anterior: EstadoFormulario, formData: FormD
     rutaComprobante = subida.ruta;
   }
 
+  // Se mide solo el guardado (la subida del comprobante depende de la señal del celular).
+  const desde = inicio();
   const supabase = await crearClienteServidor();
   const { error: errorBase } = await supabase.rpc("registrar_pago", {
     p_id: pago.id,
@@ -89,6 +92,7 @@ export async function registrarPago(_anterior: EstadoFormulario, formData: FormD
     p_aplicaciones: pago.aplicaciones,
     p_comprobante_path: rutaComprobante,
   });
+  anotarFlujo(supabase, "registrar_cobro", desde, errorBase);
   if (errorBase) return { error: mensajeDeBase(errorBase) };
 
   redirect(`/cobros?registrado=${pago.id}`);

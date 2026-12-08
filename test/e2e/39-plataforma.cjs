@@ -4,26 +4,6 @@
 const c = require("./comun.cjs");
 const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo) en las pruebas
 
-/** Entra con contraseña, activa Face ID (autenticador virtual de Chromium) y vuelve a entrar con Face ID. */
-async function entrarConFaceID(page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
-  });
-  await page.goto(`${c.APP}/`);
-  const oferta = page.locator("section[aria-label='Activar Face ID']");
-  await oferta.waitFor();
-  await oferta.locator("button:has-text('Activar')").click();
-  await page.waitForSelector("[role=status]:has-text('Listo')");
-  await page.goto(`${c.APP}/mas`);
-  await Promise.all([page.waitForURL(/login/), page.click("button:has-text('Cerrar sesión')")]);
-  const boton = page.locator("button:has-text('Entrar con')");
-  await boton.waitFor();
-  await Promise.all([page.waitForURL((u) => u.pathname === "/"), boton.click()]);
-  await c.texto(page);
-}
-
 (async () => {
   const navegador = await c.abrirNavegador();
 
@@ -53,7 +33,7 @@ async function entrarConFaceID(page) {
   // Con contraseña no alcanza: es la cuenta que ve todas las empresas
   let t = await c.texto(page);
   c.ok(t.includes("entrá con Face ID") && !t.includes("Otra transportista"), "Entrando con contraseña, la admin no ve el tablero: le pide Face ID");
-  await entrarConFaceID(page);
+  await c.entrarConFaceID(page);
   await page.goto(`${c.APP}/plataforma`);
   await c.texto(page);
   await page.getByRole("link", { name: /Rovirosa \(demo\)/ }).click();
@@ -83,7 +63,7 @@ async function entrarConFaceID(page) {
   // 4. Computadora
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(pc, "dueno@demo.com");
-  await entrarConFaceID(pc);
+  await c.entrarConFaceID(pc);
   await pc.goto(`${c.APP}/plataforma`);
   await c.texto(pc);
   c.ok(await c.sinScrollHorizontal(pc), "Sin scroll horizontal a 1280 px");
