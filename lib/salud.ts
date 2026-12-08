@@ -1,11 +1,9 @@
 // Salud y rendimiento de la plataforma (para quien administra TrakRoad). La base mide y avisa
 // por Telegram (salud_problemas, cada 10 minutos); acá se arma lo que muestra /plataforma.
 // Los umbrales de lentitud son los mismos que usa la base (umbral_flujo_ms) y vienen con los datos.
-import { CODIGOS_CON_MENSAJE } from "./errores";
 
 export type Flujo =
   | "login"
-  | "login_llave"
   | "desbloqueo_llave"
   | "cargar_viaje"
   | "registrar_cobro"
@@ -17,7 +15,6 @@ export type Resultado = "ok" | "error_servidor" | "rechazado";
 
 export const NOMBRE_FLUJO: Record<Flujo, string> = {
   login: "Iniciar sesión",
-  login_llave: "Entrar con Face ID",
   desbloqueo_llave: "Desbloquear con Face ID",
   cargar_viaje: "Cargar viaje",
   registrar_cobro: "Registrar cobro",
@@ -31,12 +28,15 @@ export const MINUTOS_CHEQUEO_ATRASADO = 25;
 
 /**
  * Un error de la base es "rechazado" si es una regla de negocio que la base explica en español
- * (cobrar de más, fecha inválida, sin permiso): eso no es una falla de la plataforma.
+ * (cobrar de más, fecha inválida): eso no es una falla de la plataforma. "Sin permiso" (42501)
+ * NO cuenta como rechazo: si una regla de seguridad se rompe y bloquea a todos, tiene que avisar.
  * Cualquier otro (caída, tiempo agotado, error inesperado) es "error_servidor".
  */
+const CODIGOS_DE_NEGOCIO = new Set(["P0001", "P0002", "22023"]);
+
 export function clasificarError(error: { code?: string | null } | null | undefined): Resultado {
   if (!error) return "ok";
-  return error.code && CODIGOS_CON_MENSAJE.has(error.code) ? "rechazado" : "error_servidor";
+  return error.code && CODIGOS_DE_NEGOCIO.has(error.code) ? "rechazado" : "error_servidor";
 }
 
 export type SaludCruda = {
@@ -87,12 +87,12 @@ const mediana = (xs: number[]): number | null => {
 
 export function filaFlujo(f: SaludCruda["flujos"][number]): FilaFlujo {
   const porcentajeError = f.intentos > 0 ? Math.round((f.errores / f.intentos) * 100) : 0;
-  // Mismo criterio que las alertas (más de 1 de cada 5 con falla, con al menos 5 intentos),
-  // pero sobre los últimos 7 días: muestra la tendencia, no solo lo de la última hora.
+  // Más de 1 de cada 5 con falla en los últimos 7 días (sin mínimo de intentos: en el tablero,
+  // 3 de 3 con falla tiene que verse; el mínimo de 5 es solo para no mandar avisos de más).
   const estado: FilaFlujo["estado"] =
     f.intentos === 0 && f.rechazados === 0
       ? "sin_datos"
-      : f.intentos >= 5 && f.errores * 5 > f.intentos
+      : f.errores > 0 && f.errores * 5 > f.intentos
         ? "falla"
         : f.p75_ms !== null && f.p75_ms > f.umbral_ms
           ? "lento"

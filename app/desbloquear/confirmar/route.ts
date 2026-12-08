@@ -4,7 +4,6 @@ import { NextResponse } from "next/server";
 import { autenticacionReciente, mismoOrigen } from "@/lib/bloqueo";
 import { guardarCookieBloqueo } from "@/lib/bloqueo-cookie";
 import { obtenerSesion } from "@/lib/datos";
-import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -16,9 +15,6 @@ export async function POST(request: Request) {
   }
   const { userId, perfil } = await obtenerSesion();
   const respuesta = NextResponse.json({ ok: true });
-  // Viene de "Entrar con Face ID": el celular manda cuánto tardó (Face ID incluido).
-  const ms = Number(((await request.json().catch(() => null)) as { ms?: unknown } | null)?.ms);
-  if (Number.isInteger(ms) && ms >= 0 && ms <= 600_000) anotarFlujo(supabase, "login_llave", inicio() - ms);
   if (perfil) guardarCookieBloqueo(respuesta, { uid: userId, minutos: perfil.bloqueo_minutos, ts: Date.now() }, new URL(request.url).protocol === "https:");
   return respuesta;
 }

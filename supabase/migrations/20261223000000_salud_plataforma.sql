@@ -52,7 +52,9 @@ create table if not exists public.eventos_flujo (
   id          bigint generated always as identity primary key,
   empresa_id  uuid references public.empresas (id),
   rol         text,
-  flujo       text not null check (flujo in ('login', 'login_llave', 'desbloqueo_llave', 'cargar_viaje',
+  -- Quién (usuario o link del chofer, sin nombre): solo para los topes contra abuso.
+  quien       uuid,
+  flujo       text not null check (flujo in ('login', 'desbloqueo_llave', 'cargar_viaje',
                                              'registrar_cobro', 'recordatorio', 'entrega_link', 'foto_link')),
   ms          int not null check (ms between 0 and 600000),
   resultado   text not null check (resultado in ('ok', 'error_servidor', 'rechazado')),
@@ -61,6 +63,7 @@ create table if not exists public.eventos_flujo (
 );
 create index if not exists eventos_flujo_en on public.eventos_flujo (flujo, en desc);
 create index if not exists eventos_flujo_empresa on public.eventos_flujo (empresa_id, en desc);
+create index if not exists eventos_flujo_quien on public.eventos_flujo (quien, flujo, en desc);
 
 create table if not exists public.alertas_salud (
   id           bigint generated always as identity primary key,
@@ -77,7 +80,8 @@ create table if not exists public.avisos_telegram (
   en          timestamptz not null default now(),
   texto       text not null,
   request_id  bigint,
-  enviado     boolean not null,
+  enviado     boolean not null,          -- quedó en la cola de pg_net
+  entregado   boolean,                   -- Telegram contestó que sí (null: todavía no se sabe)
   error       text
 );
 
@@ -102,7 +106,6 @@ set search_path = ''
 as $$
   select case p_flujo
     when 'login' then 3000
-    when 'login_llave' then 5000 -- incluye el Face ID de la persona
     when 'desbloqueo_llave' then 5000
     when 'entrega_link' then 8000
     when 'foto_link' then 8000
@@ -117,8 +120,15 @@ create or replace function public.salud_ping()
 returns int
 language sql
 stable
+security definer
 set search_path = ''
-as $$ select 1 $$;
+as $$
+  -- Minutos desde el último chequeo automático (9999 si nunca hubo): el respaldo de GitHub
+  -- avisa si el chequeo de la base se frenó. No dice nada más.
+  select coalesce(floor(extract(epoch from (now() - max(c.en))) / 60)::int, 9999)
+  from public.chequeos_salud c where c.estado <> 'pendiente'
+$$;
+revoke execute on function public.salud_ping() from public;
 grant execute on function public.salud_ping() to anon, authenticated;
 
 -- -----------------------------------------------------------------------------
@@ -134,19 +144,23 @@ set search_path = ''
 as $$
 declare
   v_empresa uuid := public.mi_empresa();
+  v_quien   uuid := auth.uid();
 begin
   -- Datos que no corresponden: se ignoran sin error (medir nunca rompe la acción)
-  if v_empresa is null or p_resultado is null or p_resultado not in ('ok', 'error_servidor', 'rechazado')
-     or p_flujo is null or p_flujo not in ('login', 'login_llave', 'desbloqueo_llave', 'cargar_viaje',
-                                           'registrar_cobro', 'recordatorio') then
+  if v_empresa is null or v_quien is null or p_resultado is null or p_resultado not in ('ok', 'error_servidor', 'rechazado')
+     or p_flujo is null or p_flujo not in ('login', 'desbloqueo_llave', 'cargar_viaje', 'registrar_cobro', 'recordatorio') then
     return;
   end if;
+  -- Topes: 30 por hora por persona y flujo (nadie carga 30 cobros en una hora) y 2000 por día
+  -- por empresa. Así nadie puede ensuciar los números ni llenar la base llamando a mano.
   if (select count(*) from public.eventos_flujo e
-      where e.empresa_id = v_empresa and e.en > now() - interval '1 minute') >= 120 then
+      where e.quien = v_quien and e.flujo = p_flujo and e.en > now() - interval '1 hour') >= 30
+     or (select count(*) from public.eventos_flujo e
+         where e.empresa_id = v_empresa and e.en > now() - interval '1 day') >= 2000 then
     return;
   end if;
-  insert into public.eventos_flujo (empresa_id, rol, flujo, ms, resultado, codigo)
-  values (v_empresa, public.mi_rol(), p_flujo, least(greatest(coalesce(p_ms, 0), 0), 600000), p_resultado, left(p_codigo, 60));
+  insert into public.eventos_flujo (empresa_id, quien, rol, flujo, ms, resultado, codigo)
+  values (v_empresa, v_quien, public.mi_rol(), p_flujo, least(greatest(coalesce(p_ms, 0), 0), 600000), p_resultado, left(p_codigo, 60));
 end;
 $$;
 revoke execute on function public.registrar_flujo(text, int, text, text) from public, anon;
@@ -160,24 +174,29 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_link    uuid;
   v_empresa uuid;
+  v_tope    int := case p_flujo when 'foto_link' then 120 else 30 end;
 begin
   if p_flujo is null or p_flujo not in ('entrega_link', 'foto_link')
      or p_resultado is null or p_resultado not in ('ok', 'error_servidor', 'rechazado') or p_token !~ '^[0-9a-f]{64}$' then
     return;
   end if;
-  select l.empresa_id into v_empresa
+  select l.id, l.empresa_id into v_link, v_empresa
   from public.links_entrega l
   where l.token = p_token and l.revocado_en is null and l.vence >= public.hoy_ar();
-  if v_empresa is null then
+  if v_link is null then
     return;
   end if;
+  -- Topes por link: un camión de 9 autos son unas 60 fotos (retiro y entrega), con reintentos.
   if (select count(*) from public.eventos_flujo e
-      where e.empresa_id = v_empresa and e.en > now() - interval '1 minute') >= 120 then
+      where e.quien = v_link and e.flujo = p_flujo and e.en > now() - interval '1 hour') >= v_tope
+     or (select count(*) from public.eventos_flujo e
+         where e.empresa_id = v_empresa and e.en > now() - interval '1 day') >= 2000 then
     return;
   end if;
-  insert into public.eventos_flujo (empresa_id, rol, flujo, ms, resultado, codigo)
-  values (v_empresa, 'chofer', p_flujo, least(greatest(coalesce(p_ms, 0), 0), 600000), p_resultado, left(p_codigo, 60));
+  insert into public.eventos_flujo (empresa_id, quien, rol, flujo, ms, resultado, codigo)
+  values (v_empresa, v_link, 'chofer', p_flujo, least(greatest(coalesce(p_ms, 0), 0), 600000), p_resultado, left(p_codigo, 60));
 end;
 $$;
 revoke execute on function public.registrar_flujo_link(text, text, int, text, text) from public;
@@ -254,21 +273,34 @@ set search_path = ''
 as $$
 begin
   if to_regclass('net._http_response') is not null then
+    -- base_ms solo si es un número entero (una respuesta rara no puede trabar la recolección)
     execute $q$
       update public.chequeos_salud c
       set estado  = case when r.status_code between 200 and 399 and not coalesce(r.timed_out, false) then 'ok' else 'error' end,
           http    = r.status_code,
-          ms      = greatest(0, round(extract(epoch from (r.created - c.en)) * 1000))::int,
-          base_ms = case when c.objetivo = 'salud' and r.content ~ '^\s*\{' then (r.content::jsonb ->> 'base_ms')::int end,
+          ms      = greatest(0, least(600000, round(extract(epoch from (r.created - c.en)) * 1000)))::int,
+          base_ms = case when c.objetivo = 'salud' then (substring(r.content from '"base_ms"\s*:\s*(\d{1,6})[,}\s]'))::int end,
           error   = case when r.timed_out then 'tardó más de 10 s' else left(r.error_msg, 200) end
       from net._http_response r
       where c.estado = 'pendiente' and r.id = c.request_id
+    $q$;
+    -- ¿Telegram recibió el aviso? (un token revocado o un chat equivocado contestan 401/400/403)
+    execute $q$
+      update public.avisos_telegram t
+      set entregado = (r.status_code = 200),
+          error     = case when r.status_code = 200 then null
+                           else left(coalesce('Telegram contestó ' || r.status_code, r.error_msg, 'sin respuesta'), 200) end
+      from net._http_response r
+      where t.enviado and t.entregado is null and r.id = t.request_id
     $q$;
   end if;
   -- Sin respuesta a los 5 minutos: cuenta como caído
   update public.chequeos_salud
   set estado = 'error', error = coalesce(error, 'sin respuesta')
   where estado = 'pendiente' and en < now() - interval '5 minutes';
+  update public.avisos_telegram
+  set entregado = false, error = coalesce(error, 'Telegram no contestó')
+  where enviado and entregado is null and en < now() - interval '10 minutes';
 end;
 $$;
 revoke execute on function public.salud_recoger() from public, anon, authenticated;
@@ -284,7 +316,6 @@ set search_path = ''
 as $$
   select case p_flujo
     when 'login' then 'Iniciar sesión'
-    when 'login_llave' then 'Entrar con Face ID'
     when 'desbloqueo_llave' then 'Desbloquear con Face ID'
     when 'cargar_viaje' then 'Cargar viaje'
     when 'registrar_cobro' then 'Registrar cobro'
@@ -322,6 +353,11 @@ as $$
     where e.en > now() - interval '1 hour'
     group by e.flujo
   )
+  -- Sin chequeos hace 25 minutos: el chequeo automático se frenó (no hay datos, no "todo bien")
+  select 'chequeo_detenido', 'grave', '🔴 El chequeo automático no corre hace más de 25 minutos: sin él no llegan avisos'
+  where not exists (select 1 from public.chequeos_salud c where c.estado <> 'pendiente' and c.en > now() - interval '25 minutes')
+    and exists (select 1 from public.chequeos_salud) -- recién instalado: todavía no hubo ninguno
+  union all
   select 'app_caida', 'grave', '🔴 La app no responde (2 chequeos seguidos fallaron)'
   where exists (select 1 from caidos where objetivo = 'app')
   union all
@@ -342,6 +378,53 @@ as $$
 $$;
 revoke execute on function public.salud_problemas() from public, anon, authenticated;
 
+-- ¿El problema de una alerta abierta sigue? Más exigente para cerrar que para abrir (así no
+-- abre y cierra a cada rato) y nunca se da por resuelto por falta de datos.
+create or replace function public.salud_sigue(p_clave text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_flujo text := split_part(p_clave, ':', 2);
+  v_ultimo text;
+  v_intentos int;
+  v_errores int;
+  v_oks int;
+  v_p75 float;
+begin
+  if p_clave = 'chequeo_detenido' then
+    return not exists (select 1 from public.chequeos_salud c where c.estado <> 'pendiente' and c.en > now() - interval '25 minutes');
+  end if;
+  if p_clave in ('app_caida', 'base_caida') then
+    -- Se resuelve con un chequeo bien reciente; sin chequeos recientes, sigue
+    select c.estado into v_ultimo from public.chequeos_salud c
+    where c.objetivo = case p_clave when 'app_caida' then 'app' else 'salud' end
+      and c.estado <> 'pendiente' and c.en > now() - interval '25 minutes'
+    order by c.en desc limit 1;
+    return v_ultimo is distinct from 'ok';
+  end if;
+  select count(*) filter (where e.resultado in ('ok', 'error_servidor')),
+         count(*) filter (where e.resultado = 'error_servidor'),
+         count(*) filter (where e.resultado = 'ok'),
+         percentile_cont(0.75) within group (order by e.ms) filter (where e.resultado = 'ok')
+  into v_intentos, v_errores, v_oks, v_p75
+  from public.eventos_flujo e where e.flujo = v_flujo and e.en > now() - interval '1 hour';
+  if p_clave like 'flujo_roto:%' then
+    -- Se resuelve con al menos 3 intentos bien y menos de 1 de cada 10 con falla
+    return v_oks < 3 or v_errores * 10 >= v_intentos;
+  end if;
+  if p_clave like 'flujo_lento:%' then
+    -- Se resuelve con al menos 3 intentos y 3 de cada 4 por debajo del 80 % del umbral
+    return v_oks < 3 or v_p75 > public.umbral_flujo_ms(v_flujo) * 0.8;
+  end if;
+  return false;
+end;
+$$;
+revoke execute on function public.salud_sigue(text) from public, anon, authenticated;
+
 -- Abre las alertas nuevas y cierra las resueltas, avisando una sola vez cada cosa.
 create or replace function public.salud_evaluar()
 returns void
@@ -352,21 +435,19 @@ as $$
 declare
   p record;
   a record;
-  v_claves text[];
 begin
-  select coalesce(array_agg(t.clave), array[]::text[]) into v_claves from public.salud_problemas() t;
-
   for p in select * from public.salud_problemas() t
            where not exists (select 1 from public.alertas_salud s where s.clave = t.clave and s.resuelta_en is null) loop
     insert into public.alertas_salud (clave, gravedad, texto) values (p.clave, p.gravedad, p.texto);
     perform public.enviar_telegram('TrakRoad · ' || p.texto);
   end loop;
 
-  for a in select * from public.alertas_salud s
-           where s.resuelta_en is null and not (s.clave = any (v_claves)) loop
-    update public.alertas_salud set resuelta_en = now() where id = a.id;
-    perform public.enviar_telegram(format('TrakRoad · ✅ Resuelto (duró %s min): %s',
-      greatest(1, round(extract(epoch from (now() - a.desde)) / 60)), regexp_replace(a.texto, '^\S+ ', '')));
+  for a in select * from public.alertas_salud s where s.resuelta_en is null loop
+    if not public.salud_sigue(a.clave) then
+      update public.alertas_salud set resuelta_en = now() where id = a.id;
+      perform public.enviar_telegram(format('TrakRoad · ✅ Resuelto (duró %s min): %s',
+        greatest(1, round(extract(epoch from (now() - a.desde)) / 60)), regexp_replace(a.texto, '^\S+ ', '')));
+    end if;
   end loop;
 end;
 $$;
@@ -420,7 +501,7 @@ begin
     order by em.creado_en
   loop
     v_avisos := array[]::text[];
-    -- Roles sin nadie (sin contar soporte) y personas que no entran hace 3 días o más
+    -- Roles sin nadie (sin contar soporte) y cuántos no entran hace 3 días o más
     if not exists (select 1 from public.perfiles pf where pf.empresa_id = e.id and pf.rol = 'dueno' and pf.activo
                    and pf.user_id not in (select user_id from public.admins_plataforma)) then
       v_avisos := array_append(v_avisos, 'Sin usuario dueño');
@@ -430,10 +511,11 @@ begin
       v_avisos := array_append(v_avisos, 'Sin usuario administrativo');
     end if;
     if public.hoy_ar() - (e.creado_en at time zone 'America/Argentina/Buenos_Aires')::date >= 3 then
-      select v_avisos || coalesce(array_agg(
-               case when u.ultimo is null then initcap(case pf.rol when 'dueno' then 'dueño' else pf.rol end) || ' nunca entró'
-                    else initcap(case pf.rol when 'dueno' then 'dueño' else pf.rol end) || ' no entra hace ' || (public.hoy_ar() - u.ultimo) || ' días' end
-             ), array[]::text[])
+      -- Solo cuántos (el resumen sale a Telegram, un tercero): quién, en /plataforma.
+      select case when count(*) = 0 then v_avisos
+                  else array_append(v_avisos, count(*) || case when count(*) = 1 then ' usuario no entra' else ' usuarios no entran' end
+                                              || ' hace 3 días o más')
+             end
       into v_avisos
       from public.perfiles pf
       left join lateral (select max(ac.dia) as ultimo from public.accesos ac where ac.user_id = pf.user_id and ac.empresa_id = e.id) u on true
@@ -460,7 +542,7 @@ begin
   end loop;
 
   if v_empresas > 15 then
-    v_txt := v_txt || E'\n\n…y ' || (v_empresas - 15) || ' empresas más: el detalle está en Más → Adopción.';
+    v_txt := v_txt || E'\n\n…y ' || (v_empresas - 15) || ' empresas más: el detalle está en Más → Adopción y salud.';
   end if;
   return v_txt;
 end;
@@ -505,7 +587,8 @@ begin
         select left(regexp_replace(s.query, '\s+', ' ', 'g'), 140) as consulta, s.calls as veces,
                round(s.mean_exec_time)::int as promedio_ms
         from extensions.pg_stat_statements s
-        where s.calls >= 5 and s.query ~* '\m(public\.)?(viajes|items_viaje|pagos|v_items_saldo|clientes|gastos|metricas|buscar_viajes|adopcion_plataforma)\M'
+        where s.calls >= 5 and s.toplevel and s.query ~* '^\s*(select|with|insert|update)\M' and s.query ~ '\$1'
+          and s.query ~* '\m(public\.)?(viajes|items_viaje|pagos|v_items_saldo|clientes|gastos|metricas|buscar_viajes|adopcion_plataforma)\M'
         order by s.mean_exec_time desc limit 5
       ) x $q$ into v_lentas;
   exception when others then
@@ -556,7 +639,7 @@ begin
     ), '[]'::jsonb),
     'lentas', v_lentas,
     'ultimo_aviso', (
-      select jsonb_build_object('en', t.en, 'enviado', t.enviado, 'error', t.error)
+      select jsonb_build_object('en', t.en, 'enviado', t.enviado and t.entregado is not false, 'error', t.error)
       from public.avisos_telegram t order by t.en desc limit 1
     )
   );
@@ -571,7 +654,18 @@ grant  execute on function public.salud_plataforma() to authenticated;
 do $$ begin
   if to_regnamespace('cron') is not null then
     perform cron.schedule('trakroad-salud-chequear', '*/10 * * * *', 'select public.salud_chequear()');
-    perform cron.schedule('trakroad-salud-evaluar', '2-59/10 * * * *', 'select public.salud_recoger(); select public.salud_evaluar()');
+    perform cron.schedule('trakroad-salud-recoger', '2-59/10 * * * *', 'select public.salud_recoger()');
+    perform cron.schedule('trakroad-salud-evaluar', '3-59/10 * * * *', 'select public.salud_evaluar()');
     perform cron.schedule('trakroad-resumen-diario', '45 11 * * *', 'select public.salud_resumen_diario()'); -- 8:45 de Argentina
+  end if;
+end $$;
+
+-- pg_net solo lo usan estas funciones (dueño postgres): nadie desde la app puede pedir URLs
+-- ni leer la cola o las respuestas (la cola lleva la URL con el token del bot unos segundos).
+do $$ begin
+  if to_regnamespace('net') is not null then
+    execute 'revoke all on all tables in schema net from public, anon, authenticated';
+    execute 'revoke execute on all functions in schema net from public, anon, authenticated';
+    execute 'revoke usage on schema net from public, anon, authenticated';
   end if;
 end $$;

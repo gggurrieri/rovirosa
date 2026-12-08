@@ -391,18 +391,20 @@ Arriba de `/plataforma` está el bloque **Salud de la plataforma**. Todo vive en
 
 - **Chequeo cada 10 minutos** (pg_cron + pg_net): la base visita `/login` y `/api/salud` (que responde si la app llega a la base y cuánto tardó). Queda en `chequeos_salud`.
 - **Flujos clave medidos en el servidor** (`lib/flujos.ts`, después de responder, sin sumar tiempo): iniciar sesión, entrar y desbloquear con Face ID, cargar viaje, registrar cobro, recordatorio y el link del chofer (entrega y fotos). Solo flujo, tiempo, resultado, empresa y rol (`eventos_flujo`). Los rechazos de negocio (por ejemplo, cobrar de más) no cuentan como falla.
-- **Alertas** (`salud_problemas()`): la app no responde 2 chequeos seguidos; la base no responde; un flujo falla más de 1 de cada 5 veces (con 5 intentos o más en la última hora); un flujo tarda más de lo normal 3 de cada 4 veces (umbrales en `umbral_flujo_ms()`). Cada problema avisa **una vez** al empezar y otra al resolverse (`alertas_salud`).
-- **Resumen diario a las 8:45**: cómo anduvo la plataforma ayer y, por empresa, viajes y cobros cargados y quién no entra.
-- **Respaldo desde GitHub** (`.github/workflows/salud-respaldo.yml`, cada 2 horas): si se cae Supabase entero, la base no puede avisar; este chequeo corre afuera y avisa igual. Cada 2 horas porque el repo es privado y GitHub da 2000 minutos gratis por mes.
+- **Alertas** (`salud_problemas()`): la app no responde 2 chequeos seguidos; la base no responde; el chequeo automático se frenó; un flujo falla más de 1 de cada 5 veces (con 5 intentos o más en la última hora); un flujo tarda más de lo normal 3 de cada 4 veces (umbrales en `umbral_flujo_ms()`). Cada problema avisa **una vez** al empezar y otra al resolverse (`alertas_salud`). Para cerrar se exige más que para abrir (`salud_sigue()`): nunca se da por resuelto por falta de datos.
+- **Topes contra abuso**: 30 mediciones por hora por persona y flujo (120 fotos por link), 2000 por día por empresa.
+- **Telegram**: se revisa que haya recibido cada aviso (`avisos_telegram.entregado`); si no (token revocado, chat equivocado), el tablero lo muestra.
+- **Resumen diario a las 8:45**: cómo anduvo la plataforma ayer y, por empresa, viajes y cobros cargados y cuántos usuarios no entran (sin decir quiénes: el detalle, en `/plataforma`).
+- **Respaldo desde GitHub** (`.github/workflows/salud-respaldo.yml`, cada 2 horas): si se cae Supabase entero o se frena su chequeo automático, la base no puede avisar; este chequeo corre afuera y avisa igual (`/api/salud` dice hace cuántos minutos corrió el último chequeo). Cada 2 horas porque el repo es privado y GitHub da 2000 minutos gratis por mes.
 - **Consultas más lentas** de la base (`pg_stat_statements`), plegadas al final del bloque.
 
 **Configurar el bot de Telegram** (una sola vez; el token nunca va al código ni al chat):
 
 1. En Telegram, hablale a **@BotFather** → `/newbot` → guardá el token que te da.
 2. Mandale cualquier mensaje a tu bot nuevo (si no, no te puede escribir).
-3. En el SQL Editor de Supabase: `select vault.create_secret('<token>', 'telegram_token');`
-4. Para saber tu chat: `select net.http_get('https://api.telegram.org/bot' || (select decrypted_secret from vault.decrypted_secrets where name = 'telegram_token') || '/getUpdates');` y a los segundos `select content from net._http_response order by created desc limit 1;` → el número en `"chat":{"id":…}`. Guardalo: `select vault.create_secret('<chat id>', 'telegram_chat_id');`
-5. Probá: `select public.enviar_telegram('Hola desde TrakRoad');`
+3. Tu número de chat: escribile a **@userinfobot** en Telegram y te lo dice.
+4. En Supabase → **Integrations → Vault → Add new secret** (no en el SQL Editor: ahí queda en el historial): `telegram_token` con el token y `telegram_chat_id` con el número de chat.
+5. Probá en el SQL Editor: `select public.enviar_telegram('Hola desde TrakRoad');`
 6. En GitHub → Settings → Secrets → Actions: `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID` (para el respaldo).
 
 Para mandar los avisos a otra dirección de la app (otro dominio): `update public.plataforma_config set url_app = 'https://…';`.

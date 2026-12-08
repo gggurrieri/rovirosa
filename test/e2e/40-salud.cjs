@@ -18,7 +18,8 @@ async function esperarFlujo(flujo) {
   const r = await fetch(`${c.APP}/api/salud`);
   const cuerpo = await r.json();
   c.ok(r.status === 200 && cuerpo.ok === true && Number.isInteger(cuerpo.base_ms), `/api/salud responde que la base anda (${JSON.stringify(cuerpo)})`);
-  c.ok(Object.keys(cuerpo).sort().join() === "base_ms,ok", "/api/salud no devuelve ningún dato más");
+  c.ok(Object.keys(cuerpo).sort().join() === "base_ms,chequeo_min,ok", "/api/salud no devuelve ningún dato más");
+  c.ok(cuerpo.chequeo_min === 9999, "Sin chequeos todavía, lo dice (para el respaldo de GitHub)");
   c.ok((r.headers.get("cache-control") ?? "").includes("no-store"), "/api/salud no queda en caché");
 
   const navegador = await c.abrirNavegador();
@@ -57,7 +58,6 @@ async function esperarFlujo(flujo) {
   await c.texto(pc);
   c.ok(await c.sinScrollHorizontal(pc), "Sin scroll horizontal a 1280 px");
   await pc.screenshot({ path: `${c.CAPTURAS}/salud-1280.png`, fullPage: true });
-  c.ok(Number(c.sql("select count(*) from public.eventos_flujo where flujo = 'login_llave'")) >= 1, "Entrar con Face ID también quedó medido");
 
   for (const p of [page, pc]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" ")}`);
   await navegador.close();

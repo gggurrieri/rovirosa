@@ -95,7 +95,9 @@ export async function POST(request: Request) {
   if (error || !uid) {
     // Sin código (Supabase caído, sin red): es un problema pasajero, no de la llave.
     const code = error?.code ?? "error_temporal";
-    anotarFlujo(supabase, "desbloqueo_llave", desde, code === "error_temporal" ? "error_servidor" : "rechazado");
+    // Rechazo de la llave (4xx) o falla de Supabase (5xx o sin respuesta)
+    const status = error && "status" in error ? Number(error.status) : 0;
+    anotarFlujo(supabase, "desbloqueo_llave", desde, status >= 400 && status < 500 ? "rechazado" : "error_servidor");
     return NextResponse.json({ error: { code } }, { status: code === "error_temporal" ? 502 : 401 });
   }
   if (uid !== userId) {

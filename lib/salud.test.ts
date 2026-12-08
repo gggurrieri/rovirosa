@@ -21,12 +21,13 @@ describe("clasificarError", () => {
   it("sin error es ok", () => expect(clasificarError(null)).toBe("ok"));
   it("una regla de negocio de la base es un rechazo, no una falla", () => {
     expect(clasificarError({ code: "P0001" })).toBe("rechazado");
-    expect(clasificarError({ code: "42501" })).toBe("rechazado");
   });
   it("cualquier otro error es del servidor", () => {
     expect(clasificarError({ code: "57014" })).toBe("error_servidor");
     expect(clasificarError({})).toBe("error_servidor");
     expect(clasificarError({ code: null })).toBe("error_servidor");
+    // Sin permiso: si una regla de seguridad rota bloquea a todos, tiene que avisar
+    expect(clasificarError({ code: "42501" })).toBe("error_servidor");
   });
 });
 
@@ -88,8 +89,11 @@ describe("resumirSalud", () => {
 });
 
 describe("filaFlujo", () => {
-  it("con pocos intentos no dice que falla", () => {
-    expect(filaFlujo({ flujo: "login", intentos: 3, errores: 3, rechazados: 0, p75_ms: null, umbral_ms: 3000 }).estado).toBe("bien");
+  it("3 de 3 con falla se ve como falla (aunque sean pocos para mandar un aviso)", () => {
+    expect(filaFlujo({ flujo: "login", intentos: 3, errores: 3, rechazados: 0, p75_ms: null, umbral_ms: 3000 }).estado).toBe("falla");
+  });
+  it("1 falla en 10 intentos no es falla", () => {
+    expect(filaFlujo({ flujo: "login", intentos: 10, errores: 1, rechazados: 0, p75_ms: 900, umbral_ms: 3000 }).estado).toBe("bien");
   });
   it("solo rechazos de negocio: anda bien", () => {
     expect(filaFlujo({ flujo: "registrar_cobro", intentos: 0, errores: 0, rechazados: 4, p75_ms: null, umbral_ms: 2000 }).estado).toBe("bien");

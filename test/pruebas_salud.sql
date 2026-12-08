@@ -63,15 +63,20 @@ do $$ begin
   end if;
   raise notice 'OK 2: los flujos con sesión se anotan con la empresa y el rol del usuario';
 end $$;
--- Tope: 120 por minuto por empresa
+-- Tope: 30 por hora por persona y flujo (y otro flujo sigue anotando)
 set role authenticated;
-select public.registrar_flujo('recordatorio', 100, 'ok') from generate_series(1, 150);
+select public.registrar_flujo('recordatorio', 100, 'error_servidor') from generate_series(1, 50);
+select public.registrar_flujo('login', 100, 'ok');
 reset role;
 do $$ begin
-  if (select count(*) from public.eventos_flujo where empresa_id = '00000000-0000-4000-8000-000000000001') <> 120 then
-    raise exception 'FALLA 2b: el tope por minuto no funcionó (%)', (select count(*) from public.eventos_flujo where empresa_id = '00000000-0000-4000-8000-000000000001');
+  if (select count(*) from public.eventos_flujo where flujo = 'recordatorio') <> 30 then
+    raise exception 'FALLA 2b: el tope por hora no funcionó (%)', (select count(*) from public.eventos_flujo where flujo = 'recordatorio');
   end if;
-  raise notice 'OK 2b: con más de 120 por minuto, deja de anotar (nadie puede inundar los números)';
+  if not exists (select 1 from public.eventos_flujo where flujo = 'login') then raise exception 'FALLA 2b: el tope de un flujo frenó a otro'; end if;
+  if exists (select 1 from public.eventos_flujo where quien is distinct from 'aaaaaaaa-0000-4000-8000-000000000001') then
+    raise exception 'FALLA 2b: no anotó quién (para los topes)';
+  end if;
+  raise notice 'OK 2b: con más de 30 por hora del mismo flujo, deja de anotar (nadie puede inundar los números)';
 end $$;
 delete from public.eventos_flujo; -- solo en la base de pruebas
 
@@ -188,7 +193,7 @@ insert into public.eventos_flujo (empresa_id, rol, flujo, ms, resultado)
 select '00000000-0000-4000-8000-000000000001', 'dueno', 'login', 100, 'error_servidor' from generate_series(1, 4);
 -- Viejo (hace 2 horas): no cuenta
 insert into public.eventos_flujo (empresa_id, rol, flujo, ms, resultado, en)
-select '00000000-0000-4000-8000-000000000001', 'dueno', 'login_llave', 100, 'error_servidor', now() - interval '2 hours' from generate_series(1, 10);
+select '00000000-0000-4000-8000-000000000001', 'dueno', 'desbloqueo_llave', 100, 'error_servidor', now() - interval '2 hours' from generate_series(1, 10);
 do $$
 declare v text;
 begin
@@ -237,9 +242,9 @@ begin
   if v not like '☀️ TrakRoad · resumen del 24/11%' then raise exception 'FALLA 8: encabezado: %', v; end if;
   if v not like '%✅ Plataforma: sin problemas (143 de 144 chequeos bien)%' then raise exception 'FALLA 8: plataforma: %', v; end if;
   if v not like '%Rovirosa (demo): 1 viaje · 0 cobros%' then raise exception 'FALLA 8: carga de Rovirosa: %', v; end if;
-  if v not like '%Dueño no entra hace 5 días%' or v not like '%Sin usuario administrativo%' then raise exception 'FALLA 8: avisos de Rovirosa: %', v; end if;
+  if v not like '%1 usuario no entra hace 3 días o más%' or v not like '%Sin usuario administrativo%' then raise exception 'FALLA 8: avisos de Rovirosa: %', v; end if;
   if v not like '%Otra transportista: 0 viajes · 0 cobros%Todavía no cargó viajes%' then raise exception 'FALLA 8: otra empresa: %', v; end if;
-  if v like '%Soporte%' or v like '%Dueño demo%' then raise exception 'FALLA 8: aparecen nombres: %', v; end if;
+  if v like '%Soporte%' or v like '%Dueño demo%' or v like '%Dueño no entra%' then raise exception 'FALLA 8: aparecen nombres o personas: %', v; end if;
   raise notice 'OK 8: el resumen diario muestra la plataforma y la adopción por empresa, sin nombres';
 end $$;
 select public.salud_resumen_diario();
@@ -271,5 +276,103 @@ begin
   if (s ->> 'telegram_configurado')::boolean then raise exception 'FALLA 9: dice que el bot está configurado'; end if;
   if s::text like '%SECRETO%' then raise exception 'FALLA 9: el tablero muestra el token'; end if;
   raise notice 'OK 9: la salud solo la ve la admin de plataforma entrando con Face ID';
+end $$;
+reset role;
+
+-- 10. Arreglos de la revisión: no "Resuelto" por falta de datos, chequeo frenado, respuesta rara,
+--     Telegram que no recibe, sin pg_net desde la app
+delete from public.alertas_salud;
+delete from public.eventos_flujo;
+delete from public.chequeos_salud;
+delete from net.pedidos;
+insert into vault.decrypted_secrets values ('telegram_token', '123:SECRETO'), ('telegram_chat_id', '555');
+-- 10a. La app se cae y el chequeo se frena: la alerta NO se resuelve y avisa que el chequeo se frenó
+insert into public.chequeos_salud (en, objetivo, estado) values
+  (now() - interval '15 minutes', 'app', 'error'), (now() - interval '5 minutes', 'app', 'error');
+select public.salud_evaluar();
+update public.chequeos_salud set en = en - interval '2 hours';
+select public.salud_evaluar();
+do $$ begin
+  if not exists (select 1 from public.alertas_salud where clave = 'app_caida' and resuelta_en is null) then
+    raise exception 'FALLA 10a: dio por resuelta la caída sin datos nuevos';
+  end if;
+  if not exists (select 1 from public.alertas_salud where clave = 'chequeo_detenido' and resuelta_en is null) then
+    raise exception 'FALLA 10a: no avisó que el chequeo se frenó';
+  end if;
+  if exists (select 1 from net.pedidos where body ->> 'text' like '%Resuelto%') then raise exception 'FALLA 10a: mandó un Resuelto falso'; end if;
+  raise notice 'OK 10a: sin chequeos no da nada por resuelto y avisa que el chequeo se frenó';
+end $$;
+-- Vuelve: un chequeo bien cierra las dos
+insert into public.chequeos_salud (en, objetivo, estado) values (now(), 'app', 'ok');
+select public.salud_evaluar();
+do $$ begin
+  if exists (select 1 from public.alertas_salud where resuelta_en is null) then raise exception 'FALLA 10a: no cerró al volver'; end if;
+end $$;
+
+-- 10b. Una falla que sigue no se resuelve porque bajan los intentos
+insert into public.eventos_flujo (empresa_id, flujo, ms, resultado)
+select '00000000-0000-4000-8000-000000000001', 'registrar_cobro', 300, case when g <= 3 then 'error_servidor' else 'ok' end from generate_series(1, 5) g;
+select public.salud_evaluar();
+delete from public.eventos_flujo where resultado = 'ok'; -- quedan 3 de 3 con falla: menos de 5 intentos
+select public.salud_evaluar();
+do $$ begin
+  if not exists (select 1 from public.alertas_salud where clave = 'flujo_roto:registrar_cobro' and resuelta_en is null) then
+    raise exception 'FALLA 10b: dio por resuelta una falla que sigue';
+  end if;
+end $$;
+insert into public.eventos_flujo (empresa_id, flujo, ms, resultado)
+select '00000000-0000-4000-8000-000000000001', 'registrar_cobro', 300, 'ok' from generate_series(1, 30);
+select public.salud_evaluar();
+do $$ begin
+  if exists (select 1 from public.alertas_salud where clave = 'flujo_roto:registrar_cobro' and resuelta_en is null) then
+    raise exception 'FALLA 10b: no cerró con 30 intentos bien';
+  end if;
+  raise notice 'OK 10b: una falla se cierra recién cuando hay intentos bien (no cuando la gente deja de intentar)';
+end $$;
+
+-- 10c. Una respuesta rara no traba la recolección
+select public.salud_chequear();
+insert into net._http_response (id, status_code, content, timed_out)
+select request_id, 200, case objetivo when 'salud' then '{"ok":true,"base_ms":12.5}' else '{roto' end, false
+from public.chequeos_salud where estado = 'pendiente';
+select public.salud_recoger();
+do $$ begin
+  if exists (select 1 from public.chequeos_salud where estado = 'pendiente') then raise exception 'FALLA 10c: quedaron chequeos sin recoger'; end if;
+  raise notice 'OK 10c: una respuesta rara no traba la recolección';
+end $$;
+
+-- 10d. Telegram contesta que no (token revocado): queda como no entregado y el tablero lo muestra
+select public.enviar_telegram('prueba de entrega');
+insert into net._http_response (id, status_code, content, timed_out)
+select request_id, 401, '{"ok":false}', false from public.avisos_telegram where texto = 'prueba de entrega';
+select public.salud_recoger();
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000009';
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey"}]}';
+do $$ begin
+  if (public.salud_plataforma() -> 'ultimo_aviso' ->> 'enviado')::boolean then raise exception 'FALLA 10d: no marcó el aviso como no entregado'; end if;
+  if public.salud_plataforma() -> 'ultimo_aviso' ->> 'error' <> 'Telegram contestó 401' then raise exception 'FALLA 10d: %', public.salud_plataforma() -> 'ultimo_aviso'; end if;
+  raise notice 'OK 10d: si Telegram no recibe el aviso, el tablero lo muestra';
+end $$;
+
+-- 10e. Desde la app nadie usa pg_net ni lee sus tablas
+do $$ begin
+  begin
+    perform net.http_get('https://ejemplo.com');
+    raise exception 'FALLA 10e: un usuario pide URLs con pg_net';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform count(*) from net._http_response;
+    raise exception 'FALLA 10e: un usuario lee las respuestas de pg_net';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'OK 10e: pg_net no se usa desde la app';
+end $$;
+-- 10f. El chequeo de GitHub sabe hace cuánto corrió el chequeo de la base
+set role anon;
+do $$ begin
+  if public.salud_ping() not between 0 and 1 then raise exception 'FALLA 10f: salud_ping = %', public.salud_ping(); end if;
+  raise notice 'OK 10f: salud_ping dice hace cuántos minutos corrió el chequeo';
 end $$;
 reset role;
