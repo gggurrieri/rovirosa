@@ -190,4 +190,29 @@ describe("prototipo del asistente", () => {
   it("los montos vienen con formato argentino", () => {
     expect(responder("perez autos").resumen[0]).toContain("$ 1.850.000");
   });
+
+  describe("faltas de ortografía", () => {
+    const casos: [string, string][] = [
+      ["Cuanto tengo que pagar a los chofores al dia de hoy?", "pagoChofer"],
+      ["Cuanto tengo que pagar a los choferes al dia de hoy?", "pagoChofer"],
+      ["cuanto le debo al chofre", "pagoChofer"],
+      ["quien me deve mas", "deuda"],
+      ["q viajes salen mañna", "viajes"],
+      ["cuanto gaste en conbustible", "combustible"],
+      ["cuando le toca el servise al mosquito 2", "mantenimiento"],
+    ];
+    it.each(casos)("«%s» → %s", (pregunta, clave) => {
+      expect(responder(pregunta, HOY).clave).toBe(clave);
+    });
+    it("entiende órdenes con errores", () => {
+      const r = responder("agenda viaje a barilche el lunes 21 con la amarck", HOY);
+      expect(r.clave).toBe("reserva");
+      expect(r.orden?.detalle.map((d) => d.valor).join(" ")).toMatch(/Bariloche/);
+    });
+    it("no inventa: lo que no se parece a nada sigue sin respuesta", () => {
+      expect(responder("pasame la receta del asado", HOY).clave).toBe("fueraDeTema");
+      expect(responder("hola como estas", HOY).clave).toBe("noSe");
+    });
+  });
 });
+
