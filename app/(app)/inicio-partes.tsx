@@ -2,11 +2,9 @@ import Link from "next/link";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { TituloSeccion } from "@/components/Cobranza";
 import { Montos } from "@/components/Montos";
-import { Boton } from "@/components/ui";
 import { type Alerta, formatearDesvio } from "@/lib/combustible";
 import type { obtenerResultados } from "@/lib/datos-hoy";
-import { formatearFecha } from "@/lib/formato";
-import { esMesFuturo, type Mes, mesAnterior, mesATexto, mesSiguiente, nombreMes, puedeEmpezar, type ViajeHoy } from "@/lib/hoy";
+import { esMesFuturo, type Mes, mesAnterior, mesATexto, mesSiguiente, nombreMes } from "@/lib/hoy";
 import { type Aviso as AvisoMantenimiento, cuandoToca } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
 import { NOMBRE_ESTADO, type EstadoViaje } from "@/lib/viajes";
@@ -154,102 +152,6 @@ export function Fila({
     </div>
   );
 }
-
-export function ListaViajes({
-  titulo,
-  viajes,
-  hoy,
-  mes,
-  vacio,
-  tono,
-  clase = "",
-}: {
-  titulo: string;
-  viajes: ViajeHoy[];
-  hoy: string;
-  mes: string | null;
-  vacio?: string;
-  tono?: "alerta";
-  clase?: string;
-}) {
-  return (
-    <section className={`flex flex-col gap-2 ${clase}`}>
-      <TituloSeccion titulo={titulo} cantidad={viajes.length} tono={tono === "alerta" ? "advertencia" : undefined} />
-      {viajes.length === 0 ? (
-        <p className="rounded-tarjeta bg-superficie p-4 text-base text-tinta-3 shadow-tarjeta">{vacio}</p>
-      ) : (
-        <ul className="divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta">
-          {viajes.map((v) => (
-            <li key={v.id} className="p-4">
-              <Link href={`/viajes/${v.id}`} className="block">
-                <p className="text-sm text-tinta-3">
-                  <span className="font-semibold text-tinta-2">#{v.numero}</span> · {v.fecha_salida === hoy ? "hoy" : formatearFecha(v.fecha_salida)}
-                  {tono === "alerta" && <span className="font-medium text-advertencia-fuerte"> · debía salir y no empezó</span>}
-                </p>
-                <p className="mt-0.5 text-lg font-semibold break-words">
-                  {v.origen} → {v.destino}
-                </p>
-                <p className="text-sm text-tinta-3">
-                  {[
-                    v.unidad,
-                    v.chofer,
-                    v.entregados > 0
-                      ? `${v.entregados} de ${v.autos} ${v.autos === 1 ? "entregado" : "entregados"}`
-                      : `${v.autos} ${v.autos === 1 ? "auto" : "autos"}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </Link>
-              <div className="mt-3 empty:hidden">
-                <Accion viaje={v} hoy={hoy} mes={mes} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-export function Accion({
-  viaje,
-  hoy,
-  mes,
-}: {
-  viaje: ViajeHoy;
-  hoy: string;
-  mes: string | null;
-}) {
-  const comun = {
-    viajeId: viaje.id,
-    numero: viaje.numero,
-    desde: viaje.estado,
-    mes,
-  };
-  // Terminar = entregar con firma: cada entrega deja su constancia (sin firma: en el viaje, "Otras opciones").
-  if (viaje.estado === "en_viaje")
-    return (
-      <Boton href={`/viajes/${viaje.id}/entregar`} tamano="accion" ancho>
-        Entregar con firma
-      </Boton>
-    );
-  if (viaje.estado === "en_retiro")
-    return (
-      <BotonAccionRapida {...comun} hacia="en_viaje" texto="Empezó el viaje" />
-    );
-  if (puedeEmpezar(viaje, hoy))
-    return (
-      <BotonAccionRapida {...comun} hacia="en_viaje" texto="Empezó el viaje" />
-    );
-  return (
-    <p className="text-sm text-tinta-3">
-      Sale el {formatearFecha(viaje.fecha_salida)}
-    </p>
-  );
-}
-
-/** Confirmación de la última acción, con Deshacer para un toque equivocado. */
 export function AvisoAccion({
   sp,
   mes,
