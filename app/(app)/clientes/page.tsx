@@ -58,7 +58,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
               key={v}
               href={enlace(v)}
               aria-current={filtro === v ? "page" : undefined}
-              className={`flex h-10 items-center rounded-full border px-4 text-sm font-medium ${filtro === v ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-700"}`}
+              className={`flex min-h-toque items-center rounded-full border px-4 text-sm font-medium ${filtro === v ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-700"}`}
             >
               {t}
             </Link>
