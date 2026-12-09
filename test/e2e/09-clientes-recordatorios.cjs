@@ -37,8 +37,9 @@ async function capturarWhatsApp(page) {
   const abiertos = await capturarWhatsApp(cel);
   await c.entrar(cel, "dueno@demo.com");
   const tInicio = await c.texto(cel);
-  c.ok(tInicio.includes("Para reclamar") && tInicio.includes("Concesionaria Norte (ficticia) $ 2.700.000"), "Inicio: \"Para reclamar\" con Concesionaria Norte y sus $ 2.700.000 vencidos");
-  await Promise.all([cel.waitForURL(/wa\.me/), cel.locator("section[aria-label='Para reclamar'] li:has-text('Concesionaria Norte') button:has-text('Recordar por WhatsApp')").click()]);
+  const filaNorte = (await cel.locator("section[aria-label='Para reclamar por WhatsApp'] li:has-text('Concesionaria Norte')").innerText()).replace(/\s+/g, " ");
+  c.ok(tInicio.includes("Para reclamar") && filaNorte.includes("$ 2.700.000"), "Inicio: \"Para reclamar\" con Concesionaria Norte y sus $ 2.700.000 vencidos");
+  await Promise.all([cel.waitForURL(/wa\.me/), cel.locator("section[aria-label='Para reclamar por WhatsApp'] li:has-text('Concesionaria Norte') button:has-text('Recordar')").click()]);
   const url = new URL(abiertos[0]);
   const texto = url.searchParams.get("text") ?? "";
   c.ok(url.pathname === "/5491100000000", `Abre WhatsApp con el número del cliente (${url.pathname})`);

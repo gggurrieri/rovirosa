@@ -24,18 +24,18 @@ async function capturarWhatsApp(page) {
   const cel = await c.nuevaPagina(navegador);
   const abiertos = await capturarWhatsApp(cel);
   await c.entrar(cel, "dueno@demo.com");
-  const norteEnLista = cel.locator("section[aria-label='Para reclamar'] li:has-text('Concesionaria Norte')");
+  const norteEnLista = cel.locator("section[aria-label='Para reclamar por WhatsApp'] li:has-text('Concesionaria Norte')");
   c.ok((await norteEnLista.innerText()).includes("2.º recordatorio") && (await norteEnLista.innerText()).includes(`debe desde hace ${N} días`),
     `Inicio: Norte aparece con "2.º recordatorio" y hace cuántos días debe (${N})`);
   c.ok(await c.sinScrollHorizontal(cel), "Inicio con las etapas, sin scroll horizontal a 375 px");
   await cel.screenshot({ path: `${c.CAPTURAS}/cobranza-1-inicio.png`, fullPage: true });
-  await Promise.all([cel.waitForURL(/wa\.me/), norteEnLista.locator("button:has-text('Recordar por WhatsApp')").click()]);
+  await Promise.all([cel.waitForURL(/wa\.me/), norteEnLista.locator("button:has-text('Recordar')").click()]);
   const texto = new URL(abiertos[0]).searchParams.get("text") ?? "";
   c.ok(texto.includes("te escribo de nuevo") && texto.includes("¿Me confirmás cuándo lo podés transferir?") && texto.includes("$ 2.700.000"),
     "El 2.º recordatorio sale con el mensaje firme y el monto");
   c.ok(c.sql(`select etapa || canal from public.recordatorios where cliente_id = '${NORTE}'`) === "2whatsapp", "Queda anotado como 2.º recordatorio por WhatsApp");
   await cel.goto(`${c.APP}/`);
-  c.ok((await cel.locator("section[aria-label='Para reclamar'] li:has-text('Concesionaria Norte')").count()) === 0, "Ya recordado, Norte sale de \"Para reclamar\"");
+  c.ok((await cel.locator("section[aria-label='Para reclamar por WhatsApp'] li:has-text('Concesionaria Norte')").count()) === 0, "Ya recordado, Norte sale de \"Para reclamar\"");
 
   // 2. Plazos desde Datos para cobrar (computadora): primero uno inválido, después Norte pasa a "llamalo vos"
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });

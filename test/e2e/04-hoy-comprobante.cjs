@@ -106,21 +106,22 @@ const cobradoDelMes = () =>
   const numeroAtrasado = crearViaje(c.dias(-1), "Pinamar");
   await page.goto(`${c.APP}/`);
   t = await c.texto(page);
-  c.ok(t.includes("Atrasados (1)") && t.includes(`#${numeroAtrasado}`) && t.includes("debía salir y no empezó"), `Atrasados: #${numeroAtrasado} debía salir ayer`);
+  c.ok(t.includes("Viajes que no salieron (1)") && t.includes(`#${numeroAtrasado}`) && t.includes("debía salir el"), `Atrasados: #${numeroAtrasado} debía salir ayer`);
   await page.screenshot({ path: `${c.CAPTURAS}/h3-hoy.png`, fullPage: true });
   const tarjeta = () => page.locator("li", { hasText: `#${numeroHoy} · hoy` });
-  await Promise.all([page.waitForURL(/hecho=/), c.deslizar(page, "Empezó el viaje", tarjeta())]);
+  await Promise.all([page.waitForURL(/hecho=/), tarjeta().getByRole("button", { name: "Empezó" }).click()]);
   t = await c.texto(page);
   c.ok(t.includes(`Viaje #${numeroHoy}: en viaje.`) && c.sql(`select estado from viajes where numero = ${numeroHoy}`) === "en_viaje", "Empezó el viaje: pasa a En viaje con aviso");
   await Promise.all([page.waitForURL(/hacia=programado/), page.getByRole("button", { name: "Deshacer" }).click()]);
   c.ok(c.sql(`select estado from viajes where numero = ${numeroHoy}`) === "programado", "Deshacer lo devuelve a Programado");
   await c.texto(page);
-  await Promise.all([page.waitForURL(/hacia=en_viaje/), c.deslizar(page, "Empezó el viaje", tarjeta())]);
+  await Promise.all([page.waitForURL(/hacia=en_viaje/), tarjeta().getByRole("button", { name: "Empezó" }).click()]);
   await c.texto(page);
   // Terminar = entregar con firma (deja constancia): lleva a la pantalla de firma
-  await Promise.all([page.waitForURL(/\/entregar$/), tarjeta().getByRole("link", { name: "Entregar con firma" }).click()]);
+  const enViaje = page.locator("section#en-curso li", { hasText: `#${numeroHoy}` });
+  await Promise.all([page.waitForURL(/\/entregar$/), enViaje.getByRole("link", { name: "Entregar" }).click()]);
   await page.locator("canvas[aria-label='Recuadro para firmar']").waitFor({ timeout: 10000 }).catch(() => {});
-  c.ok((await page.locator("canvas[aria-label='Recuadro para firmar']").count()) === 1, "En curso: \"Entregar con firma\" abre la firma directo (un solo cliente)");
+  c.ok((await page.locator("canvas[aria-label='Recuadro para firmar']").count()) === 1, "En viaje: \"Entregar\" abre la firma directo (un solo cliente)");
   c.ok(page.errores.length === 0, `Sin errores de JavaScript ${page.errores.join(" ")}`);
 
   // Criterio 12: otra empresa no ve el comprobante, ni con el link directo

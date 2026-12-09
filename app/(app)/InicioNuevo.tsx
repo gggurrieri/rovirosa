@@ -5,6 +5,7 @@ import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { BotonRecordar } from "@/components/BotonRecordar";
 import { BotonYaLlame } from "@/components/BotonYaLlame";
 import { Montos } from "@/components/Montos";
+import { ChipEtapa } from "@/components/Cobranza";
 import { Boton } from "@/components/ui";
 import type { Alerta } from "@/lib/combustible";
 import { type FilaCobranza, linkLlamada } from "@/lib/cobranza";
@@ -16,9 +17,9 @@ import type { Montos as TipoMontos } from "@/lib/tablero";
 import { AlertasCombustible, AvisoAccion, AvisosMantenimiento, type Resultados, ResultadosMes, tieneMonto } from "./inicio-partes";
 
 /**
- * Inicio nuevo (a prueba, solo soporte): saludo, barra para preguntar, el día en tres números,
- * la plata con lo recuperado primero, lo que necesita atención en filas compactas y después los
- * viajes. Recibe los mismos datos que el Inicio de siempre.
+ * Inicio: saludo, el día en tres números, la plata con lo recuperado primero, lo que necesita
+ * atención en filas compactas y después los viajes. La barra para preguntar y los pedidos del
+ * asistente salen solo con el asistente habilitado (prototipo, hoy solo soporte).
  */
 export function InicioNuevo({
   nombre,
@@ -36,6 +37,7 @@ export function InicioNuevo({
   llamar,
   alertasCombustible,
   avisosMant,
+  conAsistente,
 }: {
   nombre: string;
   hoy: string;
@@ -52,6 +54,7 @@ export function InicioNuevo({
   llamar: FilaCobranza[];
   alertasCombustible: Alerta[];
   avisosMant: AvisoMantenimiento[];
+  conAsistente: boolean;
 }) {
   const salenHoy = proximos.filter((v) => v.fecha_salida === hoy).length;
   const pila = nombreDePila(nombre);
@@ -67,7 +70,7 @@ export function InicioNuevo({
           </h1>
           <p className="text-base text-tinta-3">{fechaLarga(hoy)}</p>
         </div>
-        <BarraPreguntar />
+        {conAsistente && <BarraPreguntar />}
         <nav aria-label="Tu día" className="grid grid-cols-3 divide-x divide-borde rounded-tarjeta bg-superficie shadow-tarjeta lg:max-w-xl">
           <Numero href="#proximos" valor={salenHoy} texto={salenHoy === 1 ? "sale hoy" : "salen hoy"} />
           <Numero href="#en-curso" valor={enCurso.length} texto="en viaje" />
@@ -78,9 +81,11 @@ export function InicioNuevo({
       <div className="empty:hidden lg:col-span-2">
         <AvisoAccion sp={sp} mes={mesTexto} />
       </div>
-      <div className="empty:hidden lg:col-span-2">
-        <PedidosAsistente compacto />
-      </div>
+      {conAsistente && (
+        <div className="empty:hidden lg:col-span-2">
+          <PedidosAsistente compacto />
+        </div>
+      )}
 
       {/* Celular: plata, atención, en curso, el mes y próximos. Compu: plata y el mes a la
           izquierda; atención y viajes a la derecha. */}
@@ -241,7 +246,11 @@ function FilaCobro({ f, children }: { f: FilaCobranza; children: React.ReactNode
         <p className="text-base font-semibold text-peligro tabular-nums">
           <Montos montos={f.saldo} />
         </p>
-        <p className="text-sm text-tinta-3">debe desde hace {f.dias} días</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-tinta-3">
+          {/* El recordatorio que toca (1.º o 2.º); en «Para que llames vos» ya lo dice el título */}
+          {f.etapa < 3 && <ChipEtapa etapa={f.etapa} />}
+          <span>debe desde hace {f.dias} días</span>
+        </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">{children}</div>
     </li>
@@ -265,8 +274,11 @@ function Filas({
   children: React.ReactNode;
 }) {
   const Titulo = principal ? "h2" : "h3";
+  // Los grupos de «Necesita tu atención» llevan nombre (lectores de pantalla y pruebas); las
+  // secciones principales ya lo tienen afuera.
+  const Caja = principal ? "div" : "section";
   return (
-    <div className="flex flex-col gap-2">
+    <Caja aria-label={principal ? undefined : titulo} className="flex flex-col gap-2">
       <Titulo className={principal ? "text-lg font-semibold" : "text-base font-semibold text-tinta-2"}>
         {titulo} <span className="font-normal text-tinta-3">({cantidad})</span>
       </Titulo>
@@ -280,7 +292,7 @@ function Filas({
           {mas}
         </Link>
       )}
-    </div>
+    </Caja>
   );
 }
 

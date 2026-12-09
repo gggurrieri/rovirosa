@@ -57,27 +57,34 @@ const scrollPara = async (page, selector) => {
   informe.push(`Inicio: Por cobrar y Vencido a la vista (bajar ${sPorCobrar} px)`);
 
   // 2:30 · Para reclamar → Recordar por WhatsApp
-  const sReclamar = await scrollPara(page, "section[aria-label='Para reclamar'] li");
+  const sReclamar = await scrollPara(page, "section[aria-label='Para reclamar por WhatsApp'] li");
   informe.push(`Para reclamar: el primer cliente aparece bajando ${sReclamar} px`);
-  await page.locator("section[aria-label='Para reclamar']").scrollIntoViewIfNeeded();
+  await page.locator("section[aria-label='Para reclamar por WhatsApp']").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${c.CAPTURAS}/ensayo-2-reclamar.png` });
   const antes = toques;
-  await tocar(page, "section[aria-label='Para reclamar'] button:has-text('Recordar por WhatsApp')");
+  await tocar(page, "section[aria-label='Para reclamar por WhatsApp'] button:has-text('Recordar')");
   await page.waitForURL(/wa\.me|WhatsApp/, { timeout: 10000 }).catch(() => {});
   const texto = linkWhatsApp ? decodeURIComponent(new URL(linkWhatsApp).searchParams.get("text") ?? "") : "";
   c.ok(toques - antes === 1 && /\$ [\d.]+/.test(texto) && texto.includes("→"), "2:30 Recordar: 1 toque abre WhatsApp con el monto y el recorrido de cada auto");
   informe.push(`Recordatorio: ${toques - antes} toque; mensaje de ${texto.length} letras`);
 
-  // 4:00 · Viaje en curso: "Entregar con firma" desde Inicio (deja la constancia)
+  // 4:00 · Viaje en curso: "Entregar" desde Inicio (lleva a la firma y deja la constancia).
+  // Si no se ve al abrir, «en viaje» en «Tu día» lleva hasta él con un toque.
   await page.goto(`${c.APP}/`);
   await c.texto(page);
-  const boton = "main a:has-text('Entregar con firma')";
+  const boton = "section#en-curso a:has-text('Entregar')";
   const hayEnCurso = (await page.locator(boton).count()) > 0;
-  c.ok(hayEnCurso, "4:00 Inicio muestra el viaje en curso con su botón 'Entregar con firma'");
+  c.ok(hayEnCurso, "4:00 Inicio muestra el viaje en viaje con su botón 'Entregar'");
   if (hayEnCurso) {
     const sBoton = await scrollPara(page, boton);
-    c.ok(sBoton === 0, `4:00 Inicio: 'Entregar con firma' se ve al abrir, sin bajar (${sBoton} px)`);
-    informe.push(`Viaje en curso: el botón aparece bajando ${sBoton} px`);
+    informe.push(`Viaje en viaje: el botón aparece bajando ${sBoton} px`);
+    if (sBoton > 0) {
+      await page.getByRole("navigation", { name: "Tu día" }).getByRole("link", { name: /en viaje/ }).click();
+      await page.waitForTimeout(500);
+      const caja = await page.locator(boton).first().boundingBox();
+      const alto = page.viewportSize().height - 64; // sin la barra de abajo
+      c.ok(caja && caja.y >= 0 && caja.y + caja.height <= alto, `4:00 Inicio: «en viaje» en «Tu día» lleva al botón 'Entregar' con un toque (estaba a ${sBoton} px)`);
+    }
     await page.locator(boton).first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${c.CAPTURAS}/ensayo-3-en-curso.png` });
     const t0 = toques;

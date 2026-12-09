@@ -1,19 +1,21 @@
-// Inicio nuevo (a prueba, solo soporte): saludo, barra para preguntar, el día en tres números,
-// la plata con lo recuperado primero, "Necesita tu atención" en filas compactas y los viajes.
-// El resto de los usuarios sigue viendo el Inicio de siempre.
+// Inicio (para todos): saludo, el día en tres números, la plata con lo recuperado primero,
+// "Necesita tu atención" en filas compactas y los viajes. La barra para preguntar al asistente
+// (prototipo) sale solo para soporte.
 const c = require("./comun.cjs");
 const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
 
 (async () => {
   const navegador = await c.abrirNavegador();
 
-  // 1. Sin ser soporte: el Inicio de siempre
+  // 1. Sin ser soporte: el Inicio nuevo, sin la barra del asistente
   const comun = await c.nuevaPagina(navegador);
   await c.entrar(comun, "dueno@demo.com");
   await comun.goto(`${c.APP}/`);
   await c.texto(comun);
-  c.ok((await comun.getByRole("navigation", { name: "Tu día" }).count()) === 0, "Sin ser soporte, sigue el Inicio de siempre");
-  c.ok(await comun.getByRole("region", { name: "Lo que te deben" }).isVisible(), "Sin ser soporte, se ve «Lo que te deben»");
+  c.ok(await comun.getByRole("navigation", { name: "Tu día" }).isVisible(), "Sin ser soporte, también ve el Inicio nuevo");
+  c.ok((await comun.getByRole("region", { name: "Lo que te deben" }).count()) === 0, "Ya no está el Inicio viejo");
+  c.ok((await comun.getByRole("button", { name: "Preguntale a TrakRoad…" }).count()) === 0, "Sin ser soporte, no hay barra del asistente");
+  c.ok((await comun.getByRole("button", { name: /asistente/i }).count()) === 0, "Sin ser soporte, tampoco el ícono flotante");
   await comun.close();
 
   // 2. Soporte en el celular
