@@ -1,0 +1,138 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Chip } from "@/components/ui";
+import { useEscribiendo } from "@/components/BarraInferior";
+import { muestraAsistente, sugerenciasPara } from "@/lib/asistente-prototipo";
+import { Conversacion } from "./Conversacion";
+
+const consultaComputadora = "(min-width: 1024px)";
+function suscribirAncho(avisar: () => void) {
+  const m = window.matchMedia(consultaComputadora);
+  m.addEventListener("change", avisar);
+  return () => m.removeEventListener("change", avisar);
+}
+const esComputadora = () => window.matchMedia(consultaComputadora).matches;
+
+const FOCO = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Ícono 💬 abajo a la derecha en las pantallas de la app (prototipo: solo soporte, lo decide el
+ * layout en el servidor). Abre el asistente: en el celular un panel desde abajo que tapa la
+ * pantalla; en la computadora un panel lateral de 400 px que deja ver la pantalla de atrás.
+ * La conversación queda en memoria mientras se navega (el panel no se desmonta); se borra al
+ * bloquearse la app o al recargar. No se guarda nada.
+ */
+export function AsistenteFlotante() {
+  const ruta = usePathname();
+  const escribiendo = useEscribiendo();
+  const computadora = useSyncExternalStore(suscribirAncho, esComputadora, () => false);
+  // Abierto solo en la pantalla donde se abrió: al navegar (p. ej. "Ver viaje") se cierra solo.
+  const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
+  const [vuelta, setVuelta] = useState(0); // cambia al bloquearse: conversación nueva
+  const abierto = abiertoEn === ruta;
+  const boton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
+  const visible = muestraAsistente(ruta);
+
+  // Bloqueo por inactividad (<html data-bloqueado="1">): se cierra y se borra la conversación.
+  useEffect(() => {
+    const observador = new MutationObserver(() => {
+      if (document.documentElement.dataset.bloqueado === "1") {
+        setAbiertoEn(null);
+        setVuelta((v) => v + 1);
+      }
+    });
+    observador.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bloqueado"] });
+    return () => observador.disconnect();
+  }, []);
+
+  // Al abrir: foco al campo en la computadora; al título en el celular (para no abrir el teclado).
+  useEffect(() => {
+    if (!abierto) return;
+    (computadora ? campo.current : titulo.current)?.focus();
+  }, [abierto, computadora]);
+
+  function cerrar() {
+    setAbiertoEn(null);
+    // El ícono vuelve a aparecer al cerrar: el foco va ahí cuando ya está en pantalla.
+    requestAnimationFrame(() => boton.current?.focus());
+  }
+
+  // Esc cierra aunque el foco no esté en el panel (al preguntar, el campo pierde el foco).
+  useEffect(() => {
+    if (!abierto) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAbiertoEn(null);
+      requestAnimationFrame(() => boton.current?.focus());
+    };
+    document.addEventListener("keydown", alTeclear);
+    return () => document.removeEventListener("keydown", alTeclear);
+  }, [abierto]);
+
+  function teclas(e: React.KeyboardEvent) {
+    if (e.key !== "Tab" || !panel.current) return;
+    const focos = [...panel.current.querySelectorAll<HTMLElement>(FOCO)];
+    if (focos.length === 0) return;
+    const primero = focos[0];
+    const ultimo = focos[focos.length - 1];
+    if (e.shiftKey && (document.activeElement === primero || document.activeElement === titulo.current)) {
+      e.preventDefault();
+      ultimo.focus();
+    } else if (!e.shiftKey && document.activeElement === ultimo) {
+      e.preventDefault();
+      primero.focus();
+    }
+  }
+
+  const mostrarIcono = visible && !abierto && !(escribiendo && !computadora);
+
+  return (
+    <>
+      {mostrarIcono && (
+        <button
+          ref={boton}
+          type="button"
+          onClick={() => setAbiertoEn(ruta)}
+          aria-label="Preguntale a TrakRoad"
+          aria-expanded={false}
+          aria-controls="panel-asistente"
+          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-14 w-14 items-center justify-center rounded-full bg-primario text-2xl text-white shadow-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario active:bg-primario-fuerte lg:right-6 lg:bottom-6"
+        >
+          <span aria-hidden="true">💬</span>
+        </button>
+      )}
+
+      {abierto && !computadora && <div aria-hidden="true" onClick={cerrar} className="fixed inset-0 z-30 bg-slate-900/50" />}
+
+      <div
+        ref={panel}
+        id="panel-asistente"
+        role="dialog"
+        aria-modal={!computadora}
+        aria-labelledby="titulo-asistente"
+        hidden={!abierto}
+        onKeyDown={teclas}
+        className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-0 z-40 flex flex-col rounded-t-2xl bg-fondo shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:w-[400px] lg:rounded-none lg:border-l lg:border-borde"
+      >
+        <div className="flex items-center gap-2 border-b border-borde bg-superficie px-4 py-2 lg:py-3">
+          <h2 ref={titulo} id="titulo-asistente" tabIndex={-1} className="min-w-0 flex-1 text-lg font-bold outline-none">
+            Preguntale a TrakRoad
+          </h2>
+          <Chip tono="advertencia">Prototipo</Chip>
+          <button type="button" onClick={cerrar} aria-label="Cerrar" className="flex h-11 w-11 items-center justify-center rounded-control text-2xl text-tinta-2 active:bg-fondo">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <p className="border-b border-borde bg-advertencia-suave px-4 py-2 text-sm text-advertencia-fuerte">
+          Datos de ejemplo: no son tus datos reales y no se guarda nada.
+        </p>
+        <Conversacion key={vuelta} sugerencias={sugerenciasPara(ruta)} enPanel activo={abierto} campoRef={campo} />
+      </div>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizar, responder, sugerenciasPara, SUGERENCIAS } from "./asistente-prototipo";
+import { muestraAsistente, normalizar, responder, sugerenciasPara, SUGERENCIAS } from "./asistente-prototipo";
 
 describe("prototipo del asistente", () => {
   it("normaliza tildes, mayúsculas y signos", () => {
@@ -47,6 +47,32 @@ describe("prototipo del asistente", () => {
     for (const ruta of ["/", "/viajes/x", "/clientes/x", "/cobros", "/gastos", "/viajes"]) {
       for (const s of sugerenciasPara(ruta)) expect(responder(s).clave, s).not.toBe("noSe");
     }
+  });
+
+  it.each([
+    ["/", true],
+    ["/viajes", true],
+    ["/viajes/abc", true],
+    ["/clientes/abc", true],
+    ["/cobros", true],
+    ["/gastos", true],
+    ["/mantenimiento/abc", true],
+    ["/configuracion/tarifas", true],
+    ["/viajes/nuevo", false],
+    ["/viajes/abc/editar", false],
+    ["/viajes/abc/entregar", false],
+    ["/cobros/nuevo", false],
+    ["/cobros/usar", false],
+    ["/cobros/pagos/abc/anular", false],
+    ["/calendario/bloquear", false],
+    ["/calendario/bloqueos/abc", false],
+    ["/configuracion/tarifas/abc", false],
+    ["/configuracion/empresa", false],
+    ["/mantenimiento/abc/plan", false],
+    ["/mas/usuarios", false],
+    ["/diseno/asistente", false],
+  ])("ícono flotante en %s: %s", (ruta, muestra) => {
+    expect(muestraAsistente(ruta)).toBe(muestra);
   });
 
   it("los montos vienen con formato argentino", () => {

@@ -9,6 +9,8 @@ import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { exigirApp } from "@/lib/guardia";
 import { SesionViva } from "@/components/sesion/SesionViva";
 import { SinAcceso } from "./SinAcceso";
+import { AsistenteFlotante } from "@/components/asistente/AsistenteFlotante";
+import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 
 /**
  * Dos puestos, una sola web: en el celular, encabezado arriba y barra abajo;
@@ -20,6 +22,8 @@ export default async function LayoutAutenticado({
   await exigirApp(); // también en cada page.tsx: al cambiar de pantalla Next.js no vuelve a armar el layout
   const { userId, email, perfil, acceso, autenticadoHace, autenticadoEn } = await obtenerSesion();
   const empresa = perfil?.empresa || "TrakRoad";
+  // Prototipo del asistente (docs/asistente-propuesta.md): por ahora solo soporte.
+  const conAsistente = puedeVerOperacion(perfil) && (await soyAdminPlataforma());
 
   return (
     <>
@@ -46,7 +50,7 @@ export default async function LayoutAutenticado({
           </p>
         </header>
         <MenuLateral empresa={empresa} conEtiqueta={Boolean(perfil)} esDueno={perfil?.rol === "dueno"} />
-        <main className="mx-auto w-full max-w-md px-4 py-5 lg:max-w-6xl lg:px-8 lg:py-8">
+        <main className={`mx-auto w-full max-w-md px-4 py-5 lg:max-w-6xl lg:px-8 lg:py-8 ${conAsistente ? "pb-20 lg:pb-24" : ""}`}>
           {puedeVerOperacion(perfil) ? (
             <>
               {/* Solo justo después de entrar con la contraseña (15 min): agregar una llave más tarde pide la contraseña de nuevo */}
@@ -63,6 +67,7 @@ export default async function LayoutAutenticado({
         </main>
         <BarraInferior />
       </div>
+      {conAsistente && <AsistenteFlotante />}
       <SesionViva />
       {perfil && <Bloqueo userId={userId} minutos={perfil.bloqueo_minutos} />}
     </>

@@ -1,21 +1,38 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Aviso, Boton, Chip, estiloCampo, Tarjeta } from "@/components/ui";
-import { responder, SUGERENCIAS, type Respuesta } from "@/lib/asistente-prototipo";
+import { responder, type Respuesta } from "@/lib/asistente-prototipo";
+import { TEXTO_DICTADO, useDictado } from "./useDictado";
 
 const ESPERA_MS = 1200; // simula lo que tardaría la versión real en buscar
 
 type Estado = { pregunta: string; respuesta: Respuesta | null; voto: "si" | "no" | null };
 
-/** Pantalla del prototipo: pregunta, sugerencias, respuesta de ejemplo, 👍/👎 y últimas preguntas. */
-export function Asistente() {
+/**
+ * Conversación del prototipo del asistente: pregunta escrita o dictada, sugerencias, respuesta de
+ * ejemplo, 👍/👎 y últimas preguntas. Se usa en /diseno/asistente y en el panel flotante.
+ * `enPanel`: el campo va abajo y lo demás se desplaza. `activo` en false apaga el micrófono.
+ */
+export function Conversacion({
+  sugerencias,
+  enPanel = false,
+  activo = true,
+  campoRef,
+}: {
+  sugerencias: readonly string[];
+  enPanel?: boolean;
+  activo?: boolean;
+  campoRef?: React.RefObject<HTMLInputElement | null>;
+}) {
   const [texto, setTexto] = useState("");
   const [actual, setActual] = useState<Estado | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [ultimas, setUltimas] = useState<string[]>([]);
   const [nota, setNota] = useState<string | null>(null);
-  const campo = useRef<HTMLInputElement>(null);
+  const propio = useRef<HTMLInputElement>(null);
+  const campo = campoRef ?? propio;
+  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   function preguntar(pregunta: string) {
     const limpia = pregunta.trim();
@@ -26,47 +43,79 @@ export function Asistente() {
     setActual({ pregunta: limpia, respuesta: null, voto: null });
     setUltimas((u) => [limpia, ...u.filter((x) => x !== limpia)].slice(0, 5));
     campo.current?.blur();
-    setTimeout(() => {
+    espera.current = setTimeout(() => {
       setActual({ pregunta: limpia, respuesta: responder(limpia), voto: null });
       setBuscando(false);
     }, ESPERA_MS);
   }
+  useEffect(() => () => clearTimeout(espera.current), []);
+
+  const dictado = useDictado(setTexto, preguntar);
+  const { detener } = dictado;
+  useEffect(() => {
+    if (!activo) detener();
+  }, [activo, detener]);
 
   const enPrototipo = (que: string) => setNota(`En la versión real, «${que}» te lleva a esa pantalla.`);
+  const escuchando = dictado.estado === "escuchando";
+  const avisoDictado = TEXTO_DICTADO[dictado.estado];
 
-  return (
-    <div className="flex flex-col gap-4">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          preguntar(texto);
-        }}
-        className="flex flex-col gap-2"
-      >
-        <label htmlFor="pregunta" className="text-base font-semibold">
-          ¿Qué querés saber?
-        </label>
-        <div className="flex gap-2">
-          <input
-            ref={campo}
-            id="pregunta"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Escribí o dictá"
-            enterKeyHint="send"
-            autoComplete="off"
-            maxLength={200}
-            className={`${estiloCampo} min-w-0 flex-1`}
-          />
-          <Boton type="submit" disabled={buscando || !texto.trim()}>
-            Preguntar
-          </Boton>
-        </div>
-        <p className="text-sm text-tinta-3">Para dictar, tocá el micrófono 🎤 del teclado.</p>
-      </form>
+  const formulario = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        dictado.detener();
+        preguntar(texto);
+      }}
+      className="flex flex-col gap-2"
+    >
+      <label htmlFor={enPanel ? "pregunta-panel" : "pregunta"} className={enPanel ? "sr-only" : "text-base font-semibold"}>
+        ¿Qué querés saber?
+      </label>
+      <div className="flex gap-2">
+        <input
+          ref={campo}
+          id={enPanel ? "pregunta-panel" : "pregunta"}
+          value={texto}
+          onChange={(e) => {
+            setTexto(e.target.value);
+            if (dictado.estado !== "listo" && !escuchando) dictado.reiniciar();
+          }}
+          placeholder="Escribí o dictá"
+          enterKeyHint="send"
+          autoComplete="off"
+          maxLength={200}
+          className={`${estiloCampo} min-w-0 flex-1`}
+        />
+        {dictado.disponible && (
+          <button
+            type="button"
+            onClick={() => (escuchando ? dictado.parar() : dictado.empezar())}
+            aria-label={escuchando ? "Dejar de escuchar" : "Dictar pregunta"}
+            aria-pressed={escuchando}
+            disabled={buscando}
+            className={`min-h-campo min-w-campo shrink-0 rounded-control border text-xl disabled:opacity-60 ${
+              escuchando ? "animate-pulse border-peligro bg-peligro-suave" : "border-borde-campo bg-superficie"
+            }`}
+          >
+            🎤
+          </button>
+        )}
+        <Boton type="submit" disabled={buscando || !texto.trim()}>
+          Preguntar
+        </Boton>
+      </div>
+      <p className={`text-sm ${avisoDictado && dictado.estado !== "escuchando" ? "text-peligro" : "text-tinta-3"}`} role="status">
+        {avisoDictado ?? (dictado.disponible ? "Tocá 🎤 para dictar tu pregunta." : "Para dictar, tocá el micrófono 🎤 del teclado.")}
+      </p>
+    </form>
+  );
 
+  const cuerpo = (
+    <>
+      {!actual && enPanel && <p className="text-base text-tinta-2">¿Qué querés saber? Tocá una pregunta o escribí la tuya.</p>}
       <div className="flex flex-wrap gap-2" aria-label="Preguntas sugeridas">
-        {SUGERENCIAS.map((s) => (
+        {sugerencias.map((s) => (
           <Boton key={s} variante="secundario" tamano="compacto" onClick={() => preguntar(s)} disabled={buscando}>
             {s}
           </Boton>
@@ -79,13 +128,7 @@ export function Asistente() {
           {!actual.respuesta ? (
             <p className="mt-3 animate-pulse text-base text-tinta-2">Buscando en tus viajes y cobros…</p>
           ) : (
-            <RespuestaVista
-              r={actual.respuesta}
-              voto={actual.voto}
-              votar={(v) => setActual({ ...actual, voto: v })}
-              preguntar={preguntar}
-              enPrototipo={enPrototipo}
-            />
+            <RespuestaVista r={actual.respuesta} voto={actual.voto} votar={(v) => setActual({ ...actual, voto: v })} preguntar={preguntar} enPrototipo={enPrototipo} />
           )}
           {nota && (
             <div className="mt-3">
@@ -109,6 +152,18 @@ export function Asistente() {
           </ul>
         </section>
       )}
+    </>
+  );
+
+  return enPanel ? (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">{cuerpo}</div>
+      <div className="border-t border-borde bg-superficie px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">{formulario}</div>
+    </div>
+  ) : (
+    <div className="flex flex-col gap-4">
+      {formulario}
+      {cuerpo}
     </div>
   );
 }
@@ -149,7 +204,7 @@ function RespuestaVista({
                 )}
               </div>
               <div className="flex items-center gap-3">
-                {f.monto && <span className="text-base font-semibold tabular-nums">{f.monto}</span>}
+                {f.monto && <span className="text-base font-semibold whitespace-nowrap tabular-nums">{f.monto}</span>}
                 {f.boton && (
                   <Boton variante="texto" tamano="compacto" onClick={() => enPrototipo(f.boton!)}>
                     {f.boton}

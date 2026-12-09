@@ -135,6 +135,27 @@ const RESPUESTAS: Record<string, Respuesta> = {
   },
 };
 
+/**
+ * Pantallas donde NO va el ícono flotante: formularios (el ícono taparía "Guardar" en el
+ * celular), la firma de entrega y la pantalla del prototipo, que ya es el asistente.
+ */
+const SIN_ASISTENTE = [
+  /^\/viajes\/nuevo$/,
+  /^\/viajes\/[^/]+\/(editar|entregar)$/,
+  /^\/cobros\/(nuevo|usar)$/,
+  /^\/cobros\/pagos\//,
+  /^\/calendario\/(bloquear|bloqueos\/)/,
+  /^\/configuracion\/(empresa|combustible)$/,
+  /^\/configuracion\/[^/]+\/[^/]+$/,
+  /^\/mantenimiento\/[^/]+\/plan$/,
+  /^\/mas\/(datos-cobro|usuarios|seguridad)$/,
+  /^\/diseno\/asistente$/,
+];
+
+export function muestraAsistente(ruta: string): boolean {
+  return !SIN_ASISTENTE.some((r) => r.test(ruta));
+}
+
 /** Sugerencias según la pantalla donde se abre el asistente flotante. */
 export function sugerenciasPara(ruta: string): string[] {
   if (/^\/viajes\/[^/]+$/.test(ruta) && ruta !== "/viajes/nuevo") return ["¿Este viaje ya está cobrado?", "¿Quién retira?", "¿Quién me debe más?"];
