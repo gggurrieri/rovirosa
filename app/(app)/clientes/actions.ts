@@ -100,7 +100,7 @@ export async function guardarCliente(_anterior: EstadoAccion, formData: FormData
   redirect(`/clientes/${d.id}?guardado=1`);
 }
 
-export type EstadoNuevoCliente = { error: string | null; duplicado?: { id: string; nombre: string } };
+export type EstadoNuevoCliente = { error: string | null; duplicado?: { id: string; nombre: string; por: "nombre" | "whatsapp" } };
 
 const datosNuevo = z.object({
   nombre: z.string().trim().min(1, { error: "Escribí el nombre." }).max(120, { error: "El nombre es muy largo (hasta 120 letras)." }),
@@ -134,10 +134,13 @@ export async function crearCliente(_anterior: EstadoNuevoCliente, formData: Form
 
   const supabase = await crearClienteServidor();
   if (formData.get("confirmar") !== "1") {
-    const { data: existentes, error } = await supabase.from("clientes").select("id, nombre");
+    const { data: existentes, error } = await supabase.from("clientes").select("id, nombre, whatsapp");
     if (error) return { error: mensajeDeBase(error) };
     const igual = mismoNombre(nombre, existentes ?? []);
-    if (igual) return { error: null, duplicado: { id: igual.id, nombre: igual.nombre } };
+    if (igual) return { error: null, duplicado: { id: igual.id, nombre: igual.nombre, por: "nombre" } };
+    // El mismo WhatsApp con otro nombre ("Tiberio" y "Tiberio Rossi"): la deuda quedaría partida en dos fichas.
+    const mismoNumero = whatsapp ? (existentes ?? []).find((c) => c.whatsapp && normalizarWhatsApp(c.whatsapp) === whatsapp) : undefined;
+    if (mismoNumero) return { error: null, duplicado: { id: mismoNumero.id, nombre: mismoNumero.nombre, por: "whatsapp" } };
   }
   const { data, error } = await supabase
     .from("clientes")

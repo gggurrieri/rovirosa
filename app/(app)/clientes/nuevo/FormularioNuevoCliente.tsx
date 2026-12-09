@@ -52,7 +52,7 @@ export function FormularioNuevoCliente({ nombre, whatsapp }: { nombre: string; w
       {duplicado ? (
         <div className="flex flex-col gap-3">
           <Aviso tono="advertencia">
-            Ya tenés un cliente que se llama <strong>{duplicado.nombre}</strong>. ¿Es el mismo?
+            {duplicado.por === "nombre" ? "Ya tenés un cliente que se llama" : "Ese WhatsApp ya es de"} <strong>{duplicado.nombre}</strong>. ¿Es el mismo?
           </Aviso>
           <div className="flex flex-col gap-2 lg:flex-row lg:justify-end">
             <Boton href={`/clientes/${duplicado.id}`} variante="secundario">

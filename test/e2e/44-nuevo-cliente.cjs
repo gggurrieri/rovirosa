@@ -75,8 +75,14 @@ async function respuesta(donde) {
   await Promise.all([page.waitForURL(/\/clientes\/nuevo\?/), r.getByRole("link", { name: "Revisar y guardar" }).click()]);
   c.ok((await c.texto(page)).includes("Lo armó el asistente"), "«Nuevo cliente» avisa que lo armó el asistente");
   c.ok((await page.getByLabel("Nombre").inputValue()) === "Tiberio" && (await page.getByLabel("WhatsApp").inputValue()) === "11 6455-2139", "Nombre y WhatsApp vienen cargados");
-  await Promise.all([page.waitForURL(/creado=1/), page.getByRole("button", { name: "Guardar" }).click()]);
-  c.ok(c.sql("select whatsapp from public.clientes where nombre = 'Tiberio'") === "5491164552139", "Tiberio queda guardado al tocar «Guardar»");
+  // Mismo WhatsApp que «Tiberio Rossi» (cargado en el paso 3): pregunta si es el mismo
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await page.getByText("¿Es el mismo?").waitFor({ timeout: 5000 });
+  c.ok((await c.texto(page)).includes("Ese WhatsApp ya es de Tiberio Rossi"), "Con el mismo WhatsApp de otro cliente, avisa de quién es");
+  c.ok(Number(c.sql("select count(*) from public.clientes where nombre = 'Tiberio'")) === 0, "Sin confirmar, no crea el del WhatsApp repetido");
+  await Promise.all([page.waitForURL(/creado=1/), page.getByRole("button", { name: "No, es otro: crear igual" }).click()]);
+  c.ok(c.sql("select whatsapp from public.clientes where nombre = 'Tiberio'") === "5491164552139", "Tiberio queda guardado al confirmar");
+  c.ok(Number(c.sql("select count(*) from public.auditoria where tabla = 'clientes' and accion = 'INSERT'")) === 3, "Las tres altas quedan en la auditoría");
 
   // 7. Computadora
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
