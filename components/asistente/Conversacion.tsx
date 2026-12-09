@@ -7,7 +7,7 @@ import { TEXTO_DICTADO, useDictado } from "./useDictado";
 
 const ESPERA_MS = 1200; // simula lo que tardaría la versión real en buscar
 
-type Estado = { pregunta: string; respuesta: Respuesta | null; voto: "si" | "no" | null };
+type Estado = { pregunta: string; respuesta: Respuesta | null; voto: "si" | "no" | null; confirmado?: boolean };
 
 /**
  * Conversación del prototipo del asistente: pregunta escrita o dictada, sugerencias, respuesta de
@@ -56,7 +56,12 @@ export function Conversacion({
     if (!activo) detener();
   }, [activo, detener]);
 
-  const enPrototipo = (que: string) => setNota(`En la versión real, «${que}» te lleva a esa pantalla.`);
+  const enPrototipo = (que: string) =>
+    setNota(
+      que === "Cambiar algo"
+        ? "En la versión real le decís qué cambiar, por ejemplo «mejor el martes» o «con el Mosquito 1»."
+        : `En la versión real, «${que}» te lleva a esa pantalla.`,
+    );
   const escuchando = dictado.estado === "escuchando";
   const avisoDictado = TEXTO_DICTADO[dictado.estado];
 
@@ -113,7 +118,7 @@ export function Conversacion({
 
   const cuerpo = (
     <>
-      {!actual && enPanel && <p className="text-base text-tinta-2">¿Qué querés saber? Tocá una pregunta o escribí la tuya.</p>}
+      {!actual && enPanel && <p className="text-base text-tinta-2">Preguntame algo o pedime que agende un viaje. Tocá un ejemplo o escribí lo tuyo.</p>}
       <div className="flex flex-wrap gap-2" aria-label="Preguntas sugeridas">
         {sugerencias.map((s) => (
           <Boton key={s} variante="secundario" tamano="compacto" onClick={() => preguntar(s)} disabled={buscando || escuchando}>
@@ -128,7 +133,15 @@ export function Conversacion({
           {!actual.respuesta ? (
             <p className="mt-3 animate-pulse text-base text-tinta-2">Buscando en tus viajes y cobros…</p>
           ) : (
-            <RespuestaVista r={actual.respuesta} voto={actual.voto} votar={(v) => setActual({ ...actual, voto: v })} preguntar={preguntar} enPrototipo={enPrototipo} />
+            <RespuestaVista
+              r={actual.respuesta}
+              voto={actual.voto}
+              votar={(v) => setActual({ ...actual, voto: v })}
+              confirmado={actual.confirmado === true}
+              confirmar={() => setActual({ ...actual, confirmado: true })}
+              preguntar={preguntar}
+              enPrototipo={enPrototipo}
+            />
           )}
           {nota && (
             <div className="mt-3">
@@ -172,12 +185,16 @@ function RespuestaVista({
   r,
   voto,
   votar,
+  confirmado,
+  confirmar,
   preguntar,
   enPrototipo,
 }: {
   r: Respuesta;
   voto: "si" | "no" | null;
   votar: (v: "si" | "no") => void;
+  confirmado: boolean;
+  confirmar: () => void;
   preguntar: (p: string) => void;
   enPrototipo: (que: string) => void;
 }) {
@@ -223,6 +240,31 @@ function RespuestaVista({
               {o}
             </Boton>
           ))}
+        </div>
+      )}
+
+      {r.orden && (
+        <div className="flex flex-col gap-3">
+          <dl className="flex flex-col divide-y divide-borde rounded-control border border-borde">
+            {r.orden.detalle.map((d) => (
+              <div key={d.etiqueta} className="flex flex-wrap justify-between gap-x-3 px-3 py-2">
+                <dt className="text-base text-tinta-2">{d.etiqueta}</dt>
+                <dd className="text-base font-semibold">{d.valor}</dd>
+              </div>
+            ))}
+          </dl>
+          {confirmado ? (
+            <Aviso tono="exito">{r.orden.hecho}</Aviso>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <Boton ancho onClick={confirmar}>
+                {r.orden.confirmar}
+              </Boton>
+              <Boton variante="secundario" ancho onClick={() => enPrototipo("Cambiar algo")}>
+                Cambiar algo
+              </Boton>
+            </div>
+          )}
         </div>
       )}
 
