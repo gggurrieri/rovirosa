@@ -125,6 +125,8 @@ Herramientas de escritura (además de las de lectura): `reservar_unidad` (usa la
 bloqueos del calendario) y `bloquear_unidad`. Solo corren después del toque en Confirmar: el
 modelo propone, el servidor ejecuta lo confirmado.
 
+**En el prototipo:** lo que el dueño reserva queda como tarjeta «Falta completar» arriba de Viajes, Inicio y Calendario, con «Completar viaje» que abre Nuevo viaje con unidad, destino y fechas cargados. Vive solo en el navegador (sessionStorage: se borra al cerrar la app o al bloquearse) y solo lo ve soporte. En la versión real será un viaje en estado `borrador` en la base, visible para el administrativo y contado en el Calendario.
+
 ## Herramientas de lectura
 
 Cada herramienta es una función del servidor que llama a la base **con la sesión del

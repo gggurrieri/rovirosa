@@ -8,6 +8,7 @@ import { type AutoBorrador, armarViaje, avisosDisponibilidad, avisosFechaPedida,
 import { CampoEntrega } from "@/components/CampoEntrega";
 import { CampoPedido } from "@/components/CampoPedido";
 import { CampoLugar } from "@/components/CampoLugar";
+import { descartarPedido, rutaHacia } from "@/lib/asistente-pedidos";
 import { crearViaje, type EstadoFormulario } from "../actions";
 import { CampoPlata } from "@/components/CampoPlata";
 
@@ -44,6 +45,9 @@ export function FormularioViaje({
   opciones,
   unidadInicial = null,
   fechaInicial = null,
+  llegadaInicial = null,
+  destinoInicial = null,
+  pedidoId = null,
   lugaresUsados = [],
   conServicio = false,
 }: {
@@ -57,24 +61,31 @@ export function FormularioViaje({
   /** Desde el calendario: la unidad y el día ya elegidos. */
   unidadInicial?: string | null;
   fechaInicial?: string | null;
+  /** Desde un pedido del asistente: la vuelta aproximada y el destino ("Salta"). */
+  llegadaInicial?: string | null;
+  destinoInicial?: string | null;
+  /** Al guardar, el pedido del asistente deja de figurar como "Falta completar". */
+  pedidoId?: string | null;
 }) {
   const [estado, accion, enviando] = useActionState(crearViaje, estadoInicial);
   const { tarifas, unidades, choferes, clientes, vehiculos } = opciones;
 
-  const [tarifaId, setTarifaId] = useState<string | null>(null);
-  const [otraRuta, setOtraRuta] = useState(false);
-  const [origen, setOrigen] = useState("");
-  const [destino, setDestino] = useState("");
-  const [moneda, setMoneda] = useState<Moneda>("ARS");
+  // Con destino (pedido del asistente): la ruta con tarifa que va ahí, o "Otra ruta" con el destino escrito.
+  const [rutaInicial] = useState(() => (destinoInicial ? rutaHacia(tarifas, destinoInicial) : null));
+  const [tarifaId, setTarifaId] = useState<string | null>(rutaInicial?.id ?? null);
+  const [otraRuta, setOtraRuta] = useState(Boolean(destinoInicial && !rutaInicial));
+  const [origen, setOrigen] = useState(rutaInicial?.origen ?? "");
+  const [destino, setDestino] = useState(rutaInicial?.destino ?? destinoInicial ?? "");
+  const [moneda, setMoneda] = useState<Moneda>(rutaInicial?.moneda ?? "ARS");
   const [fechaSalida, setFechaSalida] = useState(fechaInicial ?? hoy);
-  const [fechaLlegada, setFechaLlegada] = useState("");
+  const [fechaLlegada, setFechaLlegada] = useState(llegadaInicial && llegadaInicial >= (fechaInicial ?? hoy) ? llegadaInicial : "");
   const inicial = opciones.unidades.find((u) => u.id === unidadInicial) ?? null;
   const [unidadId, setUnidadId] = useState<string | null>(inicial?.id ?? null);
   const [choferId, setChoferId] = useState<string | null>(inicial?.chofer_habitual_id ?? null);
   const [notas, setNotas] = useState("");
-  const [autos, setAutos] = useState<AutoUI[]>(() => [autoVacio("")]);
+  const [autos, setAutos] = useState<AutoUI[]>(() => [autoVacio(rutaInicial ? sinSimbolo(rutaInicial.precio_base_centavos, rutaInicial.moneda) : "")]);
   const [confirmarCero, setConfirmarCero] = useState(false);
-  const [todasLasRutas, setTodasLasRutas] = useState(false);
+  const [todasLasRutas, setTodasLasRutas] = useState(() => (rutaInicial ? tarifas.indexOf(rutaInicial) >= RUTAS_FRECUENTES : false));
 
   const tarifa = tarifas.find((t) => t.id === tarifaId) ?? null;
   const unidad = unidades.find((u) => u.id === unidadId) ?? null;
@@ -161,7 +172,7 @@ export function FormularioViaje({
 
   return (
     // Computadora: dos columnas (viaje a la izquierda, autos a la derecha) y "Guardar" siempre a la vista.
-    <form action={accion} className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+    <form action={accion} onSubmit={() => pedidoId && descartarPedido(pedidoId)} className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
       <input type="hidden" name="viaje" value={JSON.stringify({ id, confirmarCero, ...borrador })} />
 
       <div className="flex flex-col gap-6">

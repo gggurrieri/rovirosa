@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Aviso, Boton, Chip } from "@/components/ui";
+import { guardarPedido } from "@/lib/asistente-pedidos";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
 import { TEXTO_DICTADO, useDictado } from "./useDictado";
 
@@ -97,7 +98,10 @@ export function Conversacion({
                 voto={m.voto}
                 votar={(v) => cambiar(m.id, { voto: v })}
                 confirmado={m.confirmado}
-                confirmar={() => cambiar(m.id, { confirmado: true })}
+                confirmar={() => {
+                  cambiar(m.id, { confirmado: true });
+                  if (m.respuesta.orden?.pedido) guardarPedido(m.respuesta.orden.pedido);
+                }}
                 preguntar={preguntar}
                 enPrototipo={(que) => cambiar(m.id, { nota: notaPrototipo(que) })}
                 ocupado={buscando}

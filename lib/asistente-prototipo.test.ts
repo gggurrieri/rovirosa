@@ -75,7 +75,8 @@ describe("prototipo del asistente", () => {
       for (const op of r.opciones ?? []) {
         const conf = responder(op, HOY);
         expect(conf.orden?.confirmar, op).toMatch(/^Reservar /);
-        expect(conf.orden?.hecho, op).toContain("no se guardó nada");
+        expect(conf.orden?.hecho, op).toContain("Falta completar");
+        expect(conf.orden?.pedido?.destino, op).toBe("Bariloche");
       }
     });
 
