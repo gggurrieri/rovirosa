@@ -7,6 +7,7 @@ import { z } from "zod";
 import { validarPlazos } from "@/lib/cobranza";
 import { mensajeDeBase } from "@/lib/errores";
 import { anotarFlujo, inicio } from "@/lib/flujos";
+import { celularNuevo, MENSAJE_CELULAR, mismoNombre } from "@/lib/cliente-nuevo";
 import { type AutoAdeudado, armarMensaje, linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -97,6 +98,58 @@ export async function guardarCliente(_anterior: EstadoAccion, formData: FormData
   });
   if (error) return { error: mensajeDeBase(error) };
   redirect(`/clientes/${d.id}?guardado=1`);
+}
+
+export type EstadoNuevoCliente = { error: string | null; duplicado?: { id: string; nombre: string; por: "nombre" | "whatsapp" } };
+
+const datosNuevo = z.object({
+  nombre: z.string().trim().min(1, { error: "Escribí el nombre." }).max(120, { error: "El nombre es muy largo (hasta 120 letras)." }),
+  tipo: z.enum(["concesionaria", "particular", "coleccionista", "otro"], { error: "Elegí el tipo de cliente." }),
+  whatsapp: z.string().trim().max(30, { error: "Revisá el WhatsApp: es muy largo." }),
+  ciudad: z.string().trim().max(80, { error: "La ciudad es muy larga (hasta 80 letras)." }),
+});
+
+/**
+ * Alta de un cliente. Si ya hay uno con el mismo nombre avisa y no lo crea, salvo que la persona
+ * confirme que es otro. La empresa la completa la base (mi_empresa()) y RLS exige permiso de edición.
+ * Solo nombre, WhatsApp, tipo y ciudad (Ley 25.326: lo mínimo para cobrar).
+ */
+export async function crearCliente(_anterior: EstadoNuevoCliente, formData: FormData): Promise<EstadoNuevoCliente> {
+  await exigirAppAccion();
+  const validacion = datosNuevo.safeParse({
+    nombre: String(formData.get("nombre") ?? ""),
+    tipo: formData.get("tipo") ?? "particular",
+    whatsapp: String(formData.get("whatsapp") ?? ""),
+    ciudad: String(formData.get("ciudad") ?? ""),
+  });
+  if (!validacion.success) return { error: validacion.error.issues[0].message };
+  const d = validacion.data;
+  const nombre = d.nombre.replace(/\s+/g, " ");
+  let whatsapp: string | null = null;
+  if (d.whatsapp !== "") {
+    const celular = celularNuevo(d.whatsapp);
+    if ("error" in celular) return { error: MENSAJE_CELULAR[celular.error] };
+    whatsapp = celular.numero;
+  }
+
+  const supabase = await crearClienteServidor();
+  if (formData.get("confirmar") !== "1") {
+    const { data: existentes, error } = await supabase.from("clientes").select("id, nombre, whatsapp");
+    if (error) return { error: mensajeDeBase(error) };
+    const igual = mismoNombre(nombre, existentes ?? []);
+    if (igual) return { error: null, duplicado: { id: igual.id, nombre: igual.nombre, por: "nombre" } };
+    // El mismo WhatsApp con otro nombre ("Tiberio" y "Tiberio Rossi"): la deuda quedaría partida en dos fichas.
+    const mismoNumero = whatsapp ? (existentes ?? []).find((c) => c.whatsapp && normalizarWhatsApp(c.whatsapp) === whatsapp) : undefined;
+    if (mismoNumero) return { error: null, duplicado: { id: mismoNumero.id, nombre: mismoNumero.nombre, por: "whatsapp" } };
+  }
+  const { data, error } = await supabase
+    .from("clientes")
+    .insert({ nombre, tipo: d.tipo, whatsapp, ciudad: d.ciudad || null })
+    .select("id")
+    .single();
+  if (error || !data) return { error: error ? mensajeDeBase(error) : "No se pudo crear el cliente. Probá de nuevo." };
+  revalidatePath("/clientes");
+  redirect(`/clientes/${data.id}?creado=1`);
 }
 
 const dias = z.coerce.number({ error: "Escribí los días de cada plazo." }).int({ error: "Los plazos van en días enteros." });

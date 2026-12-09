@@ -105,3 +105,20 @@ do $$ declare f jsonb; begin
   if (f ->> 'entregados')::int <> (f ->> 'autos')::int then raise exception 'FALLA 7: entregado %', f; end if;
   raise notice 'OK 7: la grilla trae cuántos autos se entregaron (#1: todos; #12 en viaje: ninguno)';
 end $$;
+
+-- 8. Altas y cambios de clientes quedan en la auditoría (con la empresa y quién lo hizo)
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+insert into public.clientes (id, nombre, whatsapp) values ('cccccccc-0000-4000-8000-000000000099', 'Tiberio', '5491164552139');
+select public.guardar_cliente('cccccccc-0000-4000-8000-000000000099', 'Tiberio Rossi', 'particular', '5491164552139', '', 'Pilar', '', true);
+reset role;
+do $$ begin
+  if (select count(*) from public.auditoria where tabla = 'clientes' and registro_id = 'cccccccc-0000-4000-8000-000000000099' and accion = 'INSERT'
+        and empresa_id = '00000000-0000-4000-8000-000000000001' and usuario = 'aaaaaaaa-0000-4000-8000-000000000001') <> 1 then
+    raise exception 'FALLA 8: el alta del cliente no quedó en la auditoría';
+  end if;
+  if (select despues ->> 'nombre' from public.auditoria where tabla = 'clientes' and registro_id = 'cccccccc-0000-4000-8000-000000000099' and accion = 'UPDATE') <> 'Tiberio Rossi' then
+    raise exception 'FALLA 8: el cambio del cliente no quedó en la auditoría';
+  end if;
+  raise notice 'OK 8: altas y cambios de clientes quedan en la auditoría';
+end $$;
