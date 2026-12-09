@@ -58,6 +58,7 @@ export default async function Mas() {
       {admin && (
         <GrupoMenu titulo="TrakRoad">
           <ItemMenu href="/plataforma" icono="📊" titulo="Adopción y salud" detalle="¿Las empresas usan la app? ¿La app anda? (solo soporte)" />
+          <ItemMenu href="/diseno/asistente" icono="💬" titulo="Prototipo del asistente" detalle="Para mostrarle al dueño, con datos de ejemplo" />
         </GrupoMenu>
       )}
 
