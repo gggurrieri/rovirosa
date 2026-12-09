@@ -10,6 +10,7 @@ import { exigirApp } from "@/lib/guardia";
 import { SesionViva } from "@/components/sesion/SesionViva";
 import { SinAcceso } from "./SinAcceso";
 import { AsistenteFlotante } from "@/components/asistente/AsistenteFlotante";
+import { AvisoVersionNueva } from "@/components/AvisoVersionNueva";
 import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 
 /**
@@ -70,6 +71,7 @@ export default async function LayoutAutenticado({
       </div>
       {conAsistente && <AsistenteFlotante />}
       <SesionViva />
+      <AvisoVersionNueva />
       {perfil && <Bloqueo userId={userId} minutos={perfil.bloqueo_minutos} />}
     </>
   );
