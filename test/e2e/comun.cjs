@@ -29,7 +29,9 @@ function ok(condicion, mensaje) {
 }
 
 async function abrirNavegador() {
-  return chromium.launch();
+  // CHROMIUM: otro navegador ya instalado, si el de esta versión de Playwright no está (la CI
+  // instala el que corresponde con `npx playwright install`).
+  return chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 }
 
 async function nuevaPagina(navegador, { ancho = 375 } = {}) {
