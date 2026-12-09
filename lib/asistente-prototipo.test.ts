@@ -101,6 +101,17 @@ describe("prototipo del asistente", () => {
       else expect(r.clave).toBe("ocupada");
     });
 
+    it("una orden sin verbo también es una orden (la de Gabi)", () => {
+      const r = responder("Lunes que viene viaje a cordoba con amarok", HOY);
+      expect(r.orden?.detalle.map((d) => d.valor)).toEqual(["Amarok", "Córdoba", "lunes 14/12", "martes 15/12 (2 días)"]);
+      expect(responder("viaje a Rosario mañana", HOY).clave).toBe("ordenUnidad");
+    });
+
+    it("una pregunta con destino sigue siendo pregunta", () => {
+      expect(responder("¿Qué viaje sale a Córdoba mañana?", HOY).orden).toBeUndefined();
+      expect(responder("que viajes salen manana a cordoba", HOY).orden).toBeUndefined();
+    });
+
     it("el camión es ambiguo: pregunta cuál de los dos", () => {
       const r = responder("agendá un viaje a Rosario mañana con el camión", HOY);
       expect(r.clave).toBe("ordenUnidad");

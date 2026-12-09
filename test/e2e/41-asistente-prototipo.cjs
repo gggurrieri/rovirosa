@@ -5,8 +5,10 @@
 const c = require("./comun.cjs");
 const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
 
+/** Espera la respuesta nueva (el chat guarda las anteriores) y devuelve su texto. */
 async function respuesta(donde) {
-  const r = donde.getByRole("region", { name: "Respuesta" });
+  await donde.getByText("Buscando en tus viajes y cobros").waitFor({ state: "detached", timeout: 5000 });
+  const r = donde.getByRole("region", { name: "Respuesta" }).last();
   await r.getByText("¿Te sirvió?").waitFor({ timeout: 5000 });
   return r.innerText();
 }
@@ -57,20 +59,24 @@ const VOZ_FALSA = () => {
   t = await respuesta(page);
   c.ok(t.includes("Te deben $ 4.310.000") && t.includes("Pérez Autos"), "Responde quién debe más, con formato argentino");
   await page.locator("main").getByLabel("¿Qué querés saber?").fill("¿cuánto me debe Pérez?");
-  await page.locator("main").getByRole("button", { name: "Preguntar", exact: true }).click();
+  await page.locator("main").getByRole("button", { name: "Enviar", exact: true }).click();
   t = await respuesta(page);
   c.ok(t.includes("¿Cuál?"), "Si hay dos clientes parecidos, pregunta cuál");
   await page.locator("main").getByRole("button", { name: "¿Cuánto me debe Pérez Autos?" }).click();
   t = await respuesta(page);
   c.ok(t.includes("Pérez Autos te debe $ 1.850.000"), "Responde la opción elegida");
-  await page.locator("main").getByRole("button", { name: "Recordar por WhatsApp" }).click();
+  await page.locator("main").getByRole("button", { name: "Recordar por WhatsApp" }).last().click();
   c.ok((await c.texto(page)).includes("En la versión real"), "Los botones aclaran que es un prototipo");
-  await page.locator("main").getByRole("button", { name: "Me sirvió", exact: true }).click();
+  await page.locator("main").getByRole("button", { name: "Me sirvió", exact: true }).last().click();
   c.ok((await c.texto(page)).includes("¡Gracias!"), "Agradece el voto");
-  c.ok((await page.getByRole("region", { name: "Últimas preguntas" }).innerText()).includes("¿Quién me debe más?"), "Guarda las últimas preguntas en la pantalla");
+  c.ok((await page.locator("main").getByRole("region", { name: "Respuesta" }).count()) === 3, "Como en WhatsApp, las respuestas anteriores quedan en el chat");
+  c.ok((await page.locator("main").getByRole("button", { name: "Dictar" }).count()) === 1, "Con el campo vacío, el botón es el micrófono");
+  await page.locator("main").getByLabel("¿Qué querés saber?").fill("hola");
+  c.ok((await page.locator("main").getByRole("button", { name: "Enviar" }).count()) === 1, "Con texto, el botón pasa a ser Enviar");
+  await page.locator("main").getByLabel("¿Qué querés saber?").fill("");
 
   // 3. Dictado (reconocimiento de voz simulado): escribe y pregunta solo
-  await page.locator("main").getByRole("button", { name: "Dictar pregunta" }).click();
+  await page.locator("main").getByRole("button", { name: "Dictar" }).click();
   t = await respuesta(page);
   c.ok(t.includes("Esta semana te pagaron"), "Dictar: lo que se dice se pregunta solo");
 
@@ -103,7 +109,7 @@ const VOZ_FALSA = () => {
   c.ok(!t.includes("Listo"), "Orden: no se guarda nada sin confirmar");
   await page.screenshot({ path: `${c.CAPTURAS}/asistente-orden-375.png` });
   await panel.getByRole("button", { name: "Reservar la Amarok", exact: true }).click();
-  t = await panel.getByRole("region", { name: "Respuesta" }).innerText();
+  t = await panel.getByRole("region", { name: "Respuesta" }).last().innerText();
   c.ok(t.includes("Listo: la Amarok quedó reservada para Bariloche") && t.includes("no se guardó nada"), "Orden: al confirmar avisa que es un prototipo");
 
   // 4c. Cerrar tocando afuera con el campo enfocado: la barra de abajo y el ícono vuelven

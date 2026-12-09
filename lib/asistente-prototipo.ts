@@ -294,7 +294,7 @@ export function responder(pregunta: string, hoy: string = hoyEnArgentina()): Res
   if (ALTERNATIVAS[texto]) return RESPUESTAS[ALTERNATIVAS[texto]];
   if (texto === normalizar(ORDENES[0])) return RESPUESTAS.ocupada; // el ejemplo sugerido, en cualquier fecha
   if (/\b(bloquea|bloquear|bloqueame)\b/.test(texto)) return RESPUESTAS.bloqueo;
-  if (esOrden(texto)) return responderOrden(interpretarOrden(texto, hoy), hoy);
+  if (esOrden(texto, pregunta, hoy)) return responderOrden(interpretarOrden(texto, hoy), hoy);
   for (const [regla, clave] of REGLAS) {
     if (regla.test(texto)) return RESPUESTAS[clave];
   }

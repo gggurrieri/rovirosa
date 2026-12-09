@@ -12,8 +12,19 @@ const VERBO =
   /\b(agenda(r|me)?|reserva(r|me)?|programa(r|me)?|anota(r|me)?|guarda(r|me)?|carga(r|me)?|crea(r|me)?|arma(r|me)?|agrega(r|me)?|suma(r|me)?|pone(r|me)?|mete(r|me)?|haceme|hace|necesito|quiero|nuevo)\b/;
 const SOBRE_AGENDA = /\b(viaje|viajes|amarok|camioneta|mosquito|camion|unidad)\b/;
 
-export function esOrden(texto: string): boolean {
-  return VERBO.test(texto) && SOBRE_AGENDA.test(texto);
+/** Empieza como pregunta: "qué viajes…", "está libre…". Sin signos, porque el dictado no los pone. */
+const PREGUNTA = /^(que|cual|cuales|cuando|cuanto|cuanta|cuantos|cuantas|quien|quienes|donde|como|esta|estan|hay|tengo|tiene|me|sale|salen|hizo)\b/;
+
+/**
+ * Orden de agenda: con verbo ("guardá viaje…") o, sin verbo, cuando dice viaje + destino + fecha o
+ * unidad ("lunes que viene viaje a Córdoba con la Amarok"). Una pregunta nunca es orden.
+ */
+export function esOrden(texto: string, pregunta: string = texto, hoy: string = hoyEnArgentina()): boolean {
+  if (pregunta.includes("?") || PREGUNTA.test(texto)) return false;
+  if (VERBO.test(texto) && SOBRE_AGENDA.test(texto)) return true;
+  if (!/\bviaje\b/.test(texto)) return false;
+  const o = interpretarOrden(texto, hoy);
+  return Boolean(o.destino && (o.fecha || o.choque || o.unidad || o.unidadAmbigua));
 }
 
 export type Unidad = "la Amarok" | "el Mosquito 1" | "el Mosquito 2";
