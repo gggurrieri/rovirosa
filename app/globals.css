@@ -55,7 +55,9 @@ body {
 
 /* Bloqueo por inactividad (components/Bloqueo.tsx): mientras está bloqueada no se ve nada de la app. */
 html[data-bloqueado] [data-contenido-app],
-html[data-oculta] [data-contenido-app] {
+html[data-oculta] [data-contenido-app],
+html[data-bloqueado] [data-asistente],
+html[data-oculta] [data-asistente] {
   visibility: hidden;
 }
 

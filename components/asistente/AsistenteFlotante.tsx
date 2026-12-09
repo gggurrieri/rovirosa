@@ -31,7 +31,13 @@ export function AsistenteFlotante() {
   // Abierto solo en la pantalla donde se abrió: al navegar (p. ej. "Ver viaje") se cierra solo.
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
   const [vuelta, setVuelta] = useState(0); // cambia al bloquearse: conversación nueva
-  const abierto = abiertoEn === ruta;
+  // Al cambiar de pantalla se cierra (y no se reabre al volver a la misma ruta).
+  const [rutaPrevia, setRutaPrevia] = useState(ruta);
+  if (ruta !== rutaPrevia) {
+    setRutaPrevia(ruta);
+    setAbiertoEn(null);
+  }
+  const abierto = abiertoEn !== null;
   const boton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -58,24 +64,31 @@ export function AsistenteFlotante() {
 
   function cerrar() {
     setAbiertoEn(null);
-    // El ícono vuelve a aparecer al cerrar: el foco va ahí cuando ya está en pantalla.
+    // El ícono vuelve a aparecer al cerrar (en el celular, cuando se cierra el teclado):
+    // el foco va ahí apenas está en pantalla.
     requestAnimationFrame(() => boton.current?.focus());
+    setTimeout(() => {
+      if (!panel.current?.contains(document.activeElement) && document.activeElement === document.body) boton.current?.focus();
+    }, 450);
   }
 
   // Esc cierra aunque el foco no esté en el panel (al preguntar, el campo pierde el foco).
+  // En la computadora el panel no es modal: Esc solo cierra si el foco está en el panel o en ningún lado.
   useEffect(() => {
     if (!abierto) return;
     const alTeclear = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      setAbiertoEn(null);
-      requestAnimationFrame(() => boton.current?.focus());
+      const foco = document.activeElement;
+      if (computadora && foco && foco !== document.body && !panel.current?.contains(foco)) return;
+      cerrar();
     };
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
-  }, [abierto]);
+  }, [abierto, computadora]);
 
   function teclas(e: React.KeyboardEvent) {
-    if (e.key !== "Tab" || !panel.current) return;
+    // El foco queda atrapado en el panel solo en el celular (ahí es modal).
+    if (computadora || e.key !== "Tab" || !panel.current) return;
     const focos = [...panel.current.querySelectorAll<HTMLElement>(FOCO)];
     if (focos.length === 0) return;
     const primero = focos[0];
@@ -92,7 +105,7 @@ export function AsistenteFlotante() {
   const mostrarIcono = visible && !abierto && !(escribiendo && !computadora);
 
   return (
-    <>
+    <div data-asistente>
       {mostrarIcono && (
         <button
           ref={boton}
@@ -133,6 +146,6 @@ export function AsistenteFlotante() {
         </p>
         <Conversacion key={vuelta} sugerencias={sugerenciasPara(ruta)} enPanel activo={abierto} campoRef={campo} />
       </div>
-    </>
+    </div>
   );
 }

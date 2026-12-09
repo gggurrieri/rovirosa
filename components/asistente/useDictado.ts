@@ -44,6 +44,7 @@ export function useDictado(alTexto: (t: string) => void, alTerminar: (t: string)
   const detener = useCallback(() => {
     rec.current?.abort();
     rec.current = null;
+    setEstado((s) => (s === "escuchando" ? "listo" : s));
   }, []);
 
   const empezar = useCallback(() => {
@@ -80,7 +81,10 @@ export function useDictado(alTexto: (t: string) => void, alTerminar: (t: string)
     }
   }, [detener]);
 
-  const parar = useCallback(() => rec.current?.stop(), []);
+  const parar = useCallback(() => {
+    if (rec.current) rec.current.stop();
+    else setEstado("listo");
+  }, []);
 
   useEffect(() => detener, [detener]);
 

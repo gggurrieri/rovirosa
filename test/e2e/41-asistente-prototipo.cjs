@@ -125,6 +125,21 @@ const VOZ_FALSA = () => {
   await page.evaluate(() => {
     delete document.documentElement.dataset.bloqueado;
   });
+  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await panel.waitFor();
+  t = await panel.innerText();
+  c.ok(!t.includes("De este viaje te falta cobrar"), "Después del bloqueo, la conversación arranca de cero");
+  await panel.getByRole("button", { name: "Cerrar" }).click();
+  // Volver a la pantalla donde estaba abierto no reabre el panel
+  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await panel.waitFor();
+  await page.goBack();
+  await page.waitForURL((u) => !u.pathname.startsWith("/cobros"));
+  await page.goForward();
+  await page.waitForURL(/\/cobros$/);
+  await c.texto(page);
+  await page.waitForTimeout(200);
+  c.ok(!(await panel.isVisible()), "Al volver a la pantalla donde estaba abierto, el panel no se reabre");
 
   // 8. Computadora: panel lateral, sin tapar la pantalla
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });

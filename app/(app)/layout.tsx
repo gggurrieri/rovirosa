@@ -20,10 +20,11 @@ export default async function LayoutAutenticado({
   children,
 }: LayoutProps<"/">) {
   await exigirApp(); // también en cada page.tsx: al cambiar de pantalla Next.js no vuelve a armar el layout
-  const { userId, email, perfil, acceso, autenticadoHace, autenticadoEn } = await obtenerSesion();
+  // En paralelo: si es soporte de la plataforma decide si se muestra el asistente (prototipo).
+  const [{ userId, email, perfil, acceso, autenticadoHace, autenticadoEn }, soporte] = await Promise.all([obtenerSesion(), soyAdminPlataforma()]);
   const empresa = perfil?.empresa || "TrakRoad";
   // Prototipo del asistente (docs/asistente-propuesta.md): por ahora solo soporte.
-  const conAsistente = puedeVerOperacion(perfil) && (await soyAdminPlataforma());
+  const conAsistente = puedeVerOperacion(perfil) && soporte;
 
   return (
     <>

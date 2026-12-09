@@ -116,7 +116,7 @@ export function Conversacion({
       {!actual && enPanel && <p className="text-base text-tinta-2">¿Qué querés saber? Tocá una pregunta o escribí la tuya.</p>}
       <div className="flex flex-wrap gap-2" aria-label="Preguntas sugeridas">
         {sugerencias.map((s) => (
-          <Boton key={s} variante="secundario" tamano="compacto" onClick={() => preguntar(s)} disabled={buscando}>
+          <Boton key={s} variante="secundario" tamano="compacto" onClick={() => preguntar(s)} disabled={buscando || escuchando}>
             {s}
           </Boton>
         ))}

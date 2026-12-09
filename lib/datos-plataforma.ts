@@ -1,6 +1,7 @@
 // Tablero de adopción de la plataforma: una sola llamada a la base (adopcion_plataforma).
 // La base devuelve null si quien pide no es admin de plataforma.
 import "server-only";
+import { cache } from "react";
 import { aCentavos, fallo } from "./datos";
 import type { AdopcionCruda, Montos } from "./plataforma";
 import type { SaludCruda } from "./salud";
@@ -9,10 +10,11 @@ import { crearClienteServidor } from "./supabase/server";
 const montos = (m: Record<string, unknown> | null | undefined): Montos =>
   Object.fromEntries(Object.entries(m ?? {}).map(([moneda, v]) => [moneda, aCentavos(v)]));
 
-export async function soyAdminPlataforma(): Promise<boolean> {
+// cache: una sola consulta por pedido aunque la usen el layout y la página.
+export const soyAdminPlataforma = cache(async (): Promise<boolean> => {
   const { data } = await (await crearClienteServidor()).rpc("soy_admin_plataforma");
   return data === true;
-}
+});
 
 /**
  * null si quien pide no administra TrakRoad. "requiere_llave" si es admin pero entró con
