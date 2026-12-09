@@ -1,5 +1,7 @@
 import { formatearPlata } from "@/lib/formato";
 import type { TonoChip } from "@/components/ui";
+import { hoyEnArgentina, sumarDias } from "@/lib/formato";
+import { esOrden, frase, interpretarOrden, textoFecha, UNIDADES, type Orden } from "./asistente-ordenes";
 
 /**
  * Prototipo del asistente (docs/asistente-propuesta.md): respuestas FIJAS con datos de ejemplo,
@@ -161,7 +163,6 @@ const RESPUESTAS: Record<string, Respuesta> = {
   amarok10: reserva("amarok10", "la Amarok", "Bariloche", "jueves 10/12", "domingo 13/12"),
   amarok16: reserva("amarok16", "la Amarok", "Bariloche", "miércoles 16/12", "sábado 19/12"),
   mosquito14: reserva("mosquito14", "el Mosquito 2", "Bariloche", "lunes 14/12", "jueves 17/12", " esos días (es un camión para 9 autos: conviene si se suma carga)"),
-  mendoza: reserva("mendoza", "la Amarok", "Mendoza", "lunes 21/12", "miércoles 23/12", " del 21 al 23/12"),
   bloqueo: {
     clave: "bloqueo",
     resumen: ["El Mosquito 1 está libre el viernes 11/12. ¿Lo bloqueo?"],
@@ -174,11 +175,6 @@ const RESPUESTAS: Record<string, Respuesta> = {
       confirmar: "Bloquear el Mosquito 1",
       hecho: `Listo: el Mosquito 1 quedó bloqueado el viernes 11/12. ${NO_SE_GUARDO}`,
     },
-  },
-  ordenNoSe: {
-    clave: "ordenNoSe",
-    resumen: ["En este prototipo solo sé agendar estos ejemplos.", "En la versión real voy a entender el destino, la fecha y la unidad que me digas."],
-    opciones: [...ORDENES],
   },
   fueraDeTema: {
     clave: "fueraDeTema",
@@ -237,14 +233,6 @@ export function normalizar(texto: string): string {
 
 /** El orden importa: "¿cuánto me falta cobrar?" es deuda, "¿quién me pagó?" es cobros. */
 const REGLAS: [RegExp, string][] = [
-  // Órdenes primero: "agendá un viaje" no es una pregunta sobre viajes.
-  [/\breserva(r|me)?\b.*\bmosquito 2\b/, "mosquito14"],
-  [/\breserva(r|me)?\b.*\b10\b/, "amarok10"],
-  [/\breserva(r|me)?\b.*\b16\b/, "amarok16"],
-  [/\b(agenda|agendar|agendame|reserva|reservar|reservame|programa|programame|anota|anotame)\b.*\bbariloche\b/, "ocupada"],
-  [/\b(agenda|agendar|agendame|reserva|reservar|reservame|programa|programame|anota|anotame)\b.*\bmendoza\b/, "mendoza"],
-  [/\b(agenda|agendar|agendame|reserva|reservar|reservame|programa|programame|anota|anotame)\b/, "ordenNoSe"],
-  [/\b(bloquea|bloquear|bloqueame)\b/, "bloqueo"],
   [/\bperez\b.*\bhnos?\b|\bhermanos\b/, "perezHnos"],
   [/\bperez\b.*\bautos?\b/, "perezAutos"],
   [/\bperez\b/, "ambiguo"],
@@ -261,10 +249,52 @@ const REGLAS: [RegExp, string][] = [
   [/\b(viaje|viajes|sale|salen|manana|semana que viene|camion|camiones|mosquito|amarok|chofer|libre)/, "viajes"],
 ];
 
-/** Elige la respuesta de ejemplo para lo que escribió o dictó el dueño. */
-export function responder(pregunta: string): Respuesta {
+/** Las alternativas de la Amarok ocupada: se reconocen tal cual se ofrecen. */
+const ALTERNATIVAS: Record<string, string> = Object.fromEntries(
+  (RESPUESTAS.ocupada.opciones ?? []).map((o, i) => [normalizar(o), ["amarok10", "amarok16", "mosquito14"][i]]),
+);
+
+const EJEMPLOS_DESTINO = ["Córdoba", "Rosario", "Mendoza"];
+
+/** Orden de agenda: pregunta lo que falta (de a una cosa) o arma la tarjeta para confirmar. */
+function responderOrden(o: Orden, hoy: string): Respuesta {
+  if (o.choque) {
+    const { porDia, porNumero } = o.choque;
+    return {
+      clave: "ordenFecha",
+      resumen: [`El ${+porNumero.slice(8, 10)} es ${textoFecha(porNumero).split(" ")[0]}. ¿Qué día sale?`],
+      opciones: [frase({ ...o, fecha: porNumero }), frase({ ...o, fecha: porDia })],
+    };
+  }
+  if (!o.destino) {
+    return { clave: "ordenDestino", resumen: ["¿A dónde es el viaje?", "Decímelo o tocá uno de estos ejemplos."], opciones: EJEMPLOS_DESTINO.map((d) => frase({ ...o, destino: d })) };
+  }
+  if (!o.fecha) {
+    const opciones = [1, 2, 3].map((n) => frase({ ...o, fecha: sumarDias(hoy, n) }));
+    return { clave: "ordenFecha", resumen: [`¿Qué día sale el viaje a ${o.destino}?`], opciones };
+  }
+  if (!o.unidad) {
+    const unidades = o.unidadAmbigua ? UNIDADES.filter((u) => u.includes("Mosquito")) : UNIDADES;
+    return {
+      clave: "ordenUnidad",
+      resumen: [o.unidadAmbigua ? "Tenés dos camiones. ¿Cuál?" : `¿Con qué unidad va a ${o.destino}?`],
+      opciones: unidades.map((u) => frase({ ...o, unidad: u })),
+    };
+  }
+  // Ejemplo armado para mostrar las alternativas: la Amarok está ocupada el lunes 14/12.
+  if (o.destino === "Bariloche" && o.unidad === "la Amarok" && o.fecha.endsWith("-12-14")) return RESPUESTAS.ocupada;
+  const vuelve = sumarDias(o.fecha, o.dias - 1);
+  return reserva("reserva", o.unidad, o.destino, textoFecha(o.fecha), o.dias > 1 ? `${textoFecha(vuelve)} (${o.dias} días)` : `${textoFecha(vuelve)} (en el día)`);
+}
+
+/** Elige la respuesta de ejemplo para lo que escribió o dictó el dueño. `hoy` es "AAAA-MM-DD". */
+export function responder(pregunta: string, hoy: string = hoyEnArgentina()): Respuesta {
   const texto = normalizar(pregunta);
   if (!texto) return RESPUESTAS.noSe;
+  if (ALTERNATIVAS[texto]) return RESPUESTAS[ALTERNATIVAS[texto]];
+  if (texto === normalizar(ORDENES[0])) return RESPUESTAS.ocupada; // el ejemplo sugerido, en cualquier fecha
+  if (/\b(bloquea|bloquear|bloqueame)\b/.test(texto)) return RESPUESTAS.bloqueo;
+  if (esOrden(texto)) return responderOrden(interpretarOrden(texto, hoy), hoy);
   for (const [regla, clave] of REGLAS) {
     if (regla.test(texto)) return RESPUESTAS[clave];
   }
