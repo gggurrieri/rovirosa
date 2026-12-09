@@ -1,3 +1,4 @@
+import { corregir } from "@/lib/asistente-ortografia";
 import { formatearPlata } from "@/lib/formato";
 import type { TonoChip } from "@/components/ui";
 import { hoyEnArgentina, sumarDias } from "@/lib/formato";
@@ -306,10 +307,11 @@ function responderOrden(o: Orden, hoy: string): Respuesta {
 
 /** Elige la respuesta de ejemplo para lo que escribió o dictó el dueño. `hoy` es "AAAA-MM-DD". */
 export function responder(pregunta: string, hoy: string = hoyEnArgentina()): Respuesta {
-  const texto = normalizar(pregunta);
-  if (!texto) return RESPUESTAS.noSe;
-  if (ALTERNATIVAS[texto]) return RESPUESTAS[ALTERNATIVAS[texto]];
-  if (texto === normalizar(ORDENES[0])) return RESPUESTAS.ocupada; // el ejemplo sugerido, en cualquier fecha
+  const tal = normalizar(pregunta);
+  if (!tal) return RESPUESTAS.noSe;
+  if (ALTERNATIVAS[tal]) return RESPUESTAS[ALTERNATIVAS[tal]];
+  if (tal === normalizar(ORDENES[0])) return RESPUESTAS.ocupada; // el ejemplo sugerido, en cualquier fecha
+  const texto = corregir(tal); // "chofores" → "choferes"
   if (/\b(bloquea|bloquear|bloqueame)\b/.test(texto)) return RESPUESTAS.bloqueo;
   if (esOrden(texto, pregunta, hoy)) return responderOrden(interpretarOrden(texto, hoy), hoy);
   for (const [regla, clave] of REGLAS) {
