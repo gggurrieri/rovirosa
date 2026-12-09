@@ -118,6 +118,10 @@ export function AsistenteFlotante() {
   }, [abierto, computadora]);
 
   function cerrar() {
+    // Primero se saca el foco del campo, mientras todavía se ve: Safari no avisa el "blur" de un
+    // campo ya escondido, y la barra de abajo y el ícono quedaban ocultos.
+    const foco = document.activeElement;
+    if (foco instanceof HTMLElement && panel.current?.contains(foco)) foco.blur();
     setAbiertoEn(null);
     // El ícono vuelve a aparecer al cerrar (en el celular, cuando se cierra el teclado):
     // el foco va ahí apenas está en pantalla.
