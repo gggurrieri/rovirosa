@@ -45,6 +45,7 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo
   c.ok(t.includes("Administrativo no entra hace 4 días"), "Avisa quién dejó de entrar y hace cuántos días");
   c.ok(!t.includes("Ana") && !t.includes("Gabi"), "No muestra nombres de personas: solo el rol");
   c.ok(t.includes("Recuperado este mes") && t.includes("Activación") && t.includes("Carga por semana"), "Muestra recuperado, activación y carga por semana");
+  c.ok((await page.getByRole("table").count()) === 1, "Con carga propia, muestra el gráfico y la tabla por semana");
   c.ok(c.sql(`select count(*) from public.accesos where user_id = '${GABI}'`) === "1", "El uso de la admin igual se anota (pero no se cuenta para la empresa)");
   c.ok(await c.sinScrollHorizontal(page), "Sin scroll horizontal a 375 px");
   await page.screenshot({ path: `${c.CAPTURAS}/plataforma-375.png`, fullPage: true });
@@ -59,6 +60,10 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo
   c.ok(page.url().includes("empresa=00000000-0000-4000-8000-000000000002"), "Actualizar se queda en la empresa elegida");
   c.ok(t.includes("No hay usuario administrativo") && !t.includes("No hay usuario dueño"), "La otra empresa tiene dueño propio pero no administrativo");
   c.ok(t.includes("Todavía no cargaron ningún viaje"), "Avisa que la empresa no cargó viajes");
+  c.ok(t.includes("Todavía no cargó viajes, cobros ni recordatorios") && (await page.getByRole("table").count()) === 0, "Sin carga en 8 semanas: un texto en lugar del gráfico y la tabla vacíos");
+  const recuperadoDestacado = async () =>
+    (await page.getByText("Recuperado este mes", { exact: true }).locator("..").getAttribute("class")).includes("bg-primario");
+  c.ok(await recuperadoDestacado(), "En una empresa real, 'Recuperado este mes' va destacado");
 
   // 3b. Marcada como empresa de prueba (demo): sin alertas y al final
   c.sql("update public.empresas set es_prueba = true where id = '00000000-0000-4000-8000-000000000002'");
@@ -66,6 +71,7 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo
   t = await c.texto(page);
   c.ok(t.includes("De prueba") && t.includes("No cuenta como uso"), "La empresa de prueba se marca como tal en su tarjeta");
   c.ok(t.includes("Empresa de prueba: no genera alertas") && !t.includes("No hay usuario administrativo"), "La empresa de prueba no muestra alertas");
+  c.ok(!(await recuperadoDestacado()), "En una empresa de prueba, 'Recuperado este mes' no va destacado");
   const orden = await page.getByRole("navigation", { name: "Empresas" }).getByRole("link").allInnerTexts();
   c.ok(orden.length === 2 && orden[1].includes("Otra transportista"), "La empresa de prueba va al final");
   c.sql("update public.empresas set es_prueba = false where id = '00000000-0000-4000-8000-000000000002'");
