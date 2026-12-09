@@ -44,7 +44,7 @@ respuestas le sirven (pulgar arriba) y ninguna respuesta trae un número equivoc
 
 ## Cómo se ve (celular, 375 px)
 
-En Inicio, un botón grande debajo del resumen:
+En Inicio, una barra con forma de buscador **arriba de todo**, debajo del saludo (así Rodrigo la descubre sin bajar). Mientras se ve, el ícono flotante se esconde; en las demás pantallas queda el ícono (oscuro con chispa naranja, para no confundirse con los botones azules):
 
 ```
 ┌───────────────────────────────┐
@@ -125,7 +125,7 @@ Herramientas de escritura (además de las de lectura): `reservar_unidad` (usa la
 bloqueos del calendario) y `bloquear_unidad`. Solo corren después del toque en Confirmar: el
 modelo propone, el servidor ejecuta lo confirmado.
 
-**En el prototipo:** lo que el dueño reserva queda como tarjeta «Falta completar» arriba de Viajes, Inicio y Calendario, con «Completar viaje» que abre Nuevo viaje con unidad, destino y fechas cargados. Vive solo en el navegador (sessionStorage: se borra al cerrar la app o al bloquearse) y solo lo ve soporte. En la versión real será un viaje en estado `borrador` en la base, visible para el administrativo y contado en el Calendario.
+**En el prototipo:** lo que el dueño reserva queda como tarjeta «Falta completar» arriba de Viajes, Inicio y Calendario, con «Completar viaje» que abre Nuevo viaje con unidad, destino y fechas cargados. Vive solo en el navegador (sessionStorage: se borra al cerrar la app o al bloquearse) y solo lo ve soporte. En la versión real, al confirmar se crea el **bloqueo de la unidad** (con el destino como nota): la tarjeta «Falta completar» sale de esos bloqueos, así la ven el administrativo en la computadora y el Calendario, y «Completar viaje» convierte el bloqueo en viaje. No se crea un viaje borrador (opción descartada arriba).
 
 ## Herramientas de lectura
 
