@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Chip } from "@/components/ui";
 import { useEscribiendo } from "@/components/BarraInferior";
 import { muestraAsistente, sugerenciasPara } from "@/lib/asistente-prototipo";
 import { Conversacion } from "./Conversacion";
@@ -24,6 +23,29 @@ function IconoAsistente({ tamano = 30 }: { tamano?: number }) {
       <path d="M18.5 1.5l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="currentColor" />
     </svg>
   );
+}
+
+/**
+ * Área que se ve de verdad (sin el teclado). En iPhone el teclado no achica la pantalla: Safari
+ * corre lo visible hacia arriba y un panel fijo queda corrido (se pierde el encabezado y asoma la
+ * pantalla de atrás). Con esto el panel se ajusta siempre a lo visible.
+ */
+function useAreaVisible(activo: boolean) {
+  const [area, setArea] = useState<{ arriba: number; alto: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!activo || !vv) return;
+    const medir = () => setArea({ arriba: vv.offsetTop, alto: vv.height });
+    const cuadro = requestAnimationFrame(medir);
+    vv.addEventListener("resize", medir);
+    vv.addEventListener("scroll", medir);
+    return () => {
+      cancelAnimationFrame(cuadro);
+      vv.removeEventListener("resize", medir);
+      vv.removeEventListener("scroll", medir);
+    };
+  }, [activo]);
+  return activo ? area : null;
 }
 
 const FOCO = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
@@ -54,6 +76,20 @@ export function AsistenteFlotante() {
   const titulo = useRef<HTMLHeadingElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const visible = muestraAsistente(ruta);
+  const area = useAreaVisible(abierto && !computadora);
+
+  // En el celular, con el panel abierto la pantalla de atrás no se desplaza.
+  useEffect(() => {
+    if (!abierto || computadora) return;
+    const html = document.documentElement;
+    const antes = html.style.overflow;
+    html.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = antes;
+      document.body.style.overflow = "";
+    };
+  }, [abierto, computadora]);
 
   // Bloqueo por inactividad (<html data-bloqueado="1">): se cierra y se borra la conversación.
   useEffect(() => {
@@ -149,23 +185,31 @@ export function AsistenteFlotante() {
         aria-labelledby="titulo-asistente"
         hidden={!abierto}
         onKeyDown={teclas}
-        className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-0 z-40 flex flex-col rounded-t-2xl bg-fondo shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:w-[400px] lg:rounded-none lg:border-l lg:border-borde"
+        style={
+          area
+            ? {
+                top: `calc(${area.arriba}px + env(safe-area-inset-top) + 0.75rem)`,
+                height: `calc(${area.alto}px - env(safe-area-inset-top) - 0.75rem)`,
+                bottom: "auto",
+              }
+            : undefined
+        }
+        className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-0 z-40 flex flex-col rounded-t-2xl bg-superficie shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:w-[400px] lg:rounded-none lg:border-l lg:border-borde"
       >
         <div className="flex items-center gap-2 border-b border-borde bg-superficie px-4 py-2 lg:py-3">
           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primario text-white">
             <IconoAsistente tamano={22} />
           </span>
-          <h2 ref={titulo} id="titulo-asistente" tabIndex={-1} className="min-w-0 flex-1 text-lg font-bold outline-none">
-            Preguntale a TrakRoad
-          </h2>
-          <Chip tono="advertencia">Prototipo</Chip>
+          <div className="min-w-0 flex-1">
+            <h2 ref={titulo} id="titulo-asistente" tabIndex={-1} className="truncate text-base font-bold outline-none">
+              Preguntale a TrakRoad
+            </h2>
+            <p className="truncate text-sm text-advertencia-fuerte">Prototipo · datos de ejemplo</p>
+          </div>
           <button type="button" onClick={cerrar} aria-label="Cerrar" className="flex h-11 w-11 items-center justify-center rounded-control text-2xl text-tinta-2 active:bg-fondo">
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <p className="border-b border-borde bg-advertencia-suave px-4 py-2 text-sm text-advertencia-fuerte">
-          Datos de ejemplo: no son tus datos reales y no se guarda nada.
-        </p>
         <Conversacion key={vuelta} sugerencias={sugerenciasPara(ruta)} enPanel activo={abierto} campoRef={campo} />
       </div>
     </div>

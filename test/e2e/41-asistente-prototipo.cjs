@@ -70,9 +70,10 @@ const VOZ_FALSA = () => {
   await page.locator("main").getByRole("button", { name: "Me sirvió", exact: true }).last().click();
   c.ok((await c.texto(page)).includes("¡Gracias!"), "Agradece el voto");
   c.ok((await page.locator("main").getByRole("region", { name: "Respuesta" }).count()) === 3, "Como en WhatsApp, las respuestas anteriores quedan en el chat");
-  c.ok((await page.locator("main").getByRole("button", { name: "Dictar" }).count()) === 1, "Con el campo vacío, el botón es el micrófono");
+  const enviar = page.locator("main").getByRole("button", { name: "Enviar" });
+  c.ok((await page.locator("main").getByRole("button", { name: "Dictar" }).count()) === 1 && (await enviar.isDisabled()), "Micrófono a mano y Enviar apagado con el campo vacío");
   await page.locator("main").getByLabel("¿Qué querés saber?").fill("hola");
-  c.ok((await page.locator("main").getByRole("button", { name: "Enviar" }).count()) === 1, "Con texto, el botón pasa a ser Enviar");
+  c.ok(await enviar.isEnabled(), "Con texto, Enviar se prende");
   await page.locator("main").getByLabel("¿Qué querés saber?").fill("");
 
   // 3. Dictado (reconocimiento de voz simulado): escribe y pregunta solo
@@ -88,7 +89,7 @@ const VOZ_FALSA = () => {
   await icono.click();
   const panel = page.getByRole("dialog", { name: "Preguntale a TrakRoad" });
   await panel.waitFor();
-  c.ok((await panel.innerText()).includes("Datos de ejemplo"), "El panel avisa que son datos de ejemplo");
+  c.ok((await panel.innerText()).includes("datos de ejemplo"), "El panel avisa que son datos de ejemplo");
   await panel.getByRole("button", { name: "¿Quién me debe más?" }).click();
   t = await respuesta(panel);
   c.ok(t.includes("Te deben $ 4.310.000"), "Responde dentro del panel");
@@ -111,6 +112,23 @@ const VOZ_FALSA = () => {
   await panel.getByRole("button", { name: "Reservar la Amarok", exact: true }).click();
   t = await panel.getByRole("region", { name: "Respuesta" }).last().innerText();
   c.ok(t.includes("Listo: la Amarok quedó reservada para Bariloche") && t.includes("no se guardó nada"), "Orden: al confirmar avisa que es un prototipo");
+
+  // 4b2. Teclado del iPhone: el área visible se achica y se corre; el panel la sigue
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    Object.defineProperty(vv, "height", { configurable: true, get: () => 400 });
+    Object.defineProperty(vv, "offsetTop", { configurable: true, get: () => 120 });
+    vv.dispatchEvent(new Event("resize"));
+  });
+  await page.waitForTimeout(150);
+  const visible = await panel.boundingBox();
+  c.ok(Math.round(visible.y) === 132 && Math.round(visible.y + visible.height) === 520, `Con el teclado, el panel ocupa solo lo visible (${Math.round(visible.y)}–${Math.round(visible.y + visible.height)})`);
+  await page.evaluate(() => {
+    const vv = window.visualViewport;
+    delete vv.height;
+    delete vv.offsetTop;
+    vv.dispatchEvent(new Event("resize"));
+  });
 
   // 4c. Cerrar tocando afuera con el campo enfocado: la barra de abajo y el ícono vuelven
   await panel.getByLabel("¿Qué querés saber?").fill("hola");
