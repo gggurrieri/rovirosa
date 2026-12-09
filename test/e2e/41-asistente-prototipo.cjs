@@ -122,7 +122,12 @@ const VOZ_FALSA = () => {
   });
   await page.waitForTimeout(150);
   const visible = await panel.boundingBox();
-  c.ok(Math.round(visible.y) === 132 && Math.round(visible.y + visible.height) === 520, `Con el teclado, el panel ocupa solo lo visible (${Math.round(visible.y)}–${Math.round(visible.y + visible.height)})`);
+  const cajaTexto = await panel.locator("form").boundingBox();
+  const altoPantalla = await page.evaluate(() => window.innerHeight);
+  const abajoCaja = Math.round(cajaTexto.y + cajaTexto.height);
+  c.ok(Math.round(visible.y) === 132, `Con el teclado, el encabezado del panel queda arriba de lo visible (${Math.round(visible.y)})`);
+  c.ok(abajoCaja <= 520 && abajoCaja >= 480, `Con el teclado, la caja de escritura queda justo encima del teclado (${abajoCaja})`);
+  c.ok(Math.round(visible.y + visible.height) >= 120 + altoPantalla - 1, "Con el teclado, el panel tapa también la zona del teclado (no asoma la pantalla de atrás)");
   await page.evaluate(() => {
     const vv = window.visualViewport;
     delete vv.height;

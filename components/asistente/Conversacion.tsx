@@ -121,7 +121,7 @@ export function Conversacion({
         )}
       </div>
 
-      <div className={`flex flex-col gap-2 pt-1 ${enPanel ? "pb-[calc(0.5rem+env(safe-area-inset-bottom))]" : "pb-3"}`}>
+      <div className={`flex flex-col gap-2 pt-1 ${enPanel ? "pb-[calc(0.5rem+env(safe-area-inset-bottom))] in-data-teclado:pb-2" : "pb-3"}`}>
         <div className="flex gap-2 overflow-x-auto px-3 pb-1" aria-label="Preguntas sugeridas">
           {sugerencias.map((s) => (
             <button
