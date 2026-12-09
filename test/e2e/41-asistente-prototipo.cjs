@@ -41,7 +41,7 @@ const VOZ_FALSA = () => {
   // 1. Sin ser soporte: ni en Más, ni con el link, ni el ícono
   await page.goto(`${c.APP}/mas`);
   c.ok(!(await c.texto(page)).includes("Prototipo del asistente"), "Sin ser soporte, no aparece en Más");
-  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad" }).count()) === 0, "Sin ser soporte, no hay ícono flotante");
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).count()) === 0, "Sin ser soporte, no hay ícono flotante");
   await page.goto(`${c.APP}/diseno/asistente`);
   c.ok((await c.texto(page)).includes("No encontramos lo que buscabas"), "Sin ser soporte, el link directo da 'no encontrado'");
 
@@ -53,7 +53,7 @@ const VOZ_FALSA = () => {
   await page.goto(`${c.APP}/diseno/asistente`);
   let t = await c.texto(page);
   c.ok(t.includes("Prototipo con datos de ejemplo"), "Avisa que son datos de ejemplo");
-  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad" }).count()) === 0, "En la pantalla del prototipo no hay ícono flotante");
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).count()) === 0, "En la pantalla del prototipo no hay ícono flotante");
   await page.locator("main").getByRole("button", { name: "¿Quién me debe más?" }).click();
   c.ok((await page.getByText("Buscando en tus viajes y cobros").count()) === 1, "Muestra que está buscando");
   t = await respuesta(page);
@@ -84,8 +84,16 @@ const VOZ_FALSA = () => {
   // 4. Ícono flotante en Inicio: abre el panel con las sugerencias de Inicio
   await page.goto(`${c.APP}/`);
   await c.texto(page);
-  const icono = page.getByRole("button", { name: "Preguntale a TrakRoad" });
-  c.ok((await icono.count()) === 1, "Soporte ve el ícono flotante en Inicio");
+  const icono = page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true });
+  const barra = page.getByRole("button", { name: "Preguntale a TrakRoad…" });
+  c.ok((await barra.isVisible()) && (await icono.count()) === 0, "Inicio: con la barra para preguntar a la vista no hay ícono flotante");
+  await barra.click();
+  await page.getByRole("dialog", { name: "Preguntale a TrakRoad" }).waitFor();
+  c.ok(true, "La barra de Inicio abre el asistente");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(400);
+  c.ok((await icono.count()) === 1, "Soporte ve el ícono flotante en Inicio al bajar");
   await icono.click();
   const panel = page.getByRole("dialog", { name: "Preguntale a TrakRoad" });
   await panel.waitFor();
@@ -180,13 +188,13 @@ const VOZ_FALSA = () => {
   // 5. No aparece en formularios
   await page.goto(`${c.APP}/viajes/nuevo`);
   await c.texto(page);
-  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad" }).count()) === 0, "En Nuevo viaje no hay ícono (taparía Guardar)");
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).count()) === 0, "En Nuevo viaje no hay ícono (taparía Guardar)");
 
   // 6. En el detalle de un viaje: sugerencias del viaje y la conversación anterior sigue
   const viaje = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' order by creado_en limit 1");
   await page.goto(`${c.APP}/viajes/${viaje}`);
   await c.texto(page);
-  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).click();
   await panel.waitFor();
   t = await panel.innerText();
   c.ok(t.includes("¿Este viaje ya está cobrado?"), "En un viaje, sugiere preguntas del viaje");
@@ -197,7 +205,7 @@ const VOZ_FALSA = () => {
   await panel.getByRole("button", { name: "Cerrar" }).click();
   await page.getByRole("link", { name: "Cobros" }).first().click();
   await page.waitForURL(/\/cobros$/);
-  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).click();
   t = await panel.innerText();
   c.ok(t.includes("De este viaje te falta cobrar") && t.includes("¿Quién me pagó esta semana?"), "Al navegar, la conversación sigue y cambian las sugerencias");
 
@@ -210,13 +218,13 @@ const VOZ_FALSA = () => {
   await page.evaluate(() => {
     delete document.documentElement.dataset.bloqueado;
   });
-  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).click();
   await panel.waitFor();
   t = await panel.innerText();
   c.ok(!t.includes("De este viaje te falta cobrar"), "Después del bloqueo, la conversación arranca de cero");
   await panel.getByRole("button", { name: "Cerrar" }).click();
   // Volver a la pantalla donde estaba abierto no reabre el panel
-  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).click();
   await panel.waitFor();
   await page.goBack();
   await page.waitForURL((u) => !u.pathname.startsWith("/cobros"));
@@ -231,7 +239,7 @@ const VOZ_FALSA = () => {
   await c.entrar(pc, "dueno@demo.com");
   await pc.goto(`${c.APP}/viajes`);
   await c.texto(pc);
-  await pc.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await pc.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).click();
   const lateral = pc.getByRole("dialog", { name: "Preguntale a TrakRoad" });
   await lateral.waitFor();
   const caja = await lateral.boundingBox();
