@@ -18,6 +18,18 @@ updates:
       # Las actualizaciones chicas (sin cambios que rompan) llegan juntas en un solo PR
       menores:
         update-types: [minor, patch]
+    # Saltos de versión mayor que hoy no se pueden usar (revisado el 09/12/2026). Volver a
+    # mirarlos cuando cambie lo que los frena:
+    # - typescript 7: typescript-eslint no lo soporta todavía.
+    # - eslint 10: los plugins de eslint-config-next piden eslint 9 como máximo.
+    # - @types/node: tiene que seguir a la versión de Node donde corre la app (22, ver pruebas.yml).
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: "/"
