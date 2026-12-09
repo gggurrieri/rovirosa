@@ -166,6 +166,11 @@ const VOZ_FALSA = () => {
   const valores = await page.locator("main input:not([type=hidden])").evaluateAll((els) => els.map((e) => e.value));
   c.ok(t.includes("Pedido por el asistente"), "Completar: avisa que viene del asistente");
   c.ok(valores.includes("Bariloche") && valores.includes("2026-12-16") && valores.includes("2026-12-19"), `Completar: destino y fechas ya cargados (${valores.filter(Boolean).slice(0, 6).join(", ")})`);
+  c.ok((await page.getByRole("button", { name: /→ Córdoba/ }).count()) === 0 && (await page.getByRole("button", { name: "Cambiar ruta" }).isVisible()), "Completar: muestra solo la ruta del pedido, con «Cambiar ruta»");
+  c.ok(valores[0] !== "", `Completar: el origen sale del habitual de la empresa (${valores[0]})`);
+  await page.screenshot({ path: `${c.CAPTURAS}/asistente-pedido-completar-375.png` });
+  await page.getByRole("button", { name: "Cambiar ruta" }).click();
+  c.ok(await page.getByRole("button", { name: /→ Córdoba/ }).first().isVisible(), "Cambiar ruta muestra las demás rutas");
   await page.goto(`${c.APP}/viajes`);
   await c.texto(page);
   await pedidos.getByRole("button", { name: /Descartar el pedido/ }).click();

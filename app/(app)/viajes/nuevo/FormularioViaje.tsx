@@ -39,6 +39,13 @@ export const autoVacio = (precio: string): AutoUI => ({
   precioEditado: false,
 });
 
+/** El origen más usado en las tarifas de la empresa ("Buenos Aires"): de ahí salen casi todos los viajes. */
+function origenHabitual(tarifas: readonly { origen: string }[]): string {
+  const cuenta = new Map<string, number>();
+  for (const t of tarifas) cuenta.set(t.origen, (cuenta.get(t.origen) ?? 0) + 1);
+  return [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
+
 export function FormularioViaje({
   id,
   hoy,
@@ -74,7 +81,9 @@ export function FormularioViaje({
   const [rutaInicial] = useState(() => (destinoInicial ? rutaHacia(tarifas, destinoInicial) : null));
   const [tarifaId, setTarifaId] = useState<string | null>(rutaInicial?.id ?? null);
   const [otraRuta, setOtraRuta] = useState(Boolean(destinoInicial && !rutaInicial));
-  const [origen, setOrigen] = useState(rutaInicial?.origen ?? "");
+  // Desde un pedido se muestra solo la ruta del pedido (con "Cambiar ruta" para ver las demás).
+  const [soloPedido, setSoloPedido] = useState(Boolean(destinoInicial));
+  const [origen, setOrigen] = useState(() => rutaInicial?.origen ?? (destinoInicial ? origenHabitual(tarifas) : ""));
   const [destino, setDestino] = useState(rutaInicial?.destino ?? destinoInicial ?? "");
   const [moneda, setMoneda] = useState<Moneda>(rutaInicial?.moneda ?? "ARS");
   const [fechaSalida, setFechaSalida] = useState(fechaInicial ?? hoy);
@@ -178,9 +187,16 @@ export function FormularioViaje({
       <div className="flex flex-col gap-6">
       {/* 1. Ruta */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold text-slate-700">Ruta</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-slate-700">Ruta</h2>
+          {soloPedido && (
+            <button type="button" onClick={() => setSoloPedido(false)} className="min-h-11 px-1 text-base font-medium text-sky-700">
+              Cambiar ruta
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-1 gap-2">
-          {(todasLasRutas ? tarifas : tarifas.slice(0, RUTAS_FRECUENTES)).map((t) => (
+          {(soloPedido ? tarifas.filter((t) => t.id === tarifaId) : todasLasRutas ? tarifas : tarifas.slice(0, RUTAS_FRECUENTES)).map((t) => (
             <button key={t.id} type="button" onClick={() => elegirTarifa(t)} className={chip(tarifaId === t.id)}>
               <span className="flex items-center justify-between gap-2">
                 <span>
@@ -190,14 +206,16 @@ export function FormularioViaje({
               </span>
             </button>
           ))}
-          {!todasLasRutas && tarifas.length > RUTAS_FRECUENTES && (
+          {!soloPedido && !todasLasRutas && tarifas.length > RUTAS_FRECUENTES && (
             <button type="button" onClick={() => setTodasLasRutas(true)} className="min-h-12 text-left text-base font-medium text-sky-700">
               Ver todas las rutas ({tarifas.length})
             </button>
           )}
-          <button type="button" onClick={elegirOtraRuta} className={chip(otraRuta)}>
-            Otra ruta…
-          </button>
+          {!soloPedido && (
+            <button type="button" onClick={elegirOtraRuta} className={chip(otraRuta)}>
+              Otra ruta…
+            </button>
+          )}
         </div>
         {otraRuta && (
           <div className="grid grid-cols-2 gap-2">
