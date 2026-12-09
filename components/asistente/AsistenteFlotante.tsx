@@ -16,14 +16,40 @@ function suscribirAncho(avisar: () => void) {
 const esComputadora = () => window.matchMedia(consultaComputadora).matches;
 
 /** Globo de diálogo con chispa: el código común de "asistente". */
-function IconoAsistente({ tamano = 30 }: { tamano?: number }) {
+export function IconoAsistente({ tamano = 30, chispa = "currentColor" }: { tamano?: number; chispa?: string }) {
   return (
     <svg width={tamano} height={tamano} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H14M19 11v3.5a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.4c-.5.4-1.3.1-1.3-.6V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M4 7.5V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M18.5 1.5l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="currentColor" />
+      <path d="M18.5 1.5l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill={chispa} />
     </svg>
   );
+}
+
+/** Lo dispara la barra "Preguntale a TrakRoad" de Inicio (BarraPreguntar). */
+export const EVENTO_ABRIR = "trakroad:abrir-asistente";
+
+/** ¿Está a la vista la barra de Inicio (data-abre-asistente)? Mientras se ve, no hace falta el ícono. */
+function useBarraEnPantalla(ruta: string) {
+  const [enPantalla, setEnPantalla] = useState(false);
+  useEffect(() => {
+    const observador = new IntersectionObserver(([e]) => setEnPantalla(e.isIntersecting));
+    // Al navegar, la pantalla nueva puede llegar un poco después que la ruta: se busca unas veces.
+    let intentos = 0;
+    let espera: ReturnType<typeof setTimeout>;
+    const buscar = () => {
+      const barra = document.querySelector("[data-abre-asistente]");
+      if (barra) observador.observe(barra);
+      else if (++intentos < 8) espera = setTimeout(buscar, 250);
+    };
+    buscar();
+    return () => {
+      clearTimeout(espera);
+      observador.disconnect();
+      setEnPantalla(false);
+    };
+  }, [ruta]);
+  return enPantalla;
 }
 
 /**
@@ -78,6 +104,14 @@ export function AsistenteFlotante() {
   const titulo = useRef<HTMLHeadingElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const visible = muestraAsistente(ruta);
+  const barraEnPantalla = useBarraEnPantalla(ruta);
+
+  // La barra "Preguntale a TrakRoad" de Inicio abre el mismo panel.
+  useEffect(() => {
+    const abrir = () => setAbiertoEn(window.location.pathname);
+    window.addEventListener(EVENTO_ABRIR, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR, abrir);
+  }, []);
   const area = useAreaVisible(abierto && !computadora);
 
   // En el celular, con el panel abierto la pantalla de atrás no se desplaza.
@@ -164,7 +198,8 @@ export function AsistenteFlotante() {
     }
   }
 
-  const mostrarIcono = visible && !abierto && !(escribiendo && !computadora);
+  // Con la barra de Inicio a la vista, el ícono sobra: aparece al bajar.
+  const mostrarIcono = visible && !abierto && !barraEnPantalla && !(escribiendo && !computadora);
 
   return (
     <div data-asistente>
@@ -176,9 +211,9 @@ export function AsistenteFlotante() {
           aria-label="Preguntale a TrakRoad"
           aria-expanded={false}
           aria-controls="panel-asistente"
-          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-14 w-14 items-center justify-center rounded-full bg-primario text-white shadow-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario active:bg-primario-fuerte lg:right-6 lg:bottom-6"
+          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-14 w-14 items-center justify-center rounded-full bg-tinta text-white shadow-[0_4px_14px_rgb(15_23_42/0.35)] ring-2 ring-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario active:bg-tinta-2 lg:right-6 lg:bottom-6"
         >
-          <IconoAsistente />
+          <IconoAsistente chispa="var(--color-acento)" />
         </button>
       )}
 
@@ -209,8 +244,8 @@ export function AsistenteFlotante() {
         className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-0 z-40 flex flex-col rounded-t-2xl bg-superficie shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:w-[400px] lg:rounded-none lg:border-l lg:border-borde"
       >
         <div className="flex items-center gap-2 border-b border-borde bg-superficie px-4 py-2 lg:py-3">
-          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primario text-white">
-            <IconoAsistente tamano={22} />
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tinta text-white">
+            <IconoAsistente tamano={22} chispa="var(--color-acento)" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 ref={titulo} id="titulo-asistente" tabIndex={-1} className="truncate text-base font-bold outline-none">
