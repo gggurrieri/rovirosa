@@ -31,11 +31,12 @@ function IconoAsistente({ tamano = 30 }: { tamano?: number }) {
  * pantalla de atrás). Con esto el panel se ajusta siempre a lo visible.
  */
 function useAreaVisible(activo: boolean) {
-  const [area, setArea] = useState<{ arriba: number; alto: number } | null>(null);
+  const [area, setArea] = useState<{ arriba: number; alto: number; teclado: number } | null>(null);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!activo || !vv) return;
-    const medir = () => setArea({ arriba: vv.offsetTop, alto: vv.height });
+    // teclado: lo que tapa el teclado (la pantalla completa menos lo visible).
+    const medir = () => setArea({ arriba: vv.offsetTop, alto: vv.height, teclado: Math.max(0, window.innerHeight - vv.height) });
     const cuadro = requestAnimationFrame(medir);
     vv.addEventListener("resize", medir);
     vv.addEventListener("scroll", medir);
@@ -188,13 +189,18 @@ export function AsistenteFlotante() {
         aria-modal={!computadora}
         aria-labelledby="titulo-asistente"
         hidden={!abierto}
+        data-teclado={area && area.teclado > 80 ? "" : undefined}
         onKeyDown={teclas}
         style={
           area
             ? {
+                // El panel sigue lo visible arriba y llega hasta abajo de todo: el teclado del
+                // iPhone es translúcido y, si el panel terminara en el teclado, se vería la
+                // pantalla de atrás. La caja de escritura queda justo encima del teclado.
                 top: `calc(${area.arriba}px + env(safe-area-inset-top) + 0.75rem)`,
-                height: `calc(${area.alto}px - env(safe-area-inset-top) - 0.75rem)`,
+                height: `calc(${area.alto + area.teclado}px - env(safe-area-inset-top) - 0.75rem)`,
                 bottom: "auto",
+                paddingBottom: area.teclado,
               }
             : undefined
         }
