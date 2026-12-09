@@ -9,6 +9,8 @@ export type ViajeHoy = {
   numero: number;
   estado: EstadoViaje;
   fecha_salida: string;
+  /** Llegada estimada (puede no estar cargada). */
+  fecha_llegada?: string | null;
   origen: string;
   destino: string;
   unidad: string | null;

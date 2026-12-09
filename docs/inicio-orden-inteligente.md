@@ -80,8 +80,10 @@ quien lo mira 8 horas por día.
   es mejor mostrarlo de más que esconderlo.
 - **Dueño que usa la computadora:** se ve el orden de la computadora. Las reglas van por
   ancho de pantalla, no por dispositivo, y los permisos siguen por rol.
-- **Navegación con teclado y lectores de pantalla:** el orden visual y el del código tienen
-  que coincidir (hoy usamos `order-*` de CSS; se cambia por ordenar en el servidor).
+- **Lectores de pantalla:** el orden lo elige el servidor, pero se aplica con `order-*` de CSS,
+  porque la computadora necesita dos columnas fijas con el mismo HTML. En el celular, un lector
+  de pantalla lee en el orden de la computadora. Se acepta para el piloto; «Tu día» lleva a cada
+  bloque con un toque.
 
 ## Cómo se construye
 
@@ -90,8 +92,9 @@ quien lo mira 8 horas por día.
   unitarias, una por regla y por caso de borde.
 - **Datos:** se suma `fecha_llegada_estimada` a la consulta de viajes de Inicio. La columna ya
   existe, **no hace falta migración**.
-- **Pantalla:** el servidor arma los bloques en ese orden y se borran las clases `order-*`.
-  La computadora sigue con dos columnas.
+- **Pantalla:** el servidor calcula el orden y pone a cada bloque su clase `order-N` en el
+  celular (`lg:order-none` en la computadora, que sigue con dos columnas).
+- **Empresa sin viajes próximos:** «Próximos» muestra «Sin viajes programados. Cargá un viaje →».
 - **Pruebas de punta a punta:** un escenario por regla en el celular, el ensayo de la demo
   («Entregar» se ve sin bajar cuando hay que entregar hoy) y 1280 px sin cambios.
 

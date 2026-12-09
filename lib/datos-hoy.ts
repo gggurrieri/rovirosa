@@ -32,7 +32,7 @@ export async function obtenerViajesHoy(hoy: string): Promise<ViajeHoy[]> {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("viajes")
-    .select("id, numero, estado, fecha_salida, origen, destino, unidades(nombre), choferes(nombre)")
+    .select("id, numero, estado, fecha_salida, fecha_llegada_estimada, origen, destino, unidades(nombre), choferes(nombre)")
     .in("estado", ["programado", "reprogramado", "en_retiro", "en_viaje"])
     .lte("fecha_salida", sumarDias(hoy, 7))
     .order("fecha_salida");
@@ -58,6 +58,7 @@ export async function obtenerViajesHoy(hoy: string): Promise<ViajeHoy[]> {
     numero: Number(v.numero),
     estado: v.estado,
     fecha_salida: v.fecha_salida,
+    fecha_llegada: v.fecha_llegada_estimada,
     origen: v.origen,
     destino: v.destino,
     unidad: (v.unidades as unknown as { nombre: string } | null)?.nombre ?? null,
