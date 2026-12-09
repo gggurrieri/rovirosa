@@ -69,7 +69,7 @@ const scrollPara = async (page, selector) => {
   informe.push(`Recordatorio: ${toques - antes} toque; mensaje de ${texto.length} letras`);
 
   // 4:00 · Viaje en curso: "Entregar" desde Inicio (lleva a la firma y deja la constancia).
-  // Si no se ve al abrir, «en viaje» en «Tu día» lleva hasta él con un toque.
+  // El día de la entrega el orden inteligente sube «En viaje» arriba de todo.
   await page.goto(`${c.APP}/`);
   await c.texto(page);
   const boton = "section#en-curso a:has-text('Entregar')";
@@ -78,13 +78,7 @@ const scrollPara = async (page, selector) => {
   if (hayEnCurso) {
     const sBoton = await scrollPara(page, boton);
     informe.push(`Viaje en viaje: el botón aparece bajando ${sBoton} px`);
-    if (sBoton > 0) {
-      await page.getByRole("navigation", { name: "Tu día" }).getByRole("link", { name: /en viaje/ }).click();
-      await page.waitForTimeout(500);
-      const caja = await page.locator(boton).first().boundingBox();
-      const alto = page.viewportSize().height - 64; // sin la barra de abajo
-      c.ok(caja && caja.y >= 0 && caja.y + caja.height <= alto, `4:00 Inicio: «en viaje» en «Tu día» lleva al botón 'Entregar' con un toque (estaba a ${sBoton} px)`);
-    }
+    c.ok(sBoton === 0, `4:00 Inicio: con un viaje para entregar hoy, 'Entregar' se ve al abrir, sin bajar (${sBoton} px)`);
     await page.locator(boton).first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${c.CAPTURAS}/ensayo-3-en-curso.png` });
     const t0 = toques;

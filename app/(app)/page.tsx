@@ -59,6 +59,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       avisosMant={avisosMant}
       // El asistente es un prototipo: solo soporte (igual que el ícono flotante del layout).
       conAsistente={puedeVerOperacion(perfil) && soporte}
+      rol={perfil?.rol}
     />
   );
 }

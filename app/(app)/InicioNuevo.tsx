@@ -11,7 +11,7 @@ import type { Alerta } from "@/lib/combustible";
 import { type FilaCobranza, linkLlamada } from "@/lib/cobranza";
 import { formatearFecha } from "@/lib/formato";
 import { type Mes, nombreMes, puedeEmpezar, type ViajeHoy } from "@/lib/hoy";
-import { fechaLarga, horaEnArgentina, nombreDePila, saludo } from "@/lib/inicio";
+import { type Bloque, fechaLarga, horaEnArgentina, nombreDePila, ordenarBloques, saludo } from "@/lib/inicio";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
 import { AlertasCombustible, AvisoAccion, AvisosMantenimiento, type Resultados, ResultadosMes, tieneMonto } from "./inicio-partes";
@@ -38,6 +38,7 @@ export function InicioNuevo({
   alertasCombustible,
   avisosMant,
   conAsistente,
+  rol,
 }: {
   nombre: string;
   hoy: string;
@@ -55,10 +56,23 @@ export function InicioNuevo({
   alertasCombustible: Alerta[];
   avisosMant: AvisoMantenimiento[];
   conAsistente: boolean;
+  rol: "dueno" | "administrativo" | "chofer" | null | undefined;
 }) {
   const salenHoy = proximos.filter((v) => v.fecha_salida === hoy).length;
   const pila = nombreDePila(nombre);
   const nadaPendiente = atrasados.length + recordar.length + llamar.length + alertasCombustible.length + avisosMant.length === 0;
+  // Orden inteligente en el celular (docs/inicio-orden-inteligente.md); en la compu, dos columnas fijas.
+  const { orden, paraHoy } = ordenarBloques({
+    rol,
+    hoy,
+    atrasados: atrasados.length,
+    enCurso,
+    salenHoy,
+    cobranza: recordar.length + llamar.length,
+    hayAtencion: !nadaPendiente,
+    proximos: proximos.length,
+  });
+  const lugar = (b: Bloque) => `${ORDEN[orden.indexOf(b)]} lg:order-none`;
 
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-6">
@@ -87,17 +101,18 @@ export function InicioNuevo({
         </div>
       )}
 
-      {/* Celular: plata, atención, en curso, el mes y próximos. Compu: plata y el mes a la
-          izquierda; atención y viajes a la derecha. */}
+      {/* Celular: el orden lo elige ordenarBloques (lo urgente del día arriba). Compu: plata y el mes
+          a la izquierda; atención y viajes a la derecha. */}
       <div className="contents lg:flex lg:flex-col lg:gap-6">
-        <Plata mes={mes} recuperado={resultados.recuperado} porCobrar={porCobrar} vencido={vencido} />
-        <ResultadosMes mes={mes} hoy={hoy} resultados={resultados} clase="order-4 lg:order-none" />
+        <Plata clase={lugar("plata")} mes={mes} recuperado={resultados.recuperado} porCobrar={porCobrar} vencido={vencido} />
+        <ResultadosMes mes={mes} hoy={hoy} resultados={resultados} clase={lugar("mes")} />
       </div>
 
       <div className="contents lg:flex lg:flex-col lg:gap-6">
-        <section id="atencion" aria-labelledby="titulo-atencion" className="order-2 flex scroll-mt-20 flex-col gap-3 lg:order-none">
+        <section id="atencion" aria-labelledby="titulo-atencion" className={`${lugar("atencion")} flex scroll-mt-20 flex-col gap-3`}>
           <h2 id="titulo-atencion" className="text-lg font-semibold">
             Necesita tu atención
+            {paraHoy === "atencion" && <ParaHoy />}
           </h2>
           {nadaPendiente ? (
             <p className="rounded-tarjeta bg-exito-suave px-4 py-3 text-base font-medium text-exito-fuerte">Todo al día: no hay viajes atrasados ni cobros para reclamar.</p>
@@ -151,8 +166,8 @@ export function InicioNuevo({
           )}
         </section>
 
-        <section id="en-curso" aria-label="En viaje" className="order-3 scroll-mt-20 lg:order-none">
-          <Filas principal titulo="En viaje" cantidad={enCurso.length} vacio="Ningún viaje en la ruta.">
+        <section id="en-curso" aria-label="En viaje" className={`${lugar("enViaje")} scroll-mt-20`}>
+          <Filas principal titulo="En viaje" cantidad={enCurso.length} vacio="Ningún viaje en la ruta." paraHoy={paraHoy === "enViaje"}>
             {enCurso.map((v) => (
               <FilaViaje key={v.id} v={v} hoy={hoy} detalle={detalleViaje(v)}>
                 <AccionCompacta v={v} hoy={hoy} mes={mesTexto} />
@@ -161,8 +176,21 @@ export function InicioNuevo({
           </Filas>
         </section>
 
-        <section id="proximos" aria-label="Próximos 7 días" className="order-5 scroll-mt-20 lg:order-none">
-          <Filas principal titulo="Próximos 7 días" cantidad={proximos.length} vacio="Sin viajes programados.">
+        <section id="proximos" aria-label="Próximos 7 días" className={`${lugar("proximos")} scroll-mt-20`}>
+          <Filas
+            principal
+            titulo="Próximos 7 días"
+            cantidad={proximos.length}
+            paraHoy={paraHoy === "proximos"}
+            vacio={
+              <>
+                Sin viajes programados.{" "}
+                <Link href="/viajes/nuevo" className="inline-flex min-h-toque items-center font-medium text-primario">
+                  Cargá un viaje →
+                </Link>
+              </>
+            }
+          >
             {proximos.map((v) => (
               <FilaViaje key={v.id} v={v} hoy={hoy} detalle={detalleViaje(v)}>
                 {puedeEmpezar(v, hoy) && <AccionCompacta v={v} hoy={hoy} mes={mesTexto} />}
@@ -173,7 +201,7 @@ export function InicioNuevo({
 
         <Link
           href="/calendario"
-          className="order-6 flex min-h-14 items-center justify-between rounded-tarjeta bg-superficie px-4 py-3 text-base font-semibold shadow-tarjeta active:bg-fondo lg:hidden"
+          className={`${lugar("libre")} flex min-h-14 items-center justify-between rounded-tarjeta bg-superficie px-4 py-3 text-base font-semibold shadow-tarjeta active:bg-fondo lg:hidden`}
         >
           <span>¿Quién está libre?</span>
           <span className="text-sm font-medium text-primario">Unidades por día →</span>
@@ -181,6 +209,14 @@ export function InicioNuevo({
       </div>
     </div>
   );
+}
+
+/** Clases literales (Tailwind solo genera las que ve escritas). */
+const ORDEN = ["order-1", "order-2", "order-3", "order-4", "order-5", "order-6"];
+
+/** Marca el bloque que subió por algo de hoy, para que el cambio de orden no parezca un error. */
+function ParaHoy() {
+  return <span className="ml-2 inline-block rounded-full bg-primario-suave px-2 py-0.5 align-middle text-xs font-semibold text-primario-fuerte">Para hoy</span>;
 }
 
 const CLASE_ACCION =
@@ -196,10 +232,10 @@ function Numero({ href, valor, texto, alerta = false }: { href: string; valor: n
 }
 
 /** Recuperado primero (la buena noticia), después lo que falta cobrar y lo vencido. */
-function Plata({ mes, recuperado, porCobrar, vencido }: { mes: Mes; recuperado: TipoMontos; porCobrar: TipoMontos; vencido: TipoMontos }) {
+function Plata({ clase, mes, recuperado, porCobrar, vencido }: { clase: string; mes: Mes; recuperado: TipoMontos; porCobrar: TipoMontos; vencido: TipoMontos }) {
   const hayRecuperado = tieneMonto(recuperado);
   return (
-    <section aria-label="Plata" className="order-1 divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta lg:order-none">
+    <section aria-label="Plata" className={`${clase} divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta`}>
       <Link href="/metricas" className="@container flex min-w-0 flex-col px-4 pt-4 pb-3 active:bg-fondo">
         <span className="text-sm font-medium text-tinta-3">Recuperado en {nombreMes(mes).split(" ")[0].toLowerCase()}</span>
         <span
@@ -263,11 +299,13 @@ function Filas({
   vacio,
   mas,
   principal = false,
+  paraHoy = false,
   children,
 }: {
   titulo: string;
   cantidad: number;
-  vacio?: string;
+  vacio?: React.ReactNode;
+  paraHoy?: boolean;
   mas?: string;
   /** Título de sección (h2, como «Necesita tu atención») o de un grupo dentro de ella (h3). */
   principal?: boolean;
@@ -281,6 +319,7 @@ function Filas({
     <Caja aria-label={principal ? undefined : titulo} className="flex flex-col gap-2">
       <Titulo className={principal ? "text-lg font-semibold" : "text-base font-semibold text-tinta-2"}>
         {titulo} <span className="font-normal text-tinta-3">({cantidad})</span>
+        {paraHoy && <ParaHoy />}
       </Titulo>
       {cantidad === 0 ? (
         <p className="rounded-tarjeta bg-superficie px-4 py-3 text-base text-tinta-3 shadow-tarjeta">{vacio}</p>

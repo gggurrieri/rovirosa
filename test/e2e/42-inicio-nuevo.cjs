@@ -35,10 +35,47 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
   c.ok(await page.getByRole("heading", { name: "Necesita tu atención" }).isVisible(), "Sección «Necesita tu atención»");
   c.ok(await page.getByRole("region", { name: "En viaje" }).isVisible(), "Viajes en curso en filas");
 
-  // El orden en el celular: plata, atención, en viaje
-  const y = async (sel) => (await page.locator(sel).first().boundingBox()).y;
-  const [yPlata, yAtencion, yCurso] = [await y('[aria-label="Plata"]'), await y("#atencion"), await y("#en-curso")];
-  c.ok(yPlata < yAtencion && yAtencion < yCurso, "En el celular: plata, después atención, después en viaje");
+  // Orden inteligente en el celular (docs/inicio-orden-inteligente.md): lo urgente de hoy arriba
+  const EMPRESA = "00000000-0000-4000-8000-000000000001";
+  const enRuta = c.sql(`select id from public.viajes where empresa_id = '${EMPRESA}' and estado = 'en_viaje' order by fecha_salida limit 1`);
+  const bloques = { Plata: '[aria-label="Plata"]', Atención: "#atencion", "En viaje": "#en-curso", Próximos: "#proximos" };
+  const ordenVisible = async () => {
+    await page.goto(`${c.APP}/`);
+    await c.texto(page);
+    const ys = [];
+    for (const [nombre, sel] of Object.entries(bloques)) ys.push([nombre, (await page.locator(sel).first().boundingBox()).y]);
+    return ys.sort((a, b) => a[1] - b[1]).map(([n]) => n);
+  };
+  // La base no deja tocar las fechas de un viaje en curso (proteger_viaje): para preparar los
+  // datos de la prueba se saltean los triggers solo en esta sesión de psql.
+  const llegada = (expr) => c.sql(`set session_replication_role = replica; update public.viajes set fecha_llegada_estimada = ${expr} where id = '${enRuta}'`);
+  const etiquetaEn = async (sel) => page.locator(sel).getByText("Para hoy", { exact: true }).count();
+
+  // Regla 2: un viaje para entregar hoy → «En viaje» arriba, con «Para hoy», y «Entregar» sin bajar
+  llegada("public.hoy_ar()");
+  let orden = await ordenVisible();
+  c.ok(orden[0] === "En viaje", `Para entregar hoy: «En viaje» arriba (${orden.join(", ")})`);
+  c.ok((await etiquetaEn("#en-curso")) === 1, "«En viaje» lleva «Para hoy»");
+  const entregar = await page.locator("#en-curso a:has-text('Entregar')").first().boundingBox();
+  c.ok(entregar.y + entregar.height <= 812 - 64, `«Entregar» se ve al abrir, sin bajar (y=${Math.round(entregar.y)})`);
+  await page.screenshot({ path: `${c.CAPTURAS}/inicio-orden-entregar-hoy.png` });
+
+  // Un viaje largo no sube antes del día de entrega: hay cobros → «Necesita tu atención» arriba, sin etiqueta
+  llegada("public.hoy_ar() + 5");
+  orden = await ordenVisible();
+  c.ok(orden[0] === "Atención", `Llega en 5 días y hay cobros: «Necesita tu atención» arriba (${orden.join(", ")})`);
+  c.ok((await page.getByText("Para hoy", { exact: true }).count()) === 0, "Por cobranza no lleva «Para hoy»");
+
+  // Regla 1: un viaje que debía salir ayer gana, aunque haya otro para entregar hoy
+  llegada("public.hoy_ar()");
+  c.sql(`set role authenticated; set request.jwt.claim.sub = '${GABI}';
+    select public.crear_viaje(gen_random_uuid(), '${c.dias(-1)}', null, 'Buenos Aires', 'Pinamar', null, 'ARS',
+      (select id from public.unidades where nombre = 'Camioneta'), null, null,
+      jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'),
+        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600'), 'precio_centavos', 100000)))`);
+  orden = await ordenVisible();
+  c.ok(orden[0] === "Atención" && (await etiquetaEn("#atencion")) === 1, `Viaje atrasado: «Necesita tu atención» arriba con «Para hoy» (${orden.join(", ")})`);
+  await page.screenshot({ path: `${c.CAPTURAS}/inicio-orden-atrasado.png` });
 
   // Un toque en "en viaje" baja a esa sección
   await page.getByRole("navigation", { name: "Tu día" }).getByRole("link", { name: /en viaje/ }).click();
