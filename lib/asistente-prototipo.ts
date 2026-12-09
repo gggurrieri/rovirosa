@@ -138,6 +138,19 @@ const RESPUESTAS: Record<string, Respuesta> = {
     ],
     accion: "Recordar por WhatsApp",
   },
+  pagoChofer: {
+    clave: "pagoChofer",
+    resumen: [
+      `A Juan (chofer del Mosquito 1) le debés ${$(540_000)} al día de hoy.`,
+      "Son 3 viajes entregados desde su último pago, el 30/11, al 12 % del precio de cada viaje.",
+    ],
+    filas: [
+      { texto: "#7 · Buenos Aires → Córdoba · entregado 03/12", monto: $(228_000) },
+      { texto: "#10 · Buenos Aires → Mendoza · entregado 06/12", monto: $(192_000) },
+      { texto: "#11 · Buenos Aires → Rosario · entregado 08/12", monto: $(120_000) },
+    ],
+    accion: "Ver viajes de Juan",
+  },
   retira: {
     clave: "retira",
     resumen: ["Retira Juan con el Mosquito 1, mañana a las 8 en José C. Paz."],
@@ -241,12 +254,16 @@ const REGLAS: [RegExp, string][] = [
   [/\b(quien retira|retira|retiro)\b/, "retira"],
   [/\beste cliente\b.*\b(debe|deuda|saldo)/, "clienteDeuda"],
   [/\b(ultima vez|ultimo pago)\b/, "ultimoPago"],
+  // Pagarle a un chofer: antes que "deuda" y "viajes" ("¿cuánto le debo al chofer?").
+  [/\b(chofer|choferes|juan)\b.*\b(pag|liquid|sueldo|debo|deuda|cobra)|\b(pagarle|pagar|liquidar|liquidacion|sueldo|le debo)\b.*\b(chofer|choferes|juan)\b/, "pagoChofer"],
   [/\b(debe|deben|deuda|adeud|vencid|saldo|falta cobrar|me falta)/, "deuda"],
   [/\b(pago|pagaron|pagos|cobre|cobramos|cobraste|cobros|entro plata)/, "cobros"],
   [/\b(combustible|gasoil|diesel|nafta|litros)/, "combustible"],
   [/\b(service|mantenimiento|vtv|seguro|cubiertas|aceite|vence|vencimiento)/, "mantenimiento"],
   [/\b(gane|ganancia|gananci|ganamos|resultado|facture|facturacion|margen|gaste|gastos?)\b/, "ganancia"],
-  [/\b(viaje|viajes|sale|salen|manana|semana que viene|camion|camiones|mosquito|amarok|chofer|libre)/, "viajes"],
+  // Solo preguntas de agenda: una palabra suelta como "chofer" no alcanza (mejor "no sé" que una
+  // respuesta equivocada dicha con seguridad).
+  [/\b(viajes?|sale|salen|semana que viene|libre|libres|ocupad[ao]s?)\b|\b(que|quien|donde)\b.*\b(camion|camiones|mosquito|amarok|chofer|choferes)\b/, "viajes"],
 ];
 
 /** Las alternativas de la Amarok ocupada: se reconocen tal cual se ofrecen. */

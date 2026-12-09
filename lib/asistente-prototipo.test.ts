@@ -52,6 +52,20 @@ describe("prototipo del asistente", () => {
     }
   });
 
+  it.each([
+    "Cuando tengo que pagarle al chofer 1 al dia de hoy?",
+    "¿Cuánto le debo al chofer?",
+    "¿Cuánto le tengo que pagar a Juan?",
+    "liquidación de los choferes",
+  ])("pagarle a un chofer: «%s»", (p) => {
+    expect(responder(p).clave).toBe("pagoChofer");
+  });
+
+  it("una palabra suelta no alcanza para contestar otra cosa: mejor «no sé»", () => {
+    expect(responder("¿El chofer tiene licencia vigente?").clave).toBe("noSe");
+    expect(responder("¿Qué chofer está en viaje?").clave).toBe("viajes");
+  });
+
   describe("órdenes (opción A: reservar la unidad, con confirmación)", () => {
     it("si la unidad está ocupada, ofrece alternativas y cada una es una reserva para confirmar", () => {
       const r = responder("agendá viaje lunes 14 de dic con la camioneta a Bariloche", HOY);
