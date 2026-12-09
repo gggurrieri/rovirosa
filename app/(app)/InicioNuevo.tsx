@@ -185,7 +185,7 @@ export function InicioNuevo({
             vacio={
               <>
                 Sin viajes programados.{" "}
-                <Link href="/viajes/nuevo" className="font-medium text-primario">
+                <Link href="/viajes/nuevo" className="inline-flex min-h-toque items-center font-medium text-primario">
                   Cargá un viaje →
                 </Link>
               </>
