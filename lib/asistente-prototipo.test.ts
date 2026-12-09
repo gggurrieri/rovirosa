@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizar, responder, SUGERENCIAS } from "./asistente-prototipo";
+import { normalizar, responder, sugerenciasPara, SUGERENCIAS } from "./asistente-prototipo";
 
 describe("prototipo del asistente", () => {
   it("normaliza tildes, mayúsculas y signos", () => {
@@ -28,6 +28,25 @@ describe("prototipo del asistente", () => {
   it("las sugerencias y las opciones de cada respuesta tienen respuesta propia", () => {
     for (const s of SUGERENCIAS) expect(responder(s).clave).not.toBe("noSe");
     for (const op of responder("perez").opciones ?? []) expect(["perezAutos", "perezHnos"]).toContain(responder(op).clave);
+  });
+
+  it.each([
+    ["/", "¿Quién me debe más?"],
+    ["/viajes/123e4567-e89b-12d3-a456-426614174000", "¿Este viaje ya está cobrado?"],
+    ["/viajes/nuevo", "¿Qué viajes salen mañana?"],
+    ["/viajes", "¿Qué viajes salen mañana?"],
+    ["/clientes/abc", "¿Cuánto me debe este cliente?"],
+    ["/cobros", "¿Quién me pagó esta semana?"],
+    ["/gastos", "¿Cuánto gasté en combustible este mes?"],
+    ["/mantenimiento/unidad", "¿Cuánto gasté en combustible este mes?"],
+  ])("en %s la primera sugerencia es «%s»", (ruta, primera) => {
+    expect(sugerenciasPara(ruta)[0]).toBe(primera);
+  });
+
+  it("todas las sugerencias de todas las pantallas tienen respuesta propia", () => {
+    for (const ruta of ["/", "/viajes/x", "/clientes/x", "/cobros", "/gastos", "/viajes"]) {
+      for (const s of sugerenciasPara(ruta)) expect(responder(s).clave, s).not.toBe("noSe");
+    }
   });
 
   it("los montos vienen con formato argentino", () => {

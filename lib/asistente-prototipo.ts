@@ -100,6 +100,29 @@ const RESPUESTAS: Record<string, Respuesta> = {
     ],
     accion: "Ver métricas",
   },
+  viajeCobrado: {
+    clave: "viajeCobrado",
+    resumen: [`De este viaje te falta cobrar ${$(1_000_000)} de 2 autos.`, "Los otros 6 autos ya están cobrados."],
+    filas: [
+      { texto: "Ford Mustang · Pérez Autos", monto: $(850_000), chip: { texto: "Vencido", tono: "peligro" } },
+      { texto: "Mini Cooper · Martín Gómez", monto: $(150_000), chip: { texto: "Parcial", tono: "advertencia" } },
+    ],
+    accion: "Recordar por WhatsApp",
+  },
+  retira: {
+    clave: "retira",
+    resumen: ["Retira Juan con el Mosquito 1, mañana a las 8 en José C. Paz."],
+    accion: "Mandarle el link al chofer",
+  },
+  clienteDeuda: {
+    clave: "clienteDeuda",
+    resumen: [`Este cliente te debe ${$(1_850_000)} en 3 autos.`, `${$(1_450_000)} ya están vencidos.`],
+    accion: "Recordar por WhatsApp",
+  },
+  ultimoPago: {
+    clave: "ultimoPago",
+    resumen: [`Su último pago fue el 28/11: ${$(720_000)} por transferencia.`, "Suele pagar a los 18 días de la entrega."],
+  },
   fueraDeTema: {
     clave: "fueraDeTema",
     resumen: ["Solo puedo responder sobre tus viajes, cobros, gastos y camiones."],
@@ -111,6 +134,17 @@ const RESPUESTAS: Record<string, Respuesta> = {
     opciones: [...SUGERENCIAS],
   },
 };
+
+/** Sugerencias según la pantalla donde se abre el asistente flotante. */
+export function sugerenciasPara(ruta: string): string[] {
+  if (/^\/viajes\/[^/]+$/.test(ruta) && ruta !== "/viajes/nuevo") return ["¿Este viaje ya está cobrado?", "¿Quién retira?", "¿Quién me debe más?"];
+  if (/^\/clientes\/[^/]+$/.test(ruta)) return ["¿Cuánto me debe este cliente?", "¿Cuándo pagó la última vez?", "¿Quién me debe más?"];
+  if (ruta.startsWith("/cobros")) return ["¿Quién me pagó esta semana?", "¿Quién me debe más?", "¿Cuánto gané en noviembre?"];
+  if (ruta.startsWith("/gastos") || ruta.startsWith("/mantenimiento"))
+    return ["¿Cuánto gasté en combustible este mes?", "¿Cuándo le toca el service al Mosquito 2?", "¿Cuánto gané en noviembre?"];
+  if (ruta.startsWith("/viajes") || ruta.startsWith("/calendario")) return ["¿Qué viajes salen mañana?", "¿Está libre la Amarok?", "¿Quién me debe más?"];
+  return [...SUGERENCIAS];
+}
 
 /** Sin tildes, en minúscula y sin signos: para comparar palabras. */
 export function normalizar(texto: string): string {
@@ -129,6 +163,10 @@ const REGLAS: [RegExp, string][] = [
   [/\bperez\b.*\bautos?\b/, "perezAutos"],
   [/\bperez\b/, "ambiguo"],
   [/\b(clima|lluvia|dolar|futbol|chiste|receta)\b/, "fueraDeTema"],
+  [/\beste viaje\b/, "viajeCobrado"],
+  [/\b(quien retira|retira|retiro)\b/, "retira"],
+  [/\beste cliente\b.*\b(debe|deuda|saldo)/, "clienteDeuda"],
+  [/\b(ultima vez|ultimo pago)\b/, "ultimoPago"],
   [/\b(debe|deben|deuda|adeud|vencid|saldo|falta cobrar|me falta)/, "deuda"],
   [/\b(pago|pagaron|pagos|cobre|cobramos|cobraste|cobros|entro plata)/, "cobros"],
   [/\b(combustible|gasoil|diesel|nafta|litros)/, "combustible"],
