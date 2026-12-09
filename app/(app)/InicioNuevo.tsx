@@ -240,7 +240,7 @@ function FilaCobro({ f, children }: { f: FilaCobranza; children: React.ReactNode
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
       <div className="min-w-0 flex-1 basis-44">
-        <Link href={`/clientes/${f.cliente_id}`} className="text-base font-semibold break-words">
+        <Link href={`/clientes/${f.cliente_id}`} className="inline-flex min-h-toque items-center text-base font-semibold break-words">
           {f.nombre}
         </Link>
         <p className="text-base font-semibold text-peligro tabular-nums">
