@@ -16,7 +16,7 @@ function abreTeclado(el: Element | null) {
  * fija flotando sobre el formulario y tapa "Guardar": se oculta. Al dejar de escribir vuelve con
  * una demora, así el toque que sacó el foco (por ejemplo en "Guardar") no cae sobre la barra.
  */
-function useEscribiendo() {
+export function useEscribiendo() {
   const [escribiendo, setEscribiendo] = useState(false);
   useEffect(() => {
     let espera: ReturnType<typeof setTimeout> | undefined;

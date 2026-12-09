@@ -1,70 +1,162 @@
-// Prototipo del asistente (/diseno/asistente): respuestas fijas de ejemplo, sin IA ni base.
-// Se prueba que avise que son datos de ejemplo, que responda sugerencias, texto libre y la
-// pregunta ambigua, y que no tenga scroll horizontal a 375 ni a 1280 px.
+// Prototipo del asistente: respuestas fijas de ejemplo, sin IA ni base. Solo soporte.
+// - /diseno/asistente: aviso, sugerencias, texto libre, pregunta ambigua, voto.
+// - Ícono flotante 💬 en las pantallas: panel, sugerencias según la pantalla, dictado (simulado),
+//   Esc, no aparece en formularios, la conversación sigue al navegar.
 const c = require("./comun.cjs");
 const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
 
-async function respuesta(page) {
-  const r = page.getByRole("region", { name: "Respuesta" });
+async function respuesta(donde) {
+  const r = donde.getByRole("region", { name: "Respuesta" });
   await r.getByText("¿Te sirvió?").waitFor({ timeout: 5000 });
   return r.innerText();
 }
 
+/** Reconocimiento de voz falso: al empezar "escucha" una frase y termina. */
+const VOZ_FALSA = () => {
+  const Falso = class {
+    start() {
+      setTimeout(() => {
+        this.onresult?.({ results: [Object.assign([{ transcript: "¿quién me pagó esta semana?" }], { isFinal: true })] });
+        this.onend?.();
+      }, 200);
+    }
+    stop() {
+      this.onend?.();
+    }
+    abort() {}
+  };
+  for (const nombre of ["SpeechRecognition", "webkitSpeechRecognition"]) {
+    Object.defineProperty(window, nombre, { value: Falso, configurable: true, writable: true });
+  }
+};
+
 (async () => {
   const navegador = await c.abrirNavegador();
   const page = await c.nuevaPagina(navegador);
+  await page.addInitScript(VOZ_FALSA);
   await c.entrar(page, "dueno@demo.com");
 
-  // 1. Solo soporte lo ve en Más
+  // 1. Sin ser soporte: ni en Más, ni con el link, ni el ícono
   await page.goto(`${c.APP}/mas`);
   c.ok(!(await c.texto(page)).includes("Prototipo del asistente"), "Sin ser soporte, no aparece en Más");
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad" }).count()) === 0, "Sin ser soporte, no hay ícono flotante");
+  await page.goto(`${c.APP}/diseno/asistente`);
+  c.ok((await c.texto(page)).includes("No encontramos lo que buscabas"), "Sin ser soporte, el link directo da 'no encontrado'");
+
   c.sql(`insert into public.admins_plataforma (user_id) values ('${GABI}')`);
   await page.goto(`${c.APP}/mas`);
   c.ok((await c.texto(page)).includes("Prototipo del asistente"), "Soporte lo ve en Más");
 
-  // 2. Aviso y sugerencia
+  // 2. Pantalla del prototipo
   await page.goto(`${c.APP}/diseno/asistente`);
   let t = await c.texto(page);
   c.ok(t.includes("Prototipo con datos de ejemplo"), "Avisa que son datos de ejemplo");
-  await page.getByRole("button", { name: "¿Quién me debe más?" }).click();
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad" }).count()) === 0, "En la pantalla del prototipo no hay ícono flotante");
+  await page.locator("main").getByRole("button", { name: "¿Quién me debe más?" }).click();
   c.ok((await page.getByText("Buscando en tus viajes y cobros").count()) === 1, "Muestra que está buscando");
   t = await respuesta(page);
   c.ok(t.includes("Te deben $ 4.310.000") && t.includes("Pérez Autos"), "Responde quién debe más, con formato argentino");
-  await c.sinScrollHorizontal(page);
-  await page.screenshot({ path: `${c.CAPTURAS}/asistente-375.png`, fullPage: true });
-
-  // 3. Texto libre ambiguo: pregunta cuál, y responde con la opción elegida
-  await page.getByLabel("¿Qué querés saber?").fill("¿cuánto me debe Pérez?");
-  await page.getByRole("button", { name: "Preguntar", exact: true }).click();
+  await page.locator("main").getByLabel("¿Qué querés saber?").fill("¿cuánto me debe Pérez?");
+  await page.locator("main").getByRole("button", { name: "Preguntar", exact: true }).click();
   t = await respuesta(page);
   c.ok(t.includes("¿Cuál?"), "Si hay dos clientes parecidos, pregunta cuál");
-  await page.getByRole("button", { name: "¿Cuánto me debe Pérez Autos?" }).click();
+  await page.locator("main").getByRole("button", { name: "¿Cuánto me debe Pérez Autos?" }).click();
   t = await respuesta(page);
   c.ok(t.includes("Pérez Autos te debe $ 1.850.000"), "Responde la opción elegida");
-
-  // 4. Botones del prototipo, voto y últimas preguntas
-  await page.getByRole("button", { name: "Recordar por WhatsApp" }).click();
+  await page.locator("main").getByRole("button", { name: "Recordar por WhatsApp" }).click();
   c.ok((await c.texto(page)).includes("En la versión real"), "Los botones aclaran que es un prototipo");
-  await page.getByRole("button", { name: "Me sirvió", exact: true }).click();
+  await page.locator("main").getByRole("button", { name: "Me sirvió", exact: true }).click();
   c.ok((await c.texto(page)).includes("¡Gracias!"), "Agradece el voto");
   c.ok((await page.getByRole("region", { name: "Últimas preguntas" }).innerText()).includes("¿Quién me debe más?"), "Guarda las últimas preguntas en la pantalla");
 
-  // 5. Pregunta que no sabe
-  await page.getByLabel("¿Qué querés saber?").fill("hola");
-  await page.getByRole("button", { name: "Preguntar", exact: true }).click();
+  // 3. Dictado (reconocimiento de voz simulado): escribe y pregunta solo
+  await page.locator("main").getByRole("button", { name: "Dictar pregunta" }).click();
   t = await respuesta(page);
-  c.ok(t.includes("todavía no la sé responder"), "Lo que no sabe, lo dice y ofrece sugerencias");
-  c.ok(await c.sinScrollHorizontal(page), "Sin scroll horizontal a 375 px");
+  c.ok(t.includes("Esta semana te pagaron"), "Dictar: lo que se dice se pregunta solo");
 
-  // 6. Computadora
+  // 4. Ícono flotante en Inicio: abre el panel con las sugerencias de Inicio
+  await page.goto(`${c.APP}/`);
+  await c.texto(page);
+  const icono = page.getByRole("button", { name: "Preguntale a TrakRoad" });
+  c.ok((await icono.count()) === 1, "Soporte ve el ícono flotante en Inicio");
+  await icono.click();
+  const panel = page.getByRole("dialog", { name: "Preguntale a TrakRoad" });
+  await panel.waitFor();
+  c.ok((await panel.innerText()).includes("Datos de ejemplo"), "El panel avisa que son datos de ejemplo");
+  await panel.getByRole("button", { name: "¿Quién me debe más?" }).click();
+  t = await respuesta(panel);
+  c.ok(t.includes("Te deben $ 4.310.000"), "Responde dentro del panel");
+  c.ok(await c.sinScrollHorizontal(page), "Panel sin scroll horizontal a 375 px");
+  await page.screenshot({ path: `${c.CAPTURAS}/asistente-panel-375.png` });
+  await page.keyboard.press("Escape");
+  c.ok(!(await panel.isVisible()), "Esc cierra el panel");
+  c.ok(await icono.isVisible(), "Al cerrar, vuelve el ícono");
+
+  // 5. No aparece en formularios
+  await page.goto(`${c.APP}/viajes/nuevo`);
+  await c.texto(page);
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad" }).count()) === 0, "En Nuevo viaje no hay ícono (taparía Guardar)");
+
+  // 6. En el detalle de un viaje: sugerencias del viaje y la conversación anterior sigue
+  const viaje = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' order by creado_en limit 1");
+  await page.goto(`${c.APP}/viajes/${viaje}`);
+  await c.texto(page);
+  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await panel.waitFor();
+  t = await panel.innerText();
+  c.ok(t.includes("¿Este viaje ya está cobrado?"), "En un viaje, sugiere preguntas del viaje");
+  // Al navegar desde el link de Inicio (sin recargar) la conversación sigue; con goto se recarga.
+  await panel.getByRole("button", { name: "¿Este viaje ya está cobrado?" }).click();
+  t = await respuesta(panel);
+  c.ok(t.includes("De este viaje te falta cobrar"), "Responde la pregunta del viaje");
+  await panel.getByRole("button", { name: "Cerrar" }).click();
+  await page.getByRole("link", { name: "Cobros" }).first().click();
+  await page.waitForURL(/\/cobros$/);
+  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  t = await panel.innerText();
+  c.ok(t.includes("De este viaje te falta cobrar") && t.includes("¿Quién me pagó esta semana?"), "Al navegar, la conversación sigue y cambian las sugerencias");
+
+  // 7. Bloqueo por inactividad: se cierra y se borra la conversación
+  await page.evaluate(() => {
+    document.documentElement.dataset.bloqueado = "1";
+  });
+  await page.waitForTimeout(200);
+  c.ok(!(await panel.isVisible()), "Al bloquearse la app, el panel se cierra");
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.bloqueado;
+  });
+  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await panel.waitFor();
+  t = await panel.innerText();
+  c.ok(!t.includes("De este viaje te falta cobrar"), "Después del bloqueo, la conversación arranca de cero");
+  await panel.getByRole("button", { name: "Cerrar" }).click();
+  // Volver a la pantalla donde estaba abierto no reabre el panel
+  await page.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  await panel.waitFor();
+  await page.goBack();
+  await page.waitForURL((u) => !u.pathname.startsWith("/cobros"));
+  await page.goForward();
+  await page.waitForURL(/\/cobros$/);
+  await c.texto(page);
+  await page.waitForTimeout(200);
+  c.ok(!(await panel.isVisible()), "Al volver a la pantalla donde estaba abierto, el panel no se reabre");
+
+  // 8. Computadora: panel lateral, sin tapar la pantalla
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(pc, "dueno@demo.com");
-  await pc.goto(`${c.APP}/diseno/asistente`);
-  await pc.getByRole("button", { name: "¿Qué viajes salen mañana?" }).click();
-  t = await respuesta(pc);
+  await pc.goto(`${c.APP}/viajes`);
+  await c.texto(pc);
+  await pc.getByRole("button", { name: "Preguntale a TrakRoad" }).click();
+  const lateral = pc.getByRole("dialog", { name: "Preguntale a TrakRoad" });
+  await lateral.waitFor();
+  const caja = await lateral.boundingBox();
+  c.ok(Math.round(caja.width) === 400 && Math.round(caja.x) === 880, `En la computadora es un panel lateral de 400 px (${caja.x}, ${caja.width})`);
+  c.ok((await pc.evaluate(() => document.activeElement?.id)) === "pregunta-panel", "En la computadora, el foco va al campo");
+  await lateral.getByRole("button", { name: "¿Qué viajes salen mañana?" }).click();
+  t = await respuesta(lateral);
   c.ok(t.includes("Mañana sale 1 viaje"), "Responde a 1280 px");
   c.ok(await c.sinScrollHorizontal(pc), "Sin scroll horizontal a 1280 px");
-  await pc.screenshot({ path: `${c.CAPTURAS}/asistente-1280.png`, fullPage: true });
+  await pc.screenshot({ path: `${c.CAPTURAS}/asistente-panel-1280.png` });
 
   for (const p of [page, pc]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" ")}`);
   await navegador.close();
