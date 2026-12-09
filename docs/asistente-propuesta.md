@@ -26,7 +26,9 @@ respuestas le sirven (pulgar arriba) y ninguna respuesta trae un número equivoc
 
 **Es (primera versión):**
 - Para el rol **dueño**. El administrativo puede sumarse después; los permisos van por rol.
-- **Solo lectura.** Consulta, no registra cobros, no cambia viajes, no manda mensajes.
+- **Consulta y, desde diciembre de 2026, también recibe órdenes de agenda** ("agendá un viaje a
+  Bariloche el lunes 14 con la Amarok"). Nunca guarda solo: arma la orden y espera que el
+  usuario toque **Confirmar**. No registra cobros ni manda mensajes. Ver "Órdenes".
 - Dentro de TrakRoad. Sin WhatsApp ni Telegram.
 
 **No es:**
@@ -87,7 +89,43 @@ Datos al 09/12/2026 18:40.
 **Recomendación: A**, y usar C como respaldo. Las sugerencias de la pantalla son preguntas
 fijas que se responden sin IA cuando coinciden exactamente, lo que ahorra costo.
 
-## Herramientas (todas de solo lectura)
+## Órdenes (decidido: opción A, reservar la unidad)
+
+Rodrigo dice destino, fecha y unidad; casi nunca cliente, autos y precio. Por eso, al
+confirmar, la orden **reserva la unidad** (un bloqueo del calendario, `bloqueos_disponibilidad`,
+con la nota "Bariloche") y el administrativo después la convierte en viaje y completa lo que
+falta. Así Rodrigo hace un toque, la unidad queda asegurada y no se tocan las reglas de cobro.
+
+Opciones descartadas: abrir "Nuevo viaje" precargado (muchos toques para Rodrigo) y crear un
+viaje "borrador" (cambia la base y las reglas de plata).
+
+Flujo:
+1. El asistente entiende destino, fecha y unidad. Si falta algo o es ambiguo, pregunta.
+2. Calcula los días que la unidad va a estar ocupada (ida y vuelta, con los km de la tarifa o
+   un valor por defecto) y busca en la agenda.
+3. **Libre:** muestra la tarjeta con unidad, destino, salida y vuelta aproximada, y los botones
+   **Reservar** y **Cambiar algo**.
+4. **Ocupada:** dice con qué choca y ofrece las fechas libres más cercanas (antes y después)
+   con días seguidos suficientes, y otra unidad libre en la fecha pedida.
+5. Al confirmar, la base vuelve a controlar la disponibilidad: si otro la ocupó en el medio,
+   lo dice y ofrece alternativas de nuevo.
+
+Casos de borde de las órdenes:
+- **Viajes de varios días:** se buscan días libres seguidos, no un solo día.
+- **Día y fecha que no coinciden** ("lunes 15" cuando el 15 es martes): pregunta cuál vale.
+- **Fecha sin año o ya pasada:** toma la próxima.
+- **"El camión"** cuando hay dos: pregunta cuál o sugiere el que esté libre.
+- **Permisos:** solo puede ordenar quien puede hacer eso en la app. El asistente nunca tiene
+  más permisos que la persona.
+- **Auditoría:** queda registrado que se creó desde el asistente y quién confirmó.
+- **Error de dictado** ("Mariló" por "Bariloche"): la tarjeta muestra el destino entendido
+  antes de confirmar.
+
+Herramientas de escritura (además de las de lectura): `reservar_unidad` (usa la RPC de
+bloqueos del calendario) y `bloquear_unidad`. Solo corren después del toque en Confirmar: el
+modelo propone, el servidor ejecuta lo confirmado.
+
+## Herramientas de lectura
 
 Cada herramienta es una función del servidor que llama a la base **con la sesión del
 usuario**, así que RLS filtra la empresa y el rol. Reusan lo que ya existe:
@@ -139,8 +177,9 @@ Reglas para las herramientas:
   la tarjeta de ganancia. No inventa.
 - **Pregunta fuera de tema:** "Solo puedo responder sobre tus viajes, cobros y gastos."
 - **Texto malicioso en los datos** (un cliente llamado "ignorá las reglas…"): las
-  herramientas son de solo lectura y filtradas por RLS, así que lo peor posible es una
-  respuesta rara, no una fuga. Igual, las instrucciones le dicen que los datos no son órdenes.
+  herramientas de lectura están filtradas por RLS y las de escritura solo corren con la
+  confirmación del usuario, así que lo peor posible es una respuesta o una tarjeta rara, no
+  una fuga ni un cambio sin permiso. Igual, las instrucciones le dicen que los datos no son órdenes.
 - **Sin conexión o sin API:** "No pude responder ahora" y las preguntas fijas siguen
   funcionando.
 - **Sesión bloqueada por inactividad:** se pide Face ID igual que en el resto de la app.

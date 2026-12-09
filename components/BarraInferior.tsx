@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 /** Campos que abren el teclado (no casillas ni botones). */
 function abreTeclado(el: Element | null) {
   if (!el) return false;
+  // Safari deja el foco en un campo que se escondió: ese no tiene el teclado abierto.
+  if (el instanceof HTMLElement && el.getClientRects().length === 0) return false;
   if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
   return el instanceof HTMLInputElement && !["checkbox", "radio", "file", "button", "submit", "reset", "range", "color"].includes(el.type);
 }

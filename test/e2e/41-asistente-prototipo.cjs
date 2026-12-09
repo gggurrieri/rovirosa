@@ -92,6 +92,28 @@ const VOZ_FALSA = () => {
   c.ok(!(await panel.isVisible()), "Esc cierra el panel");
   c.ok(await icono.isVisible(), "Al cerrar, vuelve el ícono");
 
+  // 4b. Orden: la Amarok está ocupada → alternativas → confirmar la reserva
+  await icono.click();
+  await panel.getByRole("button", { name: "Agendá un viaje a Bariloche el lunes 14 con la Amarok" }).click();
+  t = await respuesta(panel);
+  c.ok(t.includes("La Amarok está ocupada el lunes 14/12"), "Orden: avisa que la unidad está ocupada");
+  await panel.getByRole("button", { name: "Reservar la Amarok del miércoles 16/12 al sábado 19/12" }).click();
+  t = await respuesta(panel);
+  c.ok(t.includes("¿Te la reservo?") && t.includes("miércoles 16/12"), "Orden: la alternativa elegida queda para confirmar");
+  c.ok(!t.includes("Listo"), "Orden: no se guarda nada sin confirmar");
+  await page.screenshot({ path: `${c.CAPTURAS}/asistente-orden-375.png` });
+  await panel.getByRole("button", { name: "Reservar la Amarok", exact: true }).click();
+  t = await panel.getByRole("region", { name: "Respuesta" }).innerText();
+  c.ok(t.includes("Listo: la Amarok quedó reservada para Bariloche") && t.includes("no se guardó nada"), "Orden: al confirmar avisa que es un prototipo");
+
+  // 4c. Cerrar tocando afuera con el campo enfocado: la barra de abajo y el ícono vuelven
+  await panel.getByLabel("¿Qué querés saber?").fill("hola");
+  await page.mouse.click(180, 4);
+  await page.waitForTimeout(700);
+  c.ok(!(await panel.isVisible()), "Tocar afuera cierra el panel");
+  c.ok(await page.locator("[data-barra-inferior]").isVisible(), "Al cerrar con el campo enfocado, vuelve la barra de abajo");
+  c.ok(await icono.isVisible(), "Al cerrar con el campo enfocado, vuelve el ícono");
+
   // 5. No aparece en formularios
   await page.goto(`${c.APP}/viajes/nuevo`);
   await c.texto(page);

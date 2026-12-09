@@ -15,10 +15,21 @@ function suscribirAncho(avisar: () => void) {
 }
 const esComputadora = () => window.matchMedia(consultaComputadora).matches;
 
+/** Globo de diálogo con chispa: el código común de "asistente". */
+function IconoAsistente() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H14M19 11v3.5a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.4c-.5.4-1.3.1-1.3-.6V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 7.5V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M18.5 1.5l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="currentColor" />
+    </svg>
+  );
+}
+
 const FOCO = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /**
- * Ícono 💬 abajo a la derecha en las pantallas de la app (prototipo: solo soporte, lo decide el
+ * Ícono (globo con chispa) abajo a la derecha en las pantallas de la app (prototipo: solo soporte, lo decide el
  * layout en el servidor). Abre el asistente: en el celular un panel desde abajo que tapa la
  * pantalla; en la computadora un panel lateral de 400 px que deja ver la pantalla de atrás.
  * La conversación queda en memoria mientras se navega (el panel no se desmonta); se borra al
@@ -55,6 +66,14 @@ export function AsistenteFlotante() {
     observador.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bloqueado"] });
     return () => observador.disconnect();
   }, []);
+
+  // Al cerrarse (×, tocar afuera, cambiar de pantalla o bloqueo) se saca el foco del panel. Safari
+  // no lo saca solo al esconder el campo: quedaba "escribiendo" y ocultaba la barra y el ícono.
+  useEffect(() => {
+    if (abierto) return;
+    const foco = document.activeElement;
+    if (foco instanceof HTMLElement && panel.current?.contains(foco)) foco.blur();
+  }, [abierto]);
 
   // Al abrir: foco al campo en la computadora; al título en el celular (para no abrir el teclado).
   useEffect(() => {
@@ -114,9 +133,9 @@ export function AsistenteFlotante() {
           aria-label="Preguntale a TrakRoad"
           aria-expanded={false}
           aria-controls="panel-asistente"
-          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-14 w-14 items-center justify-center rounded-full bg-primario text-2xl text-white shadow-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario active:bg-primario-fuerte lg:right-6 lg:bottom-6"
+          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-14 w-14 items-center justify-center rounded-full bg-primario text-white shadow-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario active:bg-primario-fuerte lg:right-6 lg:bottom-6"
         >
-          <span aria-hidden="true">💬</span>
+          <IconoAsistente />
         </button>
       )}
 

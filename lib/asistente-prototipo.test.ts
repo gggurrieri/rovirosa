@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { muestraAsistente, normalizar, responder, sugerenciasPara, SUGERENCIAS } from "./asistente-prototipo";
+import { muestraAsistente, normalizar, ORDENES, responder, sugerenciasPara, SUGERENCIAS } from "./asistente-prototipo";
 
 describe("prototipo del asistente", () => {
   it("normaliza tildes, mayúsculas y signos", () => {
@@ -33,8 +33,9 @@ describe("prototipo del asistente", () => {
   it.each([
     ["/", "¿Quién me debe más?"],
     ["/viajes/123e4567-e89b-12d3-a456-426614174000", "¿Este viaje ya está cobrado?"],
-    ["/viajes/nuevo", "¿Qué viajes salen mañana?"],
-    ["/viajes", "¿Qué viajes salen mañana?"],
+    ["/viajes/nuevo", ORDENES[0]],
+    ["/viajes", ORDENES[0]],
+    ["/calendario", ORDENES[0]],
     ["/clientes/abc", "¿Cuánto me debe este cliente?"],
     ["/cobros", "¿Quién me pagó esta semana?"],
     ["/gastos", "¿Cuánto gasté en combustible este mes?"],
@@ -47,6 +48,42 @@ describe("prototipo del asistente", () => {
     for (const ruta of ["/", "/viajes/x", "/clientes/x", "/cobros", "/gastos", "/viajes"]) {
       for (const s of sugerenciasPara(ruta)) expect(responder(s).clave, s).not.toBe("noSe");
     }
+  });
+
+  describe("órdenes (opción A: reservar la unidad, con confirmación)", () => {
+    it("si la unidad está ocupada, ofrece alternativas y cada una es una reserva para confirmar", () => {
+      const r = responder("agendá viaje lunes 14 de dic con la camioneta a Bariloche");
+      expect(r.clave).toBe("ocupada");
+      expect(r.orden).toBeUndefined();
+      expect(r.opciones).toHaveLength(3);
+      for (const op of r.opciones ?? []) {
+        const conf = responder(op);
+        expect(conf.orden?.confirmar, op).toMatch(/^Reservar /);
+        expect(conf.orden?.hecho, op).toContain("no se guardó nada");
+      }
+    });
+
+    it("cada alternativa reserva lo que dice", () => {
+      expect(responder("Reservar la Amarok del jueves 10/12 al domingo 13/12").clave).toBe("amarok10");
+      expect(responder("Reservar la Amarok del miércoles 16/12 al sábado 19/12").clave).toBe("amarok16");
+      expect(responder("Reservar el Mosquito 2 del lunes 14/12 al jueves 17/12").clave).toBe("mosquito14");
+    });
+
+    it("si está libre, va directo a la confirmación", () => {
+      const r = responder(ORDENES[1]);
+      expect(r.orden?.detalle.map((d) => d.valor)).toContain("Mendoza");
+    });
+
+    it("una orden es una orden aunque hable de viajes o de la Amarok", () => {
+      expect(responder("agendame un viaje a Mendoza").clave).toBe("mendoza");
+      expect(responder("anotá un viaje a Salta con la Amarok").clave).toBe("ordenNoSe");
+      expect(responder("Bloqueá el Mosquito 1 el viernes").orden?.confirmar).toBe("Bloquear el Mosquito 1");
+    });
+
+    it("una pregunta no se confunde con una orden", () => {
+      expect(responder("¿Está libre la Amarok?").clave).toBe("viajes");
+      expect(responder("¿Qué viajes salen mañana?").orden).toBeUndefined();
+    });
   });
 
   it.each([

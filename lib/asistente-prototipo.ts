@@ -18,11 +18,38 @@ export type Respuesta = {
   accion?: string;
   /** Pregunta de vuelta con opciones, cuando la pregunta es ambigua. */
   opciones?: string[];
+  /**
+   * Orden lista para confirmar: el asistente nunca guarda solo. Opción A de la propuesta: al
+   * confirmar se reserva la unidad (bloqueo del calendario) y el administrativo completa el viaje.
+   */
+  orden?: { detalle: { etiqueta: string; valor: string }[]; confirmar: string; hecho: string };
 };
 
 const $ = (pesos: number) => formatearPlata(pesos * 100);
 
 export const SUGERENCIAS = ["¿Quién me debe más?", "¿Qué viajes salen mañana?", "¿Quién me pagó esta semana?"] as const;
+
+/** Órdenes de ejemplo: la primera choca con otro viaje (muestra alternativas), la segunda está libre. */
+export const ORDENES = ["Agendá un viaje a Bariloche el lunes 14 con la Amarok", "Agendá un viaje a Mendoza el lunes 21 con la Amarok"] as const;
+
+const NO_SE_GUARDO = "Es un prototipo: no se guardó nada.";
+
+function reserva(clave: string, unidad: string, destino: string, sale: string, vuelve: string, extra?: string): Respuesta {
+  return {
+    clave,
+    resumen: [`${unidad[0].toUpperCase()}${unidad.slice(1)} está libre${extra ?? ""}. ¿Te ${unidad.startsWith("el ") ? "lo" : "la"} reservo?`],
+    orden: {
+      detalle: [
+        { etiqueta: "Unidad", valor: unidad.replace(/^(el|la) /, "") },
+        { etiqueta: "Destino", valor: destino },
+        { etiqueta: "Sale", valor: sale },
+        { etiqueta: "Vuelve (aprox.)", valor: vuelve },
+      ],
+      confirmar: `Reservar ${unidad}`,
+      hecho: `Listo: ${unidad} quedó ${unidad.startsWith("el ") ? "reservado" : "reservada"} para ${destino}. El administrativo la ve en el Calendario y completa cliente, autos y precio. ${NO_SE_GUARDO}`,
+    },
+  };
+}
 
 const RESPUESTAS: Record<string, Respuesta> = {
   ambiguo: {
@@ -123,6 +150,36 @@ const RESPUESTAS: Record<string, Respuesta> = {
     clave: "ultimoPago",
     resumen: [`Su último pago fue el 28/11: ${$(720_000)} por transferencia.`, "Suele pagar a los 18 días de la entrega."],
   },
+  ocupada: {
+    clave: "ocupada",
+    resumen: [
+      "La Amarok está ocupada el lunes 14/12: vuelve de Rosario (viaje #12) el martes 15/12.",
+      "Ida y vuelta a Bariloche son unos 4 días. Estas son las opciones libres más cercanas:",
+    ],
+    opciones: ["Reservar la Amarok del jueves 10/12 al domingo 13/12", "Reservar la Amarok del miércoles 16/12 al sábado 19/12", "Reservar el Mosquito 2 del lunes 14/12 al jueves 17/12"],
+  },
+  amarok10: reserva("amarok10", "la Amarok", "Bariloche", "jueves 10/12", "domingo 13/12"),
+  amarok16: reserva("amarok16", "la Amarok", "Bariloche", "miércoles 16/12", "sábado 19/12"),
+  mosquito14: reserva("mosquito14", "el Mosquito 2", "Bariloche", "lunes 14/12", "jueves 17/12", " esos días (es un camión para 9 autos: conviene si se suma carga)"),
+  mendoza: reserva("mendoza", "la Amarok", "Mendoza", "lunes 21/12", "miércoles 23/12", " del 21 al 23/12"),
+  bloqueo: {
+    clave: "bloqueo",
+    resumen: ["El Mosquito 1 está libre el viernes 11/12. ¿Lo bloqueo?"],
+    orden: {
+      detalle: [
+        { etiqueta: "Unidad", valor: "Mosquito 1" },
+        { etiqueta: "Día", valor: "viernes 11/12, todo el día" },
+        { etiqueta: "Motivo", valor: "Sin motivo (lo podés agregar en el Calendario)" },
+      ],
+      confirmar: "Bloquear el Mosquito 1",
+      hecho: `Listo: el Mosquito 1 quedó bloqueado el viernes 11/12. ${NO_SE_GUARDO}`,
+    },
+  },
+  ordenNoSe: {
+    clave: "ordenNoSe",
+    resumen: ["En este prototipo solo sé agendar estos ejemplos.", "En la versión real voy a entender el destino, la fecha y la unidad que me digas."],
+    opciones: [...ORDENES],
+  },
   fueraDeTema: {
     clave: "fueraDeTema",
     resumen: ["Solo puedo responder sobre tus viajes, cobros, gastos y camiones."],
@@ -163,8 +220,8 @@ export function sugerenciasPara(ruta: string): string[] {
   if (ruta.startsWith("/cobros")) return ["¿Quién me pagó esta semana?", "¿Quién me debe más?", "¿Cuánto gané en noviembre?"];
   if (ruta.startsWith("/gastos") || ruta.startsWith("/mantenimiento"))
     return ["¿Cuánto gasté en combustible este mes?", "¿Cuándo le toca el service al Mosquito 2?", "¿Cuánto gané en noviembre?"];
-  if (ruta.startsWith("/viajes") || ruta.startsWith("/calendario")) return ["¿Qué viajes salen mañana?", "¿Está libre la Amarok?", "¿Quién me debe más?"];
-  return [...SUGERENCIAS];
+  if (ruta.startsWith("/viajes") || ruta.startsWith("/calendario")) return [ORDENES[0], "¿Qué viajes salen mañana?", "Bloqueá el Mosquito 1 el viernes"];
+  return [...SUGERENCIAS, ORDENES[0]];
 }
 
 /** Sin tildes, en minúscula y sin signos: para comparar palabras. */
@@ -180,6 +237,14 @@ export function normalizar(texto: string): string {
 
 /** El orden importa: "¿cuánto me falta cobrar?" es deuda, "¿quién me pagó?" es cobros. */
 const REGLAS: [RegExp, string][] = [
+  // Órdenes primero: "agendá un viaje" no es una pregunta sobre viajes.
+  [/\breserva(r|me)?\b.*\bmosquito 2\b/, "mosquito14"],
+  [/\breserva(r|me)?\b.*\b10\b/, "amarok10"],
+  [/\breserva(r|me)?\b.*\b16\b/, "amarok16"],
+  [/\b(agenda|agendar|agendame|reserva|reservar|reservame|programa|programame|anota|anotame)\b.*\bbariloche\b/, "ocupada"],
+  [/\b(agenda|agendar|agendame|reserva|reservar|reservame|programa|programame|anota|anotame)\b.*\bmendoza\b/, "mendoza"],
+  [/\b(agenda|agendar|agendame|reserva|reservar|reservame|programa|programame|anota|anotame)\b/, "ordenNoSe"],
+  [/\b(bloquea|bloquear|bloqueame)\b/, "bloqueo"],
   [/\bperez\b.*\bhnos?\b|\bhermanos\b/, "perezHnos"],
   [/\bperez\b.*\bautos?\b/, "perezAutos"],
   [/\bperez\b/, "ambiguo"],
