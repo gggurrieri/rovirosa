@@ -2,6 +2,8 @@ import { corregir } from "@/lib/asistente-ortografia";
 import { formatearPlata } from "@/lib/formato";
 import type { TonoChip } from "@/components/ui";
 import { hoyEnArgentina, sumarDias } from "@/lib/formato";
+import { enlaceNuevoCliente, esPedidoCliente, interpretarPedidoCliente } from "./asistente-cliente";
+import { MENSAJE_CELULAR } from "./cliente-nuevo";
 import { esOrden, frase, interpretarOrden, textoFecha, UNIDADES, type Orden } from "./asistente-ordenes";
 
 /**
@@ -19,6 +21,10 @@ export type Respuesta = {
   filas?: Fila[];
   /** Acción principal sugerida (en el prototipo no hace nada). */
   accion?: string;
+  /** Datos armados para revisar (por ejemplo, el cliente nuevo). */
+  datos?: { etiqueta: string; valor: string }[];
+  /** Link real a una pantalla de la app (la persona revisa y guarda allá; el asistente no guarda). */
+  enlace?: { texto: string; href: string };
   /** Pregunta de vuelta con opciones, cuando la pregunta es ambigua. */
   opciones?: string[];
   /**
@@ -217,6 +223,7 @@ const RESPUESTAS: Record<string, Respuesta> = {
  */
 const SIN_ASISTENTE = [
   /^\/viajes\/nuevo$/,
+  /^\/clientes\/nuevo$/,
   /^\/viajes\/[^/]+\/(editar|entregar)$/,
   /^\/cobros\/(nuevo|usar)$/,
   /^\/cobros\/pagos\//,
@@ -313,6 +320,43 @@ function responderOrden(o: Orden, hoy: string): Respuesta {
   return reserva("reserva", o.unidad, o.destino, o.fecha, sumarDias(o.fecha, o.dias - 1));
 }
 
+const EJEMPLO_CLIENTE = "Creá un cliente Tiberio con celular 11 6455-2139";
+
+/** «Creá un cliente…»: arma los datos y el link a «Nuevo cliente»; si falta algo, lo pide. */
+function responderCliente(pregunta: string): Respuesta {
+  const { nombre, numeroEscrito, celular } = interpretarPedidoCliente(pregunta);
+  if (!nombre) {
+    return {
+      clave: "clienteNombre",
+      resumen: ["¿Cómo se llama el cliente nuevo?", `Escribime el nombre y su WhatsApp, por ejemplo: «${EJEMPLO_CLIENTE}».`],
+      enlace: { texto: "Cargarlo a mano", href: enlaceNuevoCliente("") },
+    };
+  }
+  if (!celular) {
+    return {
+      clave: "clienteWhatsApp",
+      resumen: [`¿Cuál es el WhatsApp de ${nombre}?`, `Escribilo con la característica, por ejemplo: «Creá un cliente ${nombre} con celular 11 5555-1234».`],
+      enlace: { texto: "Cargarlo sin WhatsApp", href: enlaceNuevoCliente(nombre) },
+    };
+  }
+  if ("error" in celular) {
+    return {
+      clave: "clienteWhatsApp",
+      resumen: [`No entendí bien el número ${numeroEscrito}.`, MENSAJE_CELULAR[celular.error]],
+      enlace: { texto: "Revisarlo en «Nuevo cliente»", href: enlaceNuevoCliente(nombre, numeroEscrito) },
+    };
+  }
+  return {
+    clave: "clienteNuevo",
+    resumen: ["Te armé el cliente nuevo.", "Revisalo y guardalo vos: hasta entonces no se guarda nada. Si ya existe uno con ese nombre, te aviso ahí."],
+    datos: [
+      { etiqueta: "Nombre", valor: nombre },
+      { etiqueta: "WhatsApp", valor: celular.vista },
+    ],
+    enlace: { texto: "Revisar y guardar", href: enlaceNuevoCliente(nombre, celular.vista) },
+  };
+}
+
 /** Elige la respuesta de ejemplo para lo que escribió o dictó el dueño. `hoy` es "AAAA-MM-DD". */
 export function responder(pregunta: string, hoy: string = hoyEnArgentina()): Respuesta {
   const tal = normalizar(pregunta);
@@ -320,6 +364,7 @@ export function responder(pregunta: string, hoy: string = hoyEnArgentina()): Res
   if (ALTERNATIVAS[tal]) return RESPUESTAS[ALTERNATIVAS[tal]];
   if (tal === normalizar(ORDENES[0])) return RESPUESTAS.ocupada; // el ejemplo sugerido, en cualquier fecha
   const texto = corregir(tal); // "chofores" → "choferes"
+  if (esPedidoCliente(tal) || esPedidoCliente(texto)) return responderCliente(pregunta);
   if (/\b(bloquea|bloquear|bloqueame)\b/.test(texto)) return RESPUESTAS.bloqueo;
   if (esOrden(texto, pregunta, hoy)) return responderOrden(interpretarOrden(texto, hoy), hoy);
   for (const [regla, clave] of REGLAS) {

@@ -366,6 +366,15 @@ http.createServer(async (req, res) => {
     const m = /^\/rest\/v1\/([a-z_]+)$/.exec(url.pathname);
     if (m) {
       const sub = leerToken(req)?.sub;
+      // Alta de una fila (como PostgREST): insert con RLS y, si pide `select`, devuelve esas columnas.
+      if (req.method === "POST") {
+        const fila = await cuerpo(req);
+        const cols = Object.keys(fila).filter((k) => /^[a-z_]+$/.test(k));
+        const devolver = (url.searchParams.get("select") ?? "id").split(",").filter((k) => /^[a-z_]+$/.test(k));
+        const sql = `insert into public.${m[1]} (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")}) returning ${devolver.join(", ")}`;
+        const filas = await comoUsuario(sub, async (c) => (await c.query(sql, cols.map((k) => fila[k]))).rows);
+        return (req.headers.accept ?? "").includes("vnd.pgrst.object") ? enviar(201, filas[0]) : enviar(201, filas);
+      }
       const { sql, valores } = traducir(m[1], url.searchParams);
       const filas = await comoUsuario(sub, async (c) => (await c.query(sql, valores)).rows);
       const rango = { "content-range": `0-${Math.max(filas.length - 1, 0)}/${filas.length}` };

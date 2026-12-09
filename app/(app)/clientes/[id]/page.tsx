@@ -23,7 +23,7 @@ const COBRO: Record<string, string> = { pendiente: "Pendiente", parcial: "Parcia
 export default async function FichaCliente({ params, searchParams }: PageProps<"/clientes/[id]">) {
   await exigirApp();
   const { id } = await params;
-  const { guardado } = await searchParams;
+  const { guardado, creado } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
   const [ficha, cobranza] = await Promise.all([obtenerFichaCliente(id), obtenerCobranzaCliente(id)]);
   if (!ficha) notFound();
@@ -35,6 +35,11 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
       <Link href="/clientes" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Clientes
       </Link>
+      {creado && (
+        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-medium text-emerald-900">
+          ✅ Cliente creado. Ya lo podés elegir al cargar un viaje.
+        </p>
+      )}
       {guardado && (
         <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-medium text-emerald-900">
           ✅ Datos del cliente guardados.

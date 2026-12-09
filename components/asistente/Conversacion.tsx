@@ -313,6 +313,23 @@ function RespuestaVista({
         </div>
       )}
 
+      {r.datos && (
+        <dl className="flex flex-col divide-y divide-borde rounded-control border border-borde">
+          {r.datos.map((d) => (
+            <div key={d.etiqueta} className="flex flex-wrap justify-between gap-x-3 px-3 py-2">
+              <dt className="text-base text-tinta-2">{d.etiqueta}</dt>
+              <dd className="text-base font-semibold break-words">{d.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {r.enlace && (
+        <Boton href={r.enlace.href} ancho>
+          {r.enlace.texto}
+        </Boton>
+      )}
+
       {r.accion && (
         <Boton ancho onClick={() => enPrototipo(r.accion!)}>
           {r.accion}

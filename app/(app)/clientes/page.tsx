@@ -2,6 +2,7 @@ import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Montos } from "@/components/Montos";
+import { Boton } from "@/components/ui";
 import { obtenerClientesResumen } from "@/lib/datos-clientes";
 import { formatearFecha } from "@/lib/formato";
 import { haceCuanto, posiblesDuplicados } from "@/lib/recordatorio";
@@ -28,9 +29,14 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">
-        Clientes <span className="text-base font-normal text-slate-600">({clientes.length})</span>
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">
+          Clientes <span className="text-base font-normal text-slate-600">({clientes.length})</span>
+        </h1>
+        <Boton href="/clientes/nuevo" tamano="compacto">
+          + Nuevo cliente
+        </Boton>
+      </div>
 
       <form className="flex flex-col gap-3 lg:flex-row lg:items-center" action="/clientes">
         <input

@@ -82,7 +82,7 @@ export function haceCuanto(iso: string, ahora: Date = new Date()): string {
   return `hace ${dias} días`;
 }
 
-const normalizarNombre = (t: string) =>
+export const normalizarNombre = (t: string) =>
   sinAclaracion(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Ids de clientes que tienen otro con el mismo nombre (sin tildes, mayúsculas ni aclaraciones). */
