@@ -15,7 +15,13 @@ const SEGURIDAD = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
+// Versión de esta publicación: el commit en Netlify (COMMIT_REF) o la hora de la compilación en
+// local. Queda escrita en el JS del navegador y en el servidor: si el celular quedó con la app
+// abierta de antes, /api/version responde otra y se ofrece actualizar (AvisoVersionNueva).
+const VERSION = process.env.COMMIT_REF ?? `local-${Date.now()}`;
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_VERSION: VERSION },
   async headers() {
     // Links con token secreto (chofer, constancia y recibo): el token no viaja a ningún otro sitio.
     const sinReferer = [{ key: "Referrer-Policy", value: "no-referrer" }];
