@@ -34,9 +34,8 @@
   --color-borde-campo: #64748b;
   --color-superficie: #ffffff;
   --color-fondo: #f1f5f9;
-  /* Chat del asistente (como WhatsApp): fondo del chat y burbuja propia */
-  --color-chat: #e8eef4;
-  --color-burbuja-yo: #d4ebfa;
+  /* Chat del asistente: globo de lo que escribe la persona */
+  --color-burbuja-yo: #eef1f5;
 
   /* Radios y sombras */
   --radius-control: 0.75rem;

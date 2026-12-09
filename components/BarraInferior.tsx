@@ -31,12 +31,20 @@ export function useEscribiendo() {
       clearTimeout(espera);
       espera = setTimeout(() => setEscribiendo(abreTeclado(document.activeElement)), 400);
     };
+    // Safari no siempre avisa que se dejó de escribir (un campo que se escondió con el foco
+    // adentro no dispara "focusout"). Al cerrarse el teclado cambia el área visible, y al tocar la
+    // pantalla: se vuelve a revisar, así la barra no queda escondida para siempre.
+    const vv = window.visualViewport;
     document.addEventListener("focusin", entra);
     document.addEventListener("focusout", sale);
+    document.addEventListener("pointerdown", sale);
+    vv?.addEventListener("resize", sale);
     return () => {
       clearTimeout(espera);
       document.removeEventListener("focusin", entra);
       document.removeEventListener("focusout", sale);
+      document.removeEventListener("pointerdown", sale);
+      vv?.removeEventListener("resize", sale);
     };
   }, []);
   return escribiendo;
