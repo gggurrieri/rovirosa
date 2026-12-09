@@ -1,4 +1,6 @@
 import { exigirApp } from "@/lib/guardia";
+import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
+import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { armarFila, estadoDelDia, NOMBRE_MOTIVO, rangoCalendario, type Vista } from "@/lib/calendario";
@@ -19,7 +21,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
   const desdePedido = typeof sp.desde === "string" && FECHA.test(sp.desde) ? sp.desde : hoy;
   const dia = typeof sp.dia === "string" && FECHA.test(sp.dia) ? sp.dia : hoy;
   const rango = rangoCalendario(vista, desdePedido);
-  const [agenda, delDia] = await Promise.all([obtenerAgenda(rango.desde, rango.hasta), obtenerAgenda(dia, dia)]);
+  const [agenda, delDia, soporte] = await Promise.all([obtenerAgenda(rango.desde, rango.hasta), obtenerAgenda(dia, dia), soyAdminPlataforma()]);
 
   const choques = agenda.unidades.flatMap((u) =>
     armarFila(u.id, rango.dias, agenda.viajes, agenda.bloqueos).choques.map((c) => ({ unidad: u.nombre, ...c })),
@@ -33,6 +35,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
         <span className="lg:hidden">¿Quién está libre?</span>
         <span className="hidden lg:inline">Calendario</span>
       </h1>
+      {soporte && <PedidosAsistente compacto />}
       {sp.bloqueo && (
         <p role="status" className={`rounded-xl px-4 py-3 text-base font-medium ${choquesBloqueo.length ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-900"}`}>
           {choquesBloqueo.length

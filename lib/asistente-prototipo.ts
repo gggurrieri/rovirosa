@@ -25,7 +25,13 @@ export type Respuesta = {
    * Orden lista para confirmar: el asistente nunca guarda solo. Opción A de la propuesta: al
    * confirmar se reserva la unidad (bloqueo del calendario) y el administrativo completa el viaje.
    */
-  orden?: { detalle: { etiqueta: string; valor: string }[]; confirmar: string; hecho: string };
+  orden?: {
+    detalle: { etiqueta: string; valor: string }[];
+    confirmar: string;
+    hecho: string;
+    /** Solo las reservas: lo que queda como "Falta completar" en Viajes. */
+    pedido?: { unidad: string; destino: string; sale: string; vuelve: string };
+  };
 };
 
 const $ = (pesos: number) => formatearPlata(pesos * 100);
@@ -38,18 +44,21 @@ export const ORDENES = ["Agendá un viaje a Bariloche el lunes 14 con la Amarok"
 const NO_SE_GUARDO = "Es un prototipo: no se guardó nada.";
 
 function reserva(clave: string, unidad: string, destino: string, sale: string, vuelve: string, extra?: string): Respuesta {
+  const dias = Math.round((Date.parse(vuelve) - Date.parse(sale)) / 86_400_000) + 1;
+  const nombre = unidad.replace(/^(el|la) /, "");
   return {
     clave,
     resumen: [`${unidad[0].toUpperCase()}${unidad.slice(1)} está libre${extra ?? ""}. ¿Te ${unidad.startsWith("el ") ? "lo" : "la"} reservo?`],
     orden: {
       detalle: [
-        { etiqueta: "Unidad", valor: unidad.replace(/^(el|la) /, "") },
+        { etiqueta: "Unidad", valor: nombre },
         { etiqueta: "Destino", valor: destino },
-        { etiqueta: "Sale", valor: sale },
-        { etiqueta: "Vuelve (aprox.)", valor: vuelve },
+        { etiqueta: "Sale", valor: textoFecha(sale) },
+        { etiqueta: "Vuelve (aprox.)", valor: dias > 1 ? `${textoFecha(vuelve)} (${dias} días)` : `${textoFecha(vuelve)} (en el día)` },
       ],
       confirmar: `Reservar ${unidad}`,
-      hecho: `Listo: ${unidad} quedó ${unidad.startsWith("el ") ? "reservado" : "reservada"} para ${destino}. El administrativo la ve en el Calendario y completa cliente, autos y precio. ${NO_SE_GUARDO}`,
+      hecho: `Listo: ${unidad} quedó ${unidad.startsWith("el ") ? "reservado" : "reservada"} para ${destino}. Lo vas a ver en Viajes como «Falta completar»: ahí se cargan cliente, autos y precio. Es un prototipo: queda solo en este celular hasta que cierres la app.`,
+      pedido: { unidad: nombre, destino, sale, vuelve },
     },
   };
 }
@@ -174,9 +183,9 @@ const RESPUESTAS: Record<string, Respuesta> = {
     ],
     opciones: ["Reservar la Amarok del jueves 10/12 al domingo 13/12", "Reservar la Amarok del miércoles 16/12 al sábado 19/12", "Reservar el Mosquito 2 del lunes 14/12 al jueves 17/12"],
   },
-  amarok10: reserva("amarok10", "la Amarok", "Bariloche", "jueves 10/12", "domingo 13/12"),
-  amarok16: reserva("amarok16", "la Amarok", "Bariloche", "miércoles 16/12", "sábado 19/12"),
-  mosquito14: reserva("mosquito14", "el Mosquito 2", "Bariloche", "lunes 14/12", "jueves 17/12", " esos días (es un camión para 9 autos: conviene si se suma carga)"),
+  amarok10: reserva("amarok10", "la Amarok", "Bariloche", "2026-12-10", "2026-12-13"),
+  amarok16: reserva("amarok16", "la Amarok", "Bariloche", "2026-12-16", "2026-12-19"),
+  mosquito14: reserva("mosquito14", "el Mosquito 2", "Bariloche", "2026-12-14", "2026-12-17", " esos días (es un camión para 9 autos: conviene si se suma carga)"),
   bloqueo: {
     clave: "bloqueo",
     resumen: ["El Mosquito 1 está libre el viernes 11/12. ¿Lo bloqueo?"],
@@ -301,8 +310,7 @@ function responderOrden(o: Orden, hoy: string): Respuesta {
   }
   // Ejemplo armado para mostrar las alternativas: la Amarok está ocupada el lunes 14/12.
   if (o.destino === "Bariloche" && o.unidad === "la Amarok" && o.fecha.endsWith("-12-14")) return RESPUESTAS.ocupada;
-  const vuelve = sumarDias(o.fecha, o.dias - 1);
-  return reserva("reserva", o.unidad, o.destino, textoFecha(o.fecha), o.dias > 1 ? `${textoFecha(vuelve)} (${o.dias} días)` : `${textoFecha(vuelve)} (en el día)`);
+  return reserva("reserva", o.unidad, o.destino, o.fecha, sumarDias(o.fecha, o.dias - 1));
 }
 
 /** Elige la respuesta de ejemplo para lo que escribió o dictó el dueño. `hoy` es "AAAA-MM-DD". */

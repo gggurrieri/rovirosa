@@ -111,7 +111,7 @@ const VOZ_FALSA = () => {
   await page.screenshot({ path: `${c.CAPTURAS}/asistente-orden-375.png` });
   await panel.getByRole("button", { name: "Reservar la Amarok", exact: true }).click();
   t = await panel.getByRole("region", { name: "Respuesta" }).last().innerText();
-  c.ok(t.includes("Listo: la Amarok quedó reservada para Bariloche") && t.includes("no se guardó nada"), "Orden: al confirmar avisa que es un prototipo");
+  c.ok(t.includes("Listo: la Amarok quedó reservada para Bariloche") && t.includes("Falta completar"), "Orden: al confirmar avisa que es un prototipo");
 
   // 4b2. Teclado del iPhone: el área visible se achica y se corre; el panel la sigue
   await page.evaluate(() => {
@@ -142,6 +142,35 @@ const VOZ_FALSA = () => {
   c.ok(!(await panel.isVisible()), "Tocar afuera cierra el panel");
   c.ok(await page.locator("[data-barra-inferior]").isVisible(), "Al cerrar con el campo enfocado, vuelve la barra de abajo");
   c.ok(await icono.isVisible(), "Al cerrar con el campo enfocado, vuelve el ícono");
+
+  // 4d. Lo reservado queda en Viajes, Inicio y Calendario como "Falta completar" (solo en el navegador)
+  const pedidos = page.getByRole("region", { name: "Pedidos del asistente" });
+  await page.goto(`${c.APP}/viajes`);
+  await c.texto(page);
+  t = await pedidos.innerText();
+  c.ok(t.includes("Amarok → Bariloche") && /Falta completar|Ya salió/.test(t) && t.includes("Falta: cliente, autos y precio"), "Viajes: muestra lo reservado con el asistente para completar");
+  c.ok(await c.sinScrollHorizontal(page), "Viajes con el pedido sin scroll horizontal a 375 px");
+  await page.screenshot({ path: `${c.CAPTURAS}/asistente-pedido-viajes-375.png` });
+  await page.goto(`${c.APP}/`);
+  await c.texto(page);
+  c.ok((await pedidos.innerText()).includes("Amarok → Bariloche"), "Inicio: muestra el pedido para completar");
+  await page.goto(`${c.APP}/calendario`);
+  await c.texto(page);
+  c.ok((await pedidos.innerText()).includes("Amarok → Bariloche"), "Calendario: muestra el pedido para completar");
+  await page.goto(`${c.APP}/viajes`);
+  await c.texto(page);
+  await pedidos.getByRole("link", { name: "Completar viaje" }).click();
+  await page.waitForURL(/\/viajes\/nuevo\?/);
+  await c.texto(page);
+  t = await page.innerText("main");
+  const valores = await page.locator("main input:not([type=hidden])").evaluateAll((els) => els.map((e) => e.value));
+  c.ok(t.includes("Pedido por el asistente"), "Completar: avisa que viene del asistente");
+  c.ok(valores.includes("Bariloche") && valores.includes("2026-12-16") && valores.includes("2026-12-19"), `Completar: destino y fechas ya cargados (${valores.filter(Boolean).slice(0, 6).join(", ")})`);
+  await page.goto(`${c.APP}/viajes`);
+  await c.texto(page);
+  await pedidos.getByRole("button", { name: /Descartar el pedido/ }).click();
+  await page.waitForTimeout(100);
+  c.ok((await pedidos.count()) === 0, "Descartar saca el pedido de Viajes");
 
   // 5. No aparece en formularios
   await page.goto(`${c.APP}/viajes/nuevo`);

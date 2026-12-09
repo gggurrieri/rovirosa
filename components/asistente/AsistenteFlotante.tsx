@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEscribiendo } from "@/components/BarraInferior";
+import { borrarPedidos } from "@/lib/asistente-pedidos";
 import { muestraAsistente, sugerenciasPara } from "@/lib/asistente-prototipo";
 import { Conversacion } from "./Conversacion";
 
@@ -98,6 +99,7 @@ export function AsistenteFlotante() {
       if (document.documentElement.dataset.bloqueado === "1") {
         setAbiertoEn(null);
         setVuelta((v) => v + 1);
+        borrarPedidos(); // lo reservado en el prototipo tampoco queda a la vista
       }
     });
     observador.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bloqueado"] });

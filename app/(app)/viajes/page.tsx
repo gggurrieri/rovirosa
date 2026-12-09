@@ -1,4 +1,6 @@
 import { exigirApp } from "@/lib/guardia";
+import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
+import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Boton, EstadoVacio } from "@/components/ui";
@@ -28,7 +30,7 @@ const COLOR_COBRO: Record<FilaGrilla["cobro"], string> = {
 export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
   await exigirApp();
   const filtros = filtrosDesdeURL(await searchParams);
-  const [resultado, opciones] = await Promise.all([buscarViajes(filtros, POR_PAGINA), opcionesFiltros()]);
+  const [resultado, opciones, soporte] = await Promise.all([buscarViajes(filtros, POR_PAGINA), opcionesFiltros(), soyAdminPlataforma()]);
   const { total, totales, filas } = resultado;
   const qs = filtrosAURL(filtros);
   const hayFiltros = filtrosAURL(filtros, { orden: "fecha_salida", dir: "desc", pagina: 1 }) !== "";
@@ -61,6 +63,9 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
           </Link>
         </div>
       </div>
+
+      {/* Prototipo del asistente: lo que el dueño reservó y falta completar (solo soporte). */}
+      {soporte && <PedidosAsistente />}
 
       <FiltrosViajes key={qs} filtros={filtros} unidades={opciones.unidades} clientes={opciones.clientes} />
 

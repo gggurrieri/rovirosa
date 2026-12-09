@@ -1,4 +1,6 @@
 import { exigirApp } from "@/lib/guardia";
+import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
+import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import Link from "next/link";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { ListaParaLlamar, ListaParaReclamar, TituloSeccion } from "@/components/Cobranza";
@@ -40,7 +42,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const mes: Mes = pedido && !esMesFuturo(pedido, hoy) ? pedido : mesDe(hoy);
   const mesTexto = pedido ? mesATexto(mes) : null;
 
-  const { perfil } = await obtenerSesion();
+  const [{ perfil }, soporte] = await Promise.all([obtenerSesion(), soyAdminPlataforma()]);
   const esDueno = perfil?.rol === "dueno";
   const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant] = await Promise.all([
     obtenerResultados(mes),
@@ -69,6 +71,12 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       <div className="empty:hidden lg:col-span-2">
         <AvisoAccion sp={sp} mes={mesTexto} />
       </div>
+      {/* Prototipo del asistente: lo que el dueño reservó y falta completar (solo soporte). */}
+      {soporte && (
+        <div className="empty:hidden lg:col-span-2">
+          <PedidosAsistente compacto />
+        </div>
+      )}
 
       {/* Celular: una sola columna en este orden (order-*), con "contents" las dos columnas se
           mezclan: 1) lo que se debe, 2) atrasados y en curso (empezar o terminar un viaje sin
