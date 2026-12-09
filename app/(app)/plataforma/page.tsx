@@ -128,6 +128,9 @@ function TarjetaEmpresa({ e, elegida }: { e: EmpresaResumida; elegida: boolean }
 
 function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas: string[] }) {
   const nombres = semanas.map(nombreSemana);
+  const sinCarga = e.semanas.every((s) => s.viajes + s.autos + s.cobros + s.recordatorios === 0);
+  // En una empresa de prueba lo recuperado no es plata real: no se destaca.
+  const prueba = e.semaforo === "prueba";
   return (
     <section aria-label={`Detalle de ${e.nombre}`} className="flex flex-col gap-4">
       <h2 className="text-xl font-bold break-words">{e.nombre}</h2>
@@ -147,7 +150,7 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
       </div>
 
       <section aria-label="Resumen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Dato titulo="Recuperado este mes" nota="Cobrado de autos que ya estaban vencidos" destacado>
+        <Dato titulo="Recuperado este mes" nota="Cobrado de autos que ya estaban vencidos" destacado={!prueba}>
           <Plata m={e.recuperadoMes} />
         </Dato>
         <Dato titulo="Recuperado en total" nota="Todo lo cobrado de autos que ya estaban vencidos">
@@ -214,41 +217,47 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
       <Tarjeta relleno="amplio">
         <h3 className="text-lg font-semibold">Carga por semana</h3>
         <p className="mb-3 text-sm text-tinta-3">Viajes y cobros que cargó la empresa en la app cada semana (de lunes a domingo). No cuenta lo que cargó soporte.</p>
-        <Columnas
-          categorias={nombres}
-          series={[
-            { nombre: "Viajes", color: AZUL, valores: e.semanas.map((s) => s.viajes) },
-            { nombre: "Cobros", color: NARANJA, valores: e.semanas.map((s) => s.cobros) },
-          ]}
-          formatoEje={(n) => String(n)}
-          formatoValor={(n) => String(n)}
-          etiqueta="Viajes y cobros cargados por semana, últimas 8 semanas"
-          cadaEtiqueta={2}
-        />
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-left text-sm tabular-nums">
-            <thead className="text-tinta-3">
-              <tr>
-                <th className="py-1 pr-3 font-medium">Semana del</th>
-                <th className="py-1 pr-3 text-right font-medium">Viajes</th>
-                <th className="hidden py-1 pr-3 text-right font-medium sm:table-cell">Autos</th>
-                <th className="py-1 pr-3 text-right font-medium">Cobros</th>
-                <th className="py-1 text-right font-medium">Recordatorios</th>
-              </tr>
-            </thead>
-            <tbody>
-              {e.semanas.map((s, i) => (
-                <tr key={semanas[i]} className="border-t border-borde">
-                  <td className="py-1 pr-3">{nombres[i]}</td>
-                  <td className="py-1 pr-3 text-right">{s.viajes}</td>
-                  <td className="hidden py-1 pr-3 text-right sm:table-cell">{s.autos}</td>
-                  <td className="py-1 pr-3 text-right">{s.cobros}</td>
-                  <td className="py-1 text-right">{s.recordatorios}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {sinCarga ? (
+          <p className="text-base text-tinta-2">Todavía no cargó viajes, cobros ni recordatorios en las últimas 8 semanas.</p>
+        ) : (
+          <>
+            <Columnas
+              categorias={nombres}
+              series={[
+                { nombre: "Viajes", color: AZUL, valores: e.semanas.map((s) => s.viajes) },
+                { nombre: "Cobros", color: NARANJA, valores: e.semanas.map((s) => s.cobros) },
+              ]}
+              formatoEje={(n) => String(n)}
+              formatoValor={(n) => String(n)}
+              etiqueta="Viajes y cobros cargados por semana, últimas 8 semanas"
+              cadaEtiqueta={2}
+            />
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-sm tabular-nums">
+                <thead className="text-tinta-3">
+                  <tr>
+                    <th className="py-1 pr-3 font-medium">Semana del</th>
+                    <th className="py-1 pr-3 text-right font-medium">Viajes</th>
+                    <th className="hidden py-1 pr-3 text-right font-medium sm:table-cell">Autos</th>
+                    <th className="py-1 pr-3 text-right font-medium">Cobros</th>
+                    <th className="py-1 text-right font-medium">Recordatorios</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {e.semanas.map((s, i) => (
+                    <tr key={semanas[i]} className="border-t border-borde">
+                      <td className="py-1 pr-3">{nombres[i]}</td>
+                      <td className="py-1 pr-3 text-right">{s.viajes}</td>
+                      <td className="hidden py-1 pr-3 text-right sm:table-cell">{s.autos}</td>
+                      <td className="py-1 pr-3 text-right">{s.cobros}</td>
+                      <td className="py-1 text-right">{s.recordatorios}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </Tarjeta>
 
       <p className="text-sm text-tinta-3">
