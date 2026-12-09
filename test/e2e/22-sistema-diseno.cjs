@@ -31,11 +31,32 @@ const chicos = (page) =>
     c.ok(page.errores.length === 0, `Sin errores de JavaScript ${page.errores.join(" ")}`);
     await page.context().close();
   }
+  // Inicio de una empresa recién creada (sin viajes, clientes ni cobros): los vacíos con su link
+  // a "Cargá un viaje" también se tocan cómodos. Antes fallaba solo en la CI, según los datos.
+  const vacia = await c.nuevaPagina(navegador);
+  await c.entrar(vacia, "otra@demo.com");
+  for (const ruta of ["/", "/clientes", "/viajes", "/cobros"]) {
+    await vacia.goto(`${c.APP}${ruta}`);
+    await c.texto(vacia);
+    const problemas = await chicos(vacia);
+    if (ruta === "/") await vacia.screenshot({ path: `${c.CAPTURAS}/inicio-vacio-375.png`, fullPage: true });
+    c.ok(problemas.length === 0, `Empresa vacía ${ruta}: todo lo tocable mide 44 px o más a 375 px ${problemas.join(", ")}`);
+  }
+  c.ok(vacia.errores.length === 0, `Sin errores de JavaScript ${vacia.errores.join(" ")}`);
+  await vacia.context().close();
+
+  // Con un viaje que sale hoy, además de los de la demo: Inicio con todos los bloques llenos
+  c.sql(`set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+    select public.crear_viaje(gen_random_uuid(), '${c.hoyAR}', null, 'Buenos Aires', 'Pinamar', null, 'ARS',
+      (select id from public.unidades where nombre = 'Camioneta'), null, null,
+      jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'),
+        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600'), 'precio_centavos', 100000)))`);
+
   // Pantallas de Rodrigo en el celular: nada tocable de menos de 44 px
   const V12 = c.sql("select id from public.viajes where numero = 12");
   const cel = await c.nuevaPagina(navegador);
   await c.entrar(cel, "dueno@demo.com");
-  for (const ruta of ["/", `/viajes/${V12}`, `/viajes/${V12}/entregar`, "/cobros", "/mas"]) {
+  for (const ruta of ["/", `/viajes/${V12}`, `/viajes/${V12}/entregar`, "/cobros", "/mas", "/clientes", "/clientes/nuevo"]) {
     await cel.goto(`${c.APP}${ruta}`);
     await c.texto(cel);
     const problemas = await chicos(cel);
