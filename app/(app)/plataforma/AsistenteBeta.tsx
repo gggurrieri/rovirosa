@@ -2,7 +2,7 @@ import { Aviso, Boton, Chip, Tarjeta } from "@/components/ui";
 import { temaDe } from "@/lib/asistente-medicion";
 import type { PreguntasBeta } from "@/lib/datos-plataforma";
 import { formatearFecha } from "@/lib/formato";
-import { cambiarAsistenteBeta } from "./acciones";
+import { cambiarFuncion } from "./acciones";
 
 const hora = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
@@ -23,8 +23,9 @@ export function AsistenteBeta({ empresa, nombre, p }: { empresa: string; nombre:
                 : "Apagado: nadie de la empresa ve el asistente."}
             </p>
           </div>
-          <form action={cambiarAsistenteBeta}>
+          <form action={cambiarFuncion}>
             <input type="hidden" name="empresa" value={empresa} />
+            <input type="hidden" name="funcion" value="asistente_beta" />
             <input type="hidden" name="activo" value={p.activo ? "no" : "si"} />
             <Boton type="submit" variante={p.activo ? "secundario" : "principal"} tamano="compacto" aria-label={`${p.activo ? "Apagar" : "Prender"} el asistente beta de ${nombre}`}>
               {p.activo ? "Apagar" : "Prender"}

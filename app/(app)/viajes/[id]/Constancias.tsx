@@ -23,12 +23,18 @@ type Constancia = {
 
 /** Entregas con firma: entregar desde la app, link para el chofer y constancias para mandar al cliente. */
 export async function Constancias({
+  activa,
+  conLink,
   viajeId,
   estado,
   empresa,
   hayPendientes,
   vehiculos,
 }: {
+  /** Entrega con firma prendida para la empresa (si no, solo se ven las constancias que ya hay). */
+  activa: boolean;
+  /** El link del chofer sirve si entrega con firma o carga gastos. */
+  conLink: boolean;
   viajeId: string;
   estado: string;
   empresa: string;
@@ -56,21 +62,18 @@ export async function Constancias({
   const base = await urlBase();
   const hoy = hoyEnArgentina();
   const abierto = estado !== "cerrado" && estado !== "cancelado";
-  if (!abierto && constancias.length === 0) return null;
+  const conLinkAhora = abierto && conLink && (hayPendientes || !activa);
+  if (constancias.length === 0 && !(abierto && activa) && !conLinkAhora) return null;
 
   return (
     <section
       aria-label="Entregas con firma"
       className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm"
     >
-      <h2 className="text-lg font-semibold">Entregas con firma</h2>
-      {abierto && hayPendientes && (
-        <LinkChofer viajeId={viajeId} />
-      )}
+      <h2 className="text-lg font-semibold">{activa || constancias.length > 0 ? "Entregas con firma" : "Link del chofer"}</h2>
+      {conLinkAhora && <LinkChofer viajeId={viajeId} />}
       {constancias.length === 0 ? (
-        <p className="text-base text-slate-600">
-          Todavía no hay constancias. Cada entrega con firma genera una, en PDF.
-        </p>
+        activa && <p className="text-base text-slate-600">Todavía no hay constancias. Cada entrega con firma genera una, en PDF.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-slate-100">
           {constancias.map((c) => {

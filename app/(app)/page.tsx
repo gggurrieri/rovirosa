@@ -2,6 +2,7 @@ import { exigirApp } from "@/lib/guardia";
 import { InicioNuevo } from "./InicioNuevo";
 import { type Alerta, alertasRepetidas } from "@/lib/combustible";
 import { obtenerItemsSaldo, obtenerSesion, puedeVerOperacion } from "@/lib/datos";
+import { misFunciones } from "@/lib/datos-funciones";
 import { modoAsistente } from "@/lib/datos-plataforma";
 import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { avisosDeMantenimiento } from "@/lib/datos-mantenimiento";
@@ -21,7 +22,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const mes: Mes = pedido && !esMesFuturo(pedido, hoy) ? pedido : mesDe(hoy);
   const mesTexto = pedido ? mesATexto(mes) : null;
 
-  const [{ perfil }, modo] = await Promise.all([obtenerSesion(), modoAsistente()]);
+  const [{ perfil }, modo, funciones] = await Promise.all([obtenerSesion(), modoAsistente(), misFunciones()]);
   const esDueno = perfil?.rol === "dueno";
   const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant] = await Promise.all([
     obtenerResultados(mes),
@@ -29,14 +30,15 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     obtenerViajesHoy(hoy),
     obtenerCobranza(),
     // Combustible de más en 2 viajes seguidos (últimos 90 días): solo para el dueño
-    esDueno
+    esDueno && funciones.has("combustible")
       ? Promise.all([combustibleDeViajes({ desde: sumarDias(hoy, -90), hasta: hoy }), umbralesCombustible()]).then(([v, u]) => alertasRepetidas(v, u))
       : Promise.resolve([] as Alerta[]),
     // Mantenimiento vencido o por vencer: solo para el dueño
-    esDueno ? avisosDeMantenimiento(hoy) : Promise.resolve([] as AvisoMantenimiento[]),
+    esDueno && funciones.has("mantenimiento") ? avisosDeMantenimiento(hoy) : Promise.resolve([] as AvisoMantenimiento[]),
   ]);
   // Cobranza escalonada: los recordatorios que tocan hoy (los 3 más atrasados) y las llamadas del dueño.
-  const { recordar, llamar } = agruparPendientes(cobranza);
+  // Con los recordatorios apagados para la empresa, Inicio no los pide.
+  const { recordar, llamar } = funciones.has("recordatorios") ? agruparPendientes(cobranza) : { recordar: [], llamar: [] };
   const { porCobrar, vencido } = resumenCobros(items);
   const { atrasados, enCurso, proximos } = clasificarViajesHoy(viajes, hoy);
 
@@ -60,6 +62,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       // Igual que el ícono flotante del layout: prototipo (soporte) o beta (dueño con la beta prendida).
       asistente={puedeVerOperacion(perfil) ? modo : null}
       rol={perfil?.rol}
+      conFirma={funciones.has("constancia")}
     />
   );
 }

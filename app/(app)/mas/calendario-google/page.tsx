@@ -1,3 +1,4 @@
+import { exigirFuncion } from "@/lib/datos-funciones";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Calendario en Google · TrakRoad" };
 
 export default async function CalendarioGoogle({ searchParams }: PageProps<"/mas/calendario-google">) {
   await exigirApp();
+  await exigirFuncion("calendario_google");
   const { perfil } = await obtenerSesion();
   const volver = (
     <Link href="/mas" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">

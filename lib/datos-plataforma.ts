@@ -5,6 +5,7 @@ import { cache } from "react";
 import { aCentavos, fallo } from "./datos";
 import type { AdopcionCruda, Montos } from "./plataforma";
 import type { ResumenAsistenteCrudo } from "./asistente-medicion";
+import type { FuncionesPlataforma } from "./funciones";
 import type { SaludCruda } from "./salud";
 import { crearClienteServidor } from "./supabase/server";
 
@@ -96,4 +97,11 @@ export async function obtenerAsistente(): Promise<ResumenAsistenteCrudo | null> 
     por_via: Object.fromEntries(Object.entries(d.por_via).map(([k, v]) => [k, n(v)])),
     por_ruta: d.por_ruta.map((r) => ({ ruta: r.ruta, n: n(r.n) })),
   };
+}
+
+/** Catálogo de funcionalidades, estado por empresa y últimos cambios (solo soporte con Face ID; si no, null). */
+export async function obtenerFunciones(): Promise<FuncionesPlataforma | null> {
+  const { data, error } = await (await crearClienteServidor()).rpc("funciones_plataforma");
+  if (error) fallo("las funcionalidades", error);
+  return (data as FuncionesPlataforma | null) ?? null;
 }

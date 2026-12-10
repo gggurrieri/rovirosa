@@ -24,6 +24,7 @@ export function AccionesEstado({
   hoy,
   entregaParcial,
   pendientes,
+  conFirma,
 }: {
   viajeId: string;
   estado: EstadoViaje;
@@ -32,7 +33,10 @@ export function AccionesEstado({
   /** Con algún auto ya entregado, "sin firma" completa solo los que faltan. */
   entregaParcial: boolean;
   pendientes: AutoPendiente[];
+  /** Entrega con firma prendida para la empresa. Si no, entregar queda a mano y abierto. */
+  conFirma: boolean;
 }) {
+  const sinFirma = conFirma ? " sin firma" : "";
   const [resultado, accion, enviando] = useActionState(cambiarEstado, estadoInicial);
   const anterior = estadoAnterior(estado);
   const arranca = estado === "programado" || estado === "reprogramado" || estado === "en_retiro";
@@ -53,7 +57,7 @@ export function AccionesEstado({
           <Deslizar texto="🚚 Empezó el viaje" enviando={enviando} />
         </form>
       )}
-      {estado === "en_viaje" && (
+      {estado === "en_viaje" && conFirma && (
         <Boton href={`/viajes/${viajeId}/entregar`} tamano="accion" ancho>
           ✍️ Entregar con firma
         </Boton>
@@ -70,7 +74,7 @@ export function AccionesEstado({
       <ErrorFormulario error={resultado.error} />
 
       {(estado === "programado" || estado === "reprogramado" || estado === "en_viaje" || anterior) && (
-        <details className="rounded-tarjeta bg-superficie px-4 shadow-tarjeta">
+        <details open={!conFirma && estado === "en_viaje"} className="rounded-tarjeta bg-superficie px-4 shadow-tarjeta">
           <summary className="flex min-h-toque cursor-pointer items-center text-base font-medium text-tinta-2">Otras opciones</summary>
           <div className="flex flex-col gap-4 pb-4">
             {estado !== "en_viaje" && (
@@ -81,9 +85,11 @@ export function AccionesEstado({
             )}
             {estado === "en_viaje" && (
               <>
+                {conFirma && (
                 <p className="text-sm text-tinta-3">
                   Sin firma no queda constancia. Usalo solo si no hay quien firme (por ejemplo, el auto se deja en una playa).
                 </p>
+                )}
                 <form action={accion} className="flex flex-col gap-2">
                   {ocultos("entregado")}
                   <label className="flex flex-col gap-1">
@@ -93,14 +99,14 @@ export function AccionesEstado({
                     <input type="date" name="fecha_entrega" defaultValue={hoy < salida ? salida : hoy} min={salida} max={hoy} required className={estiloCampo} />
                   </label>
                   <Deslizar
-                    texto={pendientes.length > 1 ? "Marcar entregado sin firma (todos)" : "Marcar entregado sin firma"}
+                    texto={pendientes.length > 1 ? `Marcar entregado${sinFirma} (todos)` : `Marcar entregado${sinFirma}`}
                     variante="secundario"
                     enviando={enviando}
                   />
                 </form>
                 {pendientes.length > 1 && (
                   <div className="flex flex-col gap-1">
-                    <p className="text-sm font-medium text-tinta-2">O de a un auto, sin firma:</p>
+                    <p className="text-sm font-medium text-tinta-2">O de a un auto{sinFirma && ","}{sinFirma}:</p>
                     {pendientes.map((a) => (
                       <div key={a.item_id}>
                         <p className="text-sm text-tinta-3">{a.nombre}</p>

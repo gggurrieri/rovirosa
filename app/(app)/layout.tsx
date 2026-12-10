@@ -11,6 +11,7 @@ import { SesionViva } from "@/components/sesion/SesionViva";
 import { SinAcceso } from "./SinAcceso";
 import { AsistenteFlotante } from "@/components/asistente/AsistenteFlotante";
 import { AvisoVersionNueva } from "@/components/AvisoVersionNueva";
+import { misFunciones } from "@/lib/datos-funciones";
 import { modoAsistente } from "@/lib/datos-plataforma";
 
 /**
@@ -22,7 +23,12 @@ export default async function LayoutAutenticado({
 }: LayoutProps<"/">) {
   await exigirApp(); // también en cada page.tsx: al cambiar de pantalla Next.js no vuelve a armar el layout
   // En paralelo: qué asistente se muestra (prototipo para soporte, beta para el dueño si su empresa la tiene).
-  const [{ userId, email, perfil, acceso, autenticadoHace, autenticadoEn }, modo] = await Promise.all([obtenerSesion(), modoAsistente()]);
+  const [{ userId, email, perfil, acceso, autenticadoHace, autenticadoEn }, modo, activas] = await Promise.all([
+    obtenerSesion(),
+    modoAsistente(),
+    misFunciones(),
+  ]);
+  const funciones = perfil ? [...activas] : [];
   const empresa = perfil?.empresa || "TrakRoad";
   const asistente = puedeVerOperacion(perfil) ? modo : null;
   const conAsistente = asistente !== null;
@@ -51,7 +57,7 @@ export default async function LayoutAutenticado({
             <span className="truncate">{empresa}</span>
           </p>
         </header>
-        <MenuLateral empresa={empresa} conEtiqueta={Boolean(perfil)} esDueno={perfil?.rol === "dueno"} />
+        <MenuLateral empresa={empresa} conEtiqueta={Boolean(perfil)} esDueno={perfil?.rol === "dueno"} funciones={funciones} />
         <main className={`mx-auto w-full max-w-md px-4 py-5 lg:max-w-6xl lg:px-8 lg:py-8 ${conAsistente ? "pb-20 lg:pb-24" : ""}`}>
           {puedeVerOperacion(perfil) ? (
             <>

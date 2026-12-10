@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { cerrarSesion } from "@/app/login/actions";
 import { GrupoMenu, ItemMenu } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
+import { misFunciones } from "@/lib/datos-funciones";
 import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import { NOMBRE_ROL } from "@/lib/usuarios";
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Más · TrakRoad" };
  */
 export default async function Mas() {
   await exigirApp();
-  const [{ email, perfil }, admin] = await Promise.all([obtenerSesion(), soyAdminPlataforma()]);
+  const [{ email, perfil }, admin, funciones] = await Promise.all([obtenerSesion(), soyAdminPlataforma(), misFunciones()]);
   const dueno = perfil?.rol === "dueno";
   const gestiona = perfil?.rol === "dueno" || perfil?.rol === "administrativo";
   const inicial = (perfil?.nombre ?? email).trim().charAt(0).toUpperCase();
@@ -41,8 +42,8 @@ export default async function Mas() {
       {gestiona && (
         <GrupoMenu titulo="Cobros, clientes y gastos">
           <ItemMenu href="/clientes" icono="🧑‍💼" titulo="Clientes" detalle="Fichas, saldos y recordatorios" className="lg:hidden" />
-          <ItemMenu href="/gastos" icono="🧾" titulo="Gastos" detalle="Combustible, peajes y viáticos de los viajes" className="lg:hidden" />
-          <ItemMenu href="/mantenimiento" icono="🔧" titulo="Mantenimiento" detalle="Service, vencimientos y reparaciones" className="lg:hidden" />
+          {funciones.has("gastos") && <ItemMenu href="/gastos" icono="🧾" titulo="Gastos" detalle="Combustible, peajes y viáticos de los viajes" className="lg:hidden" />}
+          {funciones.has("mantenimiento") && <ItemMenu href="/mantenimiento" icono="🔧" titulo="Mantenimiento" detalle="Service, vencimientos y reparaciones" className="lg:hidden" />}
           {dueno && <ItemMenu href="/mas/datos-cobro" icono="💳" titulo="Datos para cobrar" detalle="Alias, CBU, mensajes y plazos" />}
         </GrupoMenu>
       )}
@@ -57,14 +58,14 @@ export default async function Mas() {
 
       {admin && (
         <GrupoMenu titulo="TrakRoad">
-          <ItemMenu href="/plataforma" icono="📊" titulo="Adopción y salud" detalle="¿Las empresas usan la app? ¿La app anda? (solo soporte)" />
+          <ItemMenu href="/plataforma" icono="📊" titulo="Backoffice" detalle="Adopción, funcionalidades, salud y asistente (solo soporte)" />
           <ItemMenu href="/diseno/asistente" icono="💬" titulo="Prototipo del asistente" detalle="Para mostrarle al dueño, con datos de ejemplo" />
         </GrupoMenu>
       )}
 
       <GrupoMenu titulo="Tu celular">
         {perfil && <ItemMenu href="/mas/seguridad" icono="🔐" titulo="Face ID y bloqueo" detalle="Entrar sin contraseña" />}
-        {gestiona && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}
+        {gestiona && funciones.has("calendario_google") && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}
       </GrupoMenu>
 
       <form action={cerrarSesion} className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">

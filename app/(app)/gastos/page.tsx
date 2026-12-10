@@ -1,3 +1,4 @@
+import { exigirFuncion } from "@/lib/datos-funciones";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,6 +17,7 @@ export const metadata: Metadata = { title: "Gastos · TrakRoad" };
 /** Gastos de los viajes: controlar, aprobar u observar, y exportar a Excel. */
 export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
   await exigirApp();
+  await exigirFuncion("gastos");
   const filtros = filtrosGastosDesdeURL(await searchParams, hoyEnArgentina());
   const conCombustible = filtros.tipo === null || filtros.tipo === "combustible";
   const [gastos, opciones, viajes, umbrales, { perfil }] = await Promise.all([

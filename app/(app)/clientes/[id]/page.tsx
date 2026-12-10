@@ -1,3 +1,4 @@
+import { misFunciones } from "@/lib/datos-funciones";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -26,7 +27,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
   const { id } = await params;
   const { guardado, creado } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
-  const [ficha, cobranza] = await Promise.all([obtenerFichaCliente(id), obtenerCobranzaCliente(id)]);
+  const [ficha, cobranza, funciones] = await Promise.all([obtenerFichaCliente(id), obtenerCobranzaCliente(id), misFunciones()]);
   if (!ficha) notFound();
   const { cliente: c, autos, pagos, recordatorios } = ficha;
   const vehiculos = [...new Set(autos.map((a) => a.vehiculo).filter(Boolean))];
@@ -91,9 +92,11 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
         <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:items-center">
           {tieneMonto(c.saldo) && (
             <>
-              <div className="lg:w-72">
-                <BotonRecordar clienteId={c.id} grande />
-              </div>
+              {funciones.has("recordatorios") && (
+                <div className="lg:w-72">
+                  <BotonRecordar clienteId={c.id} grande />
+                </div>
+              )}
               <Link href={`/cobros/nuevo?cliente=${c.id}`} className="flex h-12 items-center justify-center rounded-xl border border-borde-campo px-5 text-base font-medium">
                 Registrar pago
               </Link>

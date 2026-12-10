@@ -32,8 +32,8 @@ do $$ begin
     raise exception 'FALLA 1: un usuario lee las preguntas';
   exception when insufficient_privilege then null; end;
   begin
-    insert into public.asistente_beta (empresa_id, activo, cambiado_por)
-    values ('00000000-0000-4000-8000-000000000001', true, 'aaaaaaaa-0000-4000-8000-000000000001');
+    insert into public.funciones_empresa (empresa_id, funcion, activa, cambiado_por)
+    values ('00000000-0000-4000-8000-000000000001', 'asistente_beta', true, 'aaaaaaaa-0000-4000-8000-000000000001');
     raise exception 'FALLA 1: el dueño prende la beta solo';
   exception when insufficient_privilege then null; end;
   raise notice 'OK 1: sin beta no se guarda nada y nadie toca las tablas directo';
@@ -42,14 +42,14 @@ end $$;
 -- 2. Prender la beta: ni el dueño, ni soporte con contraseña; sí soporte con Face ID
 do $$ begin
   begin
-    perform public.cambiar_asistente_beta('00000000-0000-4000-8000-000000000001', true);
+    perform public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', true);
     raise exception 'FALLA 2: el dueño prende la beta';
   exception when insufficient_privilege then null; end;
 end $$;
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "password", "timestamp": 1}]}';
 do $$ begin
   begin
-    perform public.cambiar_asistente_beta('00000000-0000-4000-8000-000000000001', true);
+    perform public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', true);
     raise exception 'FALLA 2: soporte con contraseña prende la beta';
   exception when insufficient_privilege then null; end;
   if public.preguntas_plataforma('00000000-0000-4000-8000-000000000001') is not null then
@@ -57,10 +57,10 @@ do $$ begin
   end if;
 end $$;
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
-select public.cambiar_asistente_beta('00000000-0000-4000-8000-000000000001', true);
+select public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', true);
 reset role;
 do $$ begin
-  if not exists (select 1 from public.auditoria where tabla = 'asistente_beta' and despues ->> 'activo' = 'true') then
+  if not exists (select 1 from public.auditoria where tabla = 'funciones_empresa' and despues ->> 'funcion' = 'asistente_beta' and despues ->> 'activa' = 'true') then
     raise exception 'FALLA 2: no quedó en la auditoría';
   end if;
   raise notice 'OK 2: solo soporte con Face ID prende la beta, y queda en la auditoría';
@@ -135,7 +135,7 @@ do $$ declare r jsonb; o jsonb; begin
 end $$;
 
 -- 6. Apagar: deja de verse y de guardar (lo guardado queda)
-select public.cambiar_asistente_beta('00000000-0000-4000-8000-000000000001', false);
+select public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', false);
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
 do $$ begin
   if public.asistente_beta_activo() then raise exception 'FALLA 6: sigue activa'; end if;

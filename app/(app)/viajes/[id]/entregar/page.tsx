@@ -1,3 +1,4 @@
+import { exigirFuncion } from "@/lib/datos-funciones";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,6 +16,7 @@ const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Entregar con firma desde la app (el dueño con la camioneta, o administración en la oficina). */
 export default async function EntregarConFirma({ params }: PageProps<"/viajes/[id]/entregar">) {
   await exigirApp();
+  await exigirFuncion("constancia");
   const { id } = await params;
   if (!ES_UUID.test(id)) notFound();
   const supabase = await crearClienteServidor();

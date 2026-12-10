@@ -1,4 +1,4 @@
-// Asistente beta: soporte la prende por empresa desde /plataforma; el dueño de esa empresa ve el 💬,
+// Asistente beta: soporte la prende por empresa desde el backoffice (pestaña Asistente); el dueño de esa empresa ve el 💬,
 // pregunta con sus palabras y TrakRoad lo lleva a la pantalla real (o le dice que todavía no sabe).
 // Nunca muestra datos de ejemplo. La pregunta se guarda con su texto y soporte la ve en /plataforma.
 const c = require("./comun.cjs");
@@ -25,14 +25,14 @@ async function respuesta(donde) {
   const soporte = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(soporte, "dueno@demo.com");
   await c.entrarConFaceID(soporte);
-  await soporte.goto(`${c.APP}/plataforma?empresa=${OTRA}`);
+  await soporte.goto(`${c.APP}/plataforma?vista=asistente&empresa=${OTRA}`);
   let bloque = soporte.getByRole("region", { name: "Asistente beta" });
   let t = (await bloque.innerText()).replace(/\s+/g, " ");
   c.ok(t.includes("Apagado") && t.includes("Todavía no preguntó nada"), "En /plataforma: apagada y sin preguntas");
   await bloque.getByRole("button", { name: /Prender el asistente beta de Otra transportista/ }).click();
   await bloque.getByText("Prendido").waitFor();
-  c.ok(c.sql(`select activo from public.asistente_beta where empresa_id = '${OTRA}'`) === "t", "Soporte la prende y queda en la base");
-  c.ok(c.sql(`select count(*) from public.auditoria where tabla = 'asistente_beta'`) === "1", "Queda en la auditoría");
+  c.ok(c.sql(`select activa from public.funciones_empresa where empresa_id = '${OTRA}' and funcion = 'asistente_beta'`) === "t", "Soporte la prende y queda en la base");
+  c.ok(c.sql(`select count(*) from public.auditoria where tabla = 'funciones_empresa'`) === "1", "Queda en la auditoría");
 
   // 3. El dueño la ve: avisa que se guarda, sin sugerencias ni votos, y lleva a la pantalla real
   await duenio.goto(`${c.APP}/`);
@@ -68,7 +68,7 @@ async function respuesta(donde) {
   c.ok(true, "«Ver cobros» lleva a la pantalla real");
 
   // 4. Soporte ve las preguntas con sus palabras
-  await soporte.goto(`${c.APP}/plataforma?empresa=${OTRA}`);
+  await soporte.goto(`${c.APP}/plataforma?vista=asistente&empresa=${OTRA}`);
   bloque = soporte.getByRole("region", { name: "Asistente beta" });
   t = (await bloque.innerText()).replace(/\s+/g, " ");
   c.ok(t.includes("2 preguntas") && t.includes("¿Cuántos autos rojos llevé este año?") && t.includes("No la entendió") && t.includes("Deudas y cobros"), `Soporte ve las preguntas con su tema (${t.slice(0, 200)})`);
