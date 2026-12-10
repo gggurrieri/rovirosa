@@ -124,8 +124,10 @@ as $$
                 u.archivos_mb * 100 / u.archivos_limite_mb)
   from uso u where u.archivos_mb * 100 >= u.archivos_limite_mb * 80
   union all
+  -- Sin el nombre de la empresa: lo escribe cada empresa y va a Telegram (un tercero). El tablero
+  -- lo agrega leyendo la clave.
   select 'cobranza_quieta:' || q.empresa_id, 'leve',
-         format('🟠 %s: %s clientes vencidos sin recordatorio hace más de 7 días', q.nombre, q.clientes)
+         format('🟠 Cobranza quieta: una empresa tiene %s clientes vencidos sin recordatorio hace más de 7 días', q.clientes)
   from public.cobranza_quieta() q where q.clientes >= 3
 $$;
 revoke execute on function public.salud_problemas() from public, anon, authenticated;
@@ -184,6 +186,28 @@ end;
 $$;
 revoke execute on function public.salud_sigue(text) from public, anon, authenticated;
 
+-- El nombre de la empresa de una alerta por empresa (solo para el tablero, nunca para Telegram).
+create or replace function public.empresa_de_alerta(p_clave text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select e.nombre from public.empresas e
+  where p_clave like 'cobranza_quieta:%' and e.id::text = split_part(p_clave, ':', 2)
+$$;
+revoke execute on function public.empresa_de_alerta(text) from public, anon, authenticated;
+
+-- Nombres nuevos sin saltos de línea ni caracteres de control y con largo razonable (llegan al
+-- resumen diario de Telegram). not valid: lo ya cargado no se revisa.
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'empresas_nombre_limpio') then
+    alter table public.empresas add constraint empresas_nombre_limpio
+      check (char_length(btrim(nombre)) between 1 and 80 and nombre !~ '[[:cntrl:]]') not valid;
+  end if;
+end $$;
+
 -- -----------------------------------------------------------------------------
 -- 3. Tablero: + uso del plan, historial de 30 días y los últimos mensajes a Telegram
 -- -----------------------------------------------------------------------------
@@ -240,12 +264,14 @@ begin
       ) h
     ), '[]'::jsonb),
     'abiertas', coalesce((
-      select jsonb_agg(jsonb_build_object('clave', a.clave, 'gravedad', a.gravedad, 'texto', a.texto, 'desde', a.desde) order by a.desde)
+      select jsonb_agg(jsonb_build_object('clave', a.clave, 'gravedad', a.gravedad, 'texto', a.texto, 'desde', a.desde,
+               'empresa', public.empresa_de_alerta(a.clave)) order by a.desde)
       from public.alertas_salud a where a.resuelta_en is null
     ), '[]'::jsonb),
     -- Historial: 30 días, hasta 50
     'recientes', coalesce((
-      select jsonb_agg(jsonb_build_object('gravedad', a.gravedad, 'texto', a.texto, 'desde', a.desde, 'resuelta_en', a.resuelta_en) order by a.desde desc)
+      select jsonb_agg(jsonb_build_object('gravedad', a.gravedad, 'texto', a.texto, 'desde', a.desde, 'resuelta_en', a.resuelta_en,
+               'empresa', public.empresa_de_alerta(a.clave)) order by a.desde desc)
       from (select * from public.alertas_salud where desde > now() - interval '30 days' order by desde desc limit 50) a
     ), '[]'::jsonb),
     'flujos', coalesce((
@@ -296,7 +322,9 @@ declare
   v_ok boolean;
 begin
   perform public.exigir_soporte_para_cambiar();
-  if exists (select 1 from public.avisos_telegram where enviado and texto like 'TrakRoad · 🧪%' and en > now() - interval '1 minute') then
+  -- Uno por minuto, haya salido o no, y sin carreras entre dos pedidos al mismo tiempo
+  perform pg_advisory_xact_lock(hashtext('trakroad_probar_telegram'));
+  if exists (select 1 from public.avisos_telegram where texto like 'TrakRoad · 🧪%' and en > now() - interval '1 minute') then
     raise exception 'Esperá un minuto antes de mandar otra prueba' using errcode = '22023';
   end if;
   v_ok := public.enviar_telegram('TrakRoad · 🧪 Mensaje de prueba: si lo ves, los avisos llegan.');

@@ -52,7 +52,7 @@ begin
   end if;
   perform public.salud_evaluar();
   if not exists (select 1 from public.alertas_salud where clave = 'cobranza_quieta:00000000-0000-4000-8000-000000000001'
-                 and resuelta_en is null and texto like '%Rovirosa (demo): 4 clientes vencidos%') then
+                 and resuelta_en is null and texto like '%una empresa tiene 4 clientes vencidos%' and texto not like '%Rovirosa%') then
     raise exception 'FALLA 2: no abrió la alerta de cobranza';
   end if;
   -- Recordatorios a dos clientes: quedan 2 quietos, sigue abierta (para cerrar hace falta 1 o ninguno)
@@ -106,6 +106,9 @@ declare s jsonb := public.salud_plataforma();
 begin
   if (s -> 'uso' ->> 'base_limite_mb')::int <> 500 or (s -> 'uso' ->> 'archivos_limite_mb')::int <> 1024 then raise exception 'FALLA 4: uso %', s -> 'uso'; end if;
   if jsonb_array_length(s -> 'recientes') < 2 then raise exception 'FALLA 4: historial %', s -> 'recientes'; end if;
+  if not exists (select 1 from jsonb_array_elements(s -> 'recientes') x where x ->> 'empresa' = 'Rovirosa (demo)' and x ->> 'texto' like '%Cobranza quieta%') then
+    raise exception 'FALLA 4: el tablero no muestra de qué empresa es la cobranza quieta';
+  end if;
   if jsonb_array_length(s -> 'telegram') < 3 or s -> 'telegram' -> 0 ->> 'estado' <> 'esperando'
      or s -> 'telegram' -> 0 ->> 'texto' not like '%Mensaje de prueba%' then
     raise exception 'FALLA 4: mensajes %', s -> 'telegram';
@@ -129,6 +132,10 @@ begin
 end $$;
 reset role;
 
+do $$ begin
+  if exists (select 1 from public.avisos_telegram where texto like '%Rovirosa%') then raise exception 'FALLA 4: el nombre de la empresa fue a Telegram'; end if;
+end $$;
+
 -- 5. Preguntas del asistente: el texto solo con Face ID de la última hora
 insert into public.preguntas_asistente (empresa_id, quien, texto, clave, via, ruta)
 values ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', '¿Cuánto me debe Juan?', 'deuda', 'escrito', '/');
@@ -149,3 +156,12 @@ begin
   raise notice 'OK 5: con Face ID de hace más de una hora se ve el tema pero no el texto';
 end $$;
 reset role;
+
+-- 6. Nombres de empresa nuevos sin saltos de línea (llegan al resumen de Telegram)
+do $$ begin
+  begin
+    update public.empresas set nombre = E'X\n🔴 Entrá a este link' where id = '00000000-0000-4000-8000-000000000002';
+    raise exception 'FALLA 6: acepta un nombre con salto de línea';
+  exception when check_violation then null; end;
+  raise notice 'OK 6: el nombre de la empresa no acepta saltos de línea';
+end $$;

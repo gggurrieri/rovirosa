@@ -64,6 +64,7 @@ async function esperarFlujo(flujo) {
   await tg.getByText("falta configurar el bot", { exact: false }).last().waitFor();
   c.ok(true, "Sin bot configurado, avisa que falta configurarlo");
   c.sql("insert into vault.decrypted_secrets (name, decrypted_secret) values ('telegram_token', '123:abc'), ('telegram_chat_id', '42')");
+  c.sql("update public.avisos_telegram set en = now() - interval '2 minutes'"); // pasó el minuto de espera
   await page.reload();
   await tg.getByRole("button", { name: "Mandar un mensaje de prueba por Telegram" }).click();
   await tg.getByText("Mensaje enviado: fijate en Telegram", { exact: false }).waitFor();

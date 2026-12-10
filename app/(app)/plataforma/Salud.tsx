@@ -89,7 +89,8 @@ export function Salud({ s }: { s: SaludCruda }) {
         <div className="flex flex-col gap-2" aria-label="Problemas ahora">
           {s.abiertas.map((a) => (
             <Aviso key={a.clave} tono={a.gravedad === "grave" ? "error" : "advertencia"}>
-              {a.texto.replace(/^\S+ /, "")} · desde hace {duracion(a.desde, s.ahora)}
+              {a.texto.replace(/^\S+ /, "")}
+              {a.empresa ? ` (${a.empresa})` : ""} · desde hace {duracion(a.desde, s.ahora)}
             </Aviso>
           ))}
           {r.avisos.map((t) => (
@@ -182,7 +183,10 @@ export function Salud({ s }: { s: SaludCruda }) {
             <ul className="mt-2 flex flex-col divide-y divide-borde">
               {s.recientes.map((a) => (
                 <li key={`${a.desde}-${a.texto}`} className="py-2 text-sm first:pt-0 last:pb-0">
-                  <p className="text-base">{a.texto.replace(/^\S+ /, "")}</p>
+                  <p className="text-base break-words">
+                    {a.texto.replace(/^\S+ /, "")}
+                    {a.empresa ? ` (${a.empresa})` : ""}
+                  </p>
                   <p className="text-tinta-2 tabular-nums">
                     {fechaHora(a.desde)} · {a.resuelta_en ? `duró ${duracion(a.desde, a.resuelta_en)}` : "sigue abierto"}
                   </p>

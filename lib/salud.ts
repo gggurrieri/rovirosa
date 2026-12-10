@@ -44,8 +44,8 @@ export type SaludCruda = {
   telegram_configurado: boolean;
   ultimo_chequeo: string | null;
   horas: { hora: string; total: number; ok: number; ms: number | null }[];
-  abiertas: { clave: string; gravedad: "grave" | "leve"; texto: string; desde: string }[];
-  recientes: { gravedad: "grave" | "leve"; texto: string; desde: string; resuelta_en: string | null }[];
+  abiertas: { clave: string; gravedad: "grave" | "leve"; texto: string; desde: string; empresa?: string | null }[];
+  recientes: { gravedad: "grave" | "leve"; texto: string; desde: string; resuelta_en: string | null; empresa?: string | null }[];
   flujos: { flujo: Flujo; intentos: number; errores: number; rechazados: number; p75_ms: number | null; umbral_ms: number }[];
   lentas: { consulta: string; veces: number; promedio_ms: number }[];
   ultimo_aviso: { en: string; enviado: boolean; error: string | null } | null;
