@@ -29,6 +29,14 @@ export default async function Bloqueo({ params }: PageProps<"/calendario/bloqueo
         </p>
         {b.notas && <p className="mt-2 text-base text-slate-600">{b.notas}</p>}
         {b.anulado_en && <p className="mt-2 text-base font-medium text-red-700">Anulado: {b.anulado_motivo}</p>}
+        {!b.anulado_en && (
+          <Link
+            href={`/calendario/bloqueos/${b.id}/editar`}
+            className="mt-4 inline-flex min-h-toque items-center justify-center rounded-xl border border-borde-campo bg-white px-5 text-base font-semibold text-primario active:bg-slate-50"
+          >
+            ✏️ Cambiar fechas o motivo
+          </Link>
+        )}
       </section>
       {!b.anulado_en && <FormularioAnular id={b.id} />}
     </div>

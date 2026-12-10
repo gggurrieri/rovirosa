@@ -53,6 +53,15 @@ const corta = (iso) => fecha(iso).slice(0, 5);
   await page.fill("input[name=hasta]", c.dias(2));
   await Promise.all([page.waitForURL(/bloqueo=1/), page.click("button:has-text('Guardar bloqueo')")]);
   c.ok((await c.texto(page)).includes(`choca con el viaje #${n1}`), "Un bloqueo encima de un viaje se guarda y avisa el choque");
+  // Editar: cambiar la fecha de fin y las notas (qué se bloquea no se toca)
+  await Promise.all([page.waitForURL(/\/calendario\/bloqueos\//), page.click("[aria-label='Agenda de Mosquito 1'] a[aria-label^='VTV']")]);
+  await Promise.all([page.waitForURL(/\/editar$/), page.click("a:has-text('Cambiar fechas o motivo')")]);
+  c.ok((await page.locator("select[name=que]").count()) === 0 && (await page.inputValue("select[name=motivo]")) === "vtv", "Editar bloqueo: viene cargado y no deja cambiar la unidad");
+  await page.fill("input[name=hasta]", c.dias(3));
+  await page.fill("input[name=notas]", "Turno corrido");
+  await Promise.all([page.waitForURL(/bloqueo=1/), page.click("button:has-text('Guardar cambios')")]);
+  c.ok(c.sql(`select hasta = '${c.dias(3)}' and notas = 'Turno corrido' from public.bloqueos_disponibilidad where motivo = 'vtv'`) === "t" &&
+    c.sql("select count(*) from public.bloqueos_disponibilidad where motivo = 'vtv'") === "1", "Editar bloqueo: guarda las fechas y las notas en el mismo bloqueo");
   await Promise.all([page.waitForURL(/\/calendario\/bloqueos\//), page.click("[aria-label='Agenda de Mosquito 1'] a[aria-label^='VTV']")]);
   await page.fill("input[name=motivo]", "Se pasó la VTV");
   await Promise.all([page.waitForURL(/anulado=1/), page.click("button:has-text('Anular bloqueo')")]);
