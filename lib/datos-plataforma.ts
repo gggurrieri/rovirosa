@@ -5,7 +5,7 @@ import { cache } from "react";
 import { aCentavos, fallo } from "./datos";
 import type { AdopcionCruda, Montos } from "./plataforma";
 import type { ResumenAsistenteCrudo } from "./asistente-medicion";
-import type { AvisoPlataforma } from "./avisos";
+import type { AvisoPlataforma, EventoAviso } from "./avisos";
 import type { FuncionesPlataforma } from "./funciones";
 import type { SaludCruda } from "./salud";
 import { crearClienteServidor } from "./supabase/server";
@@ -114,4 +114,11 @@ export async function obtenerAvisos(): Promise<AvisoPlataforma[] | null> {
   const { data, error } = await (await crearClienteServidor()).rpc("avisos_plataforma");
   if (error) fallo("los avisos", error);
   return (data as AvisoPlataforma[] | null) ?? null;
+}
+
+/** Registro de prendidos y apagados: los últimos 50 eventos, con los eliminados (solo soporte con Face ID; si no, null). */
+export async function obtenerRegistroAvisos(): Promise<EventoAviso[] | null> {
+  const { data, error } = await (await crearClienteServidor()).rpc("registro_avisos");
+  if (error) fallo("el registro de avisos", error);
+  return (data as EventoAviso[] | null) ?? null;
 }

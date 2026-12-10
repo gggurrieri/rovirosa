@@ -22,6 +22,7 @@ const MENSAJES_BASE = [
   "Un aviso dura hasta 60 días",
   "Ya hay 5 avisos",
   "Ese aviso no existe o ya terminó",
+  "Ese aviso no existe o ya estaba eliminado",
   "Esperá un minuto",
 ];
 
@@ -95,6 +96,17 @@ export async function terminarAviso(_: ResultadoAccion, datos: FormData): Promis
   if (!v.success) return { error: "Faltan datos." };
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("terminar_aviso", { p_id: v.data.id });
+  if (!error) revalidatePath("/", "layout");
+  return traducir(error);
+}
+
+/** Elimina un aviso: sale de la lista y, si se mostraba, se apaga. No se borra: queda en el registro. */
+export async function eliminarAviso(_: ResultadoAccion, datos: FormData): Promise<ResultadoAccion> {
+  await exigirAppAccion();
+  const v = z.object({ id: z.string().uuid() }).safeParse(Object.fromEntries(datos));
+  if (!v.success) return { error: "Faltan datos." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("eliminar_aviso", { p_id: v.data.id });
   if (!error) revalidatePath("/", "layout");
   return traducir(error);
 }
