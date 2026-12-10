@@ -1,3 +1,5 @@
+import { misFunciones } from "@/lib/datos-funciones";
+import { linkChoferUtil } from "@/lib/funciones";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -38,7 +40,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
   const { id } = await params;
   const { creado, estado: cambio, editado, entregado, entrega_deshecha } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
-  const [viaje, { perfil }] = await Promise.all([obtenerViaje(id), obtenerSesion()]);
+  const [viaje, { perfil }, funciones] = await Promise.all([obtenerViaje(id), obtenerSesion(), misFunciones()]);
   if (!viaje) notFound();
   // El historial sale de la auditoría, que solo ve el dueño.
   const historial = perfil?.rol === "dueno" ? await obtenerHistorial(viaje) : null;
@@ -98,9 +100,12 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         hoy={hoy}
         entregaParcial={progreso.entregados > 0}
         pendientes={viaje.autos.filter((a) => a.estado_cobro !== "cancelado" && !a.fecha_entrega).map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "auto" }))}
+        conFirma={funciones.has("constancia")}
       />
 
       <Constancias
+        activa={funciones.has("constancia")}
+        conLink={linkChoferUtil(funciones)}
         viajeId={viaje.id}
         estado={viaje.estado}
         empresa={perfil?.empresa ?? ""}
@@ -172,11 +177,14 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         </ul>
       </section>
 
-      <GananciaViaje viajeId={viaje.id} esDueno={perfil?.rol === "dueno"} />
+      {funciones.has("ganancia") && <GananciaViaje viajeId={viaje.id} esDueno={perfil?.rol === "dueno"} />}
 
+      {/* Las fotos ya sacadas se ven siempre, aunque la función esté apagada: son la prueba ante un reclamo. */}
       <FotosViaje viajeId={viaje.id} autos={viaje.autos.map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "Auto", cliente: a.cliente_nombre }))} />
 
-      <GastosViaje viajeId={viaje.id} estado={viaje.estado} salida={viaje.fecha_salida} hoy={hoy} esDueno={perfil?.rol === "dueno"} />
+      {funciones.has("gastos") && (
+        <GastosViaje viajeId={viaje.id} estado={viaje.estado} salida={viaje.fecha_salida} hoy={hoy} esDueno={perfil?.rol === "dueno"} conCombustible={funciones.has("combustible")} />
+      )}
 
       {/* Acciones de oficina, al final: lo frecuente (arriba) no queda tapado por lo ocasional */}
       <section aria-label="Más acciones del viaje" className="flex flex-col gap-2 lg:flex-row lg:flex-wrap">

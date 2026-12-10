@@ -37,8 +37,9 @@ export function InicioNuevo({
   llamar,
   alertasCombustible,
   avisosMant,
-  conAsistente,
+  asistente,
   rol,
+  conFirma,
 }: {
   nombre: string;
   hoy: string;
@@ -55,8 +56,10 @@ export function InicioNuevo({
   llamar: FilaCobranza[];
   alertasCombustible: Alerta[];
   avisosMant: AvisoMantenimiento[];
-  conAsistente: boolean;
+  asistente: "prototipo" | "beta" | null;
   rol: "dueno" | "administrativo" | "chofer" | null | undefined;
+  /** Entrega con firma prendida: «Entregar» va a firmar; si no, al viaje. */
+  conFirma: boolean;
 }) {
   const salenHoy = proximos.filter((v) => v.fecha_salida === hoy).length;
   const pila = nombreDePila(nombre);
@@ -84,7 +87,7 @@ export function InicioNuevo({
           </h1>
           <p className="text-base text-tinta-3">{fechaLarga(hoy)}</p>
         </div>
-        {conAsistente && <BarraPreguntar />}
+        {asistente && <BarraPreguntar />}
         <nav aria-label="Tu día" className="grid grid-cols-3 divide-x divide-borde rounded-tarjeta bg-superficie shadow-tarjeta lg:max-w-xl">
           <Numero href="#proximos" valor={salenHoy} texto={salenHoy === 1 ? "sale hoy" : "salen hoy"} />
           <Numero href="#en-curso" valor={enCurso.length} texto="en viaje" />
@@ -95,7 +98,7 @@ export function InicioNuevo({
       <div className="empty:hidden lg:col-span-2">
         <AvisoAccion sp={sp} mes={mesTexto} />
       </div>
-      {conAsistente && (
+      {asistente === "prototipo" && (
         <div className="empty:hidden lg:col-span-2">
           <PedidosAsistente compacto />
         </div>
@@ -170,7 +173,7 @@ export function InicioNuevo({
           <Filas principal titulo="En viaje" cantidad={enCurso.length} vacio="Ningún viaje en la ruta." paraHoy={paraHoy === "enViaje"}>
             {enCurso.map((v) => (
               <FilaViaje key={v.id} v={v} hoy={hoy} detalle={detalleViaje(v)}>
-                <AccionCompacta v={v} hoy={hoy} mes={mesTexto} />
+                <AccionCompacta v={v} hoy={hoy} mes={mesTexto} conFirma={conFirma} />
               </FilaViaje>
             ))}
           </Filas>
@@ -193,7 +196,7 @@ export function InicioNuevo({
           >
             {proximos.map((v) => (
               <FilaViaje key={v.id} v={v} hoy={hoy} detalle={detalleViaje(v)}>
-                {puedeEmpezar(v, hoy) && <AccionCompacta v={v} hoy={hoy} mes={mesTexto} />}
+                {puedeEmpezar(v, hoy) && <AccionCompacta v={v} hoy={hoy} mes={mesTexto} conFirma={conFirma} />}
               </FilaViaje>
             ))}
           </Filas>
@@ -361,10 +364,10 @@ function detalleViaje(v: ViajeHoy): string {
     .join(" · ");
 }
 
-function AccionCompacta({ v, hoy, mes }: { v: ViajeHoy; hoy: string; mes: string | null }) {
+function AccionCompacta({ v, hoy, mes, conFirma }: { v: ViajeHoy; hoy: string; mes: string | null; conFirma: boolean }) {
   if (v.estado === "en_viaje")
     return (
-      <Boton href={`/viajes/${v.id}/entregar`} tamano="compacto">
+      <Boton href={conFirma ? `/viajes/${v.id}/entregar` : `/viajes/${v.id}`} tamano="compacto">
         Entregar
       </Boton>
     );

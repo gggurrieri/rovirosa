@@ -4,13 +4,25 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Aviso, Chip, EncabezadoPagina, Tarjeta, type TonoChip } from "@/components/ui";
-import { obtenerAdopcion, obtenerAsistente, obtenerSalud } from "@/lib/datos-plataforma";
+import { obtenerAdopcion, obtenerAsistente, obtenerFunciones, obtenerPreguntasBeta, obtenerSalud } from "@/lib/datos-plataforma";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EmpresaResumida, type Montos, type Semaforo, nombreSemana, resumirAdopcion } from "@/lib/plataforma";
+import { resumirSalud } from "@/lib/salud";
 import { Asistente } from "./Asistente";
+import { AsistenteBeta } from "./AsistenteBeta";
+import { Funciones } from "./Funciones";
 import { Salud } from "./Salud";
+import { SelectorEmpresa } from "./SelectorEmpresa";
 
-export const metadata: Metadata = { title: "Adopción y salud · TrakRoad" };
+export const metadata: Metadata = { title: "Backoffice · TrakRoad" };
+
+const VISTAS = [
+  { clave: "empresas", texto: "Empresas" },
+  { clave: "funciones", texto: "Funciones" },
+  { clave: "salud", texto: "Salud" },
+  { clave: "asistente", texto: "Asistente" },
+] as const;
+type Vista = (typeof VISTAS)[number]["clave"];
 
 const SEMAFORO: Record<Semaforo, { tono: TonoChip; texto: string; acento: "peligro" | "advertencia" | "exito" | "ninguno" }> = {
   rojo: { tono: "peligro", texto: "Necesita atención", acento: "peligro" },
@@ -45,19 +57,23 @@ function ultimoIngreso(ultimo: string | null, hoy: string) {
 }
 
 /**
- * Tablero de adopción: para quien administra TrakRoad (no aparece en el menú de las empresas).
- * ¿Cada empresa usa la herramienta? Uso por persona, carga de viajes y cobros, plata recuperada
- * y alertas. Solo números: la base no devuelve clientes, viajes ni patentes.
+ * Backoffice: para quien administra TrakRoad (no aparece en el menú de las empresas). Pestañas:
+ *  · Empresas: ¿cada empresa usa la herramienta? Uso por persona, carga, plata recuperada y alertas.
+ *  · Funciones: prender y apagar funcionalidades por empresa o para todas.
+ *  · Salud: ¿la plataforma anda? · Asistente: qué se pregunta (medición y beta).
+ * Todo exige soporte que entró con Face ID (lo controla la base).
  */
 export default async function Plataforma({ searchParams }: PageProps<"/plataforma">) {
   await exigirApp();
-  const [adopcion, salud, asistente, sp] = await Promise.all([obtenerAdopcion(), obtenerSalud(), obtenerAsistente(), searchParams]);
+  const sp = await searchParams;
+  const vista: Vista = VISTAS.find((v) => v.clave === sp.vista)?.clave ?? "empresas";
+  const [adopcion, salud] = await Promise.all([obtenerAdopcion(), obtenerSalud()]);
   if (!adopcion) notFound();
   if (adopcion === "requiere_llave") {
     return (
       <div className="flex flex-col gap-5 lg:max-w-xl">
-        <EncabezadoPagina titulo="Adopción y salud" />
-        <Aviso tono="advertencia">Este tablero muestra todas las empresas: para verlo, entrá con Face ID (o tu huella), no con la contraseña.</Aviso>
+        <EncabezadoPagina titulo="Backoffice" />
+        <Aviso tono="advertencia">El backoffice muestra todas las empresas: para verlo, entrá con Face ID (o tu huella), no con la contraseña.</Aviso>
         <p className="text-base text-tinta-2">
           Cerrá sesión y entrá con Face ID. Si todavía no lo activaste en este equipo, hacelo en{" "}
           <Link href="/mas/seguridad" className="font-semibold text-primario underline">
@@ -72,18 +88,57 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
   const pedida = typeof sp.empresa === "string" ? sp.empresa : undefined;
   const encontrada = empresas.find((e) => e.id === pedida);
   const elegida = encontrada ?? empresas[0];
+  const saludOk = salud && salud !== "requiere_llave" ? salud : null;
+  const alertaSalud = saludOk ? resumirSalud(saludOk).estado !== "bien" : false;
+  const [funciones, asistente, preguntas] = await Promise.all([
+    vista === "funciones" ? obtenerFunciones() : null,
+    vista === "asistente" ? obtenerAsistente() : null,
+    vista === "asistente" && elegida ? obtenerPreguntasBeta(elegida.id) : null,
+  ]);
 
   return (
     <div className="flex flex-col gap-5">
-      <EncabezadoPagina titulo="Adopción y salud" />
-      <p className="-mt-3 text-base text-tinta-2">
-        ¿Las empresas usan TrakRoad? Los ingresos de soporte (admins de la plataforma) no cuentan como uso.
-      </p>
+      <EncabezadoPagina titulo="Backoffice" />
+      <nav aria-label="Secciones del backoffice" className="-mt-2 flex border-b border-borde lg:gap-2">
+        {VISTAS.map((v) => (
+          <Link
+            key={v.clave}
+            href={v.clave === "empresas" ? "/plataforma" : `/plataforma?vista=${v.clave}`}
+            aria-current={v.clave === vista ? "page" : undefined}
+            className={`flex min-h-toque flex-1 items-center justify-center gap-1 border-b-2 px-1 text-base font-medium lg:flex-none lg:px-3 ${
+              v.clave === vista ? "border-primario text-primario" : "border-transparent text-tinta-2"
+            }`}
+          >
+            {v.texto}
+            {v.clave === "salud" && alertaSalud && (
+              <span className="text-peligro" title="Hay un problema">
+                ●<span className="sr-only"> (hay un problema)</span>
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
 
-      {salud && salud !== "requiere_llave" && <Salud s={salud} />}
-      {asistente && <Asistente a={asistente} />}
+      {vista === "funciones" && (funciones ? <Funciones f={funciones} elegida={pedida} /> : <Tarjeta>No pudimos leer las funcionalidades.</Tarjeta>)}
 
-      {empresas.length === 0 ? (
+      {vista === "salud" && (saludOk ? <Salud s={saludOk} /> : <Tarjeta>No pudimos leer la salud de la plataforma.</Tarjeta>)}
+
+      {vista === "asistente" && (
+        <>
+          {asistente && <Asistente a={asistente} />}
+          {elegida && (
+            <>
+              <SelectorEmpresa empresas={empresas} elegida={elegida.id} vista="asistente" />
+              {preguntas && <AsistenteBeta empresa={elegida.id} nombre={elegida.nombre} p={preguntas} />}
+            </>
+          )}
+        </>
+      )}
+
+      {vista === "empresas" && (
+        <p className="-mt-2 text-base text-tinta-2">¿Las empresas usan TrakRoad? Los ingresos de soporte (admins de la plataforma) no cuentan como uso.</p>
+      )}
+      {vista !== "empresas" ? null : empresas.length === 0 ? (
         <Tarjeta>Todavía no hay empresas.</Tarjeta>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { misFunciones } from "@/lib/datos-funciones";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -26,13 +27,14 @@ const tieneMonto = (m: Record<string, number | undefined>) =>
 export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
   await exigirApp();
   const { registrado, anulado, comprobante, usado, ver, completo } = await searchParams;
-  const [clientes, pagos, cobranza] = await Promise.all([
+  const [clientes, pagos, cobranza, funciones] = await Promise.all([
     obtenerSaldosClientes(),
     obtenerUltimosPagos(),
     obtenerCobranza(),
+    misFunciones(),
   ]);
   const vista = vistaQuienDebe(clientes, ver, completo);
-  const { recordar, llamar } = agruparPendientes(cobranza);
+  const { recordar, llamar } = funciones.has("recordatorios") ? agruparPendientes(cobranza) : { recordar: [], llamar: [] };
   const etapaPendiente = new Map([...recordar, ...llamar].map((f) => [f.cliente_id, f.etapa]));
 
   return (
@@ -101,7 +103,7 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
                         </p>
                       </Link>
                       <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3">
-                        <BotonRecordar clienteId={c.cliente_id} />
+                        {funciones.has("recordatorios") ? <BotonRecordar clienteId={c.cliente_id} /> : <span />}
                         <div className="flex items-center gap-3">
                           {tieneMonto(c.aFavor) && (
                             <Link href={`/cobros/usar?cliente=${c.cliente_id}`} className="flex min-h-11 items-center px-2 text-sm font-medium text-amber-800">

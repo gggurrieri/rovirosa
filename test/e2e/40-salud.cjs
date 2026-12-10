@@ -42,6 +42,9 @@ async function esperarFlujo(flujo) {
   c.sql("insert into public.alertas_salud (clave, gravedad, texto, desde, resuelta_en) values ('app_caida', 'grave', '🔴 La app no responde', now() - interval '2 days', now() - interval '2 days' + interval '15 minutes')");
   await c.entrarConFaceID(page);
   await page.goto(`${c.APP}/plataforma`);
+  c.ok((await page.getByRole("navigation", { name: "Secciones del backoffice" }).innerText()).includes("hay un problema") || (await c.texto(page)).includes("Salud●"), "La pestaña Salud avisa que hay un problema");
+  await page.getByRole("navigation", { name: "Secciones del backoffice" }).getByRole("link", { name: /Salud/ }).click();
+  await page.waitForURL(/vista=salud/);
   const t = await c.texto(page);
   c.ok(t.includes("Salud de la plataforma") && t.includes("Anda, pero lento"), "Ve el bloque de salud con su estado");
   c.ok(t.includes("Lento: \"Recordatorio de cobro\" tarda 4,0 s · desde hace 20 min"), "Muestra el problema abierto y desde cuándo");
@@ -54,7 +57,7 @@ async function esperarFlujo(flujo) {
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(pc, "dueno@demo.com");
   await c.entrarConFaceID(pc);
-  await pc.goto(`${c.APP}/plataforma`);
+  await pc.goto(`${c.APP}/plataforma?vista=salud`);
   await c.texto(pc);
   c.ok(await c.sinScrollHorizontal(pc), "Sin scroll horizontal a 1280 px");
   await pc.screenshot({ path: `${c.CAPTURAS}/salud-1280.png`, fullPage: true });

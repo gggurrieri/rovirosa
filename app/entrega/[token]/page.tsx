@@ -33,7 +33,7 @@ type Viaje = {
 /** Link del chofer: sin usuario, solo su viaje y sin precios ni cobros. Entregas con firma y gastos. */
 export default async function EntregaChofer({ params }: PageProps<"/entrega/[token]">) {
   const { token } = await params;
-  const viaje = TOKEN_SECRETO.test(token) ? await leer(token) : null;
+  const [viaje, activas] = TOKEN_SECRETO.test(token) ? await Promise.all([leer(token), funcionesDelLink(token)]) : [null, new Set<string>()];
 
   if (!viaje) {
     return (
@@ -67,7 +67,10 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
   }
 
   // Sin la clave de Storage en el servidor no se pueden subir fotos: el link sigue como antes.
-  const conFotos = fotosHabilitadas();
+  const conFotos = fotosHabilitadas() && activas.has("fotos");
+  // Lo que la empresa tiene apagado en el backoffice no aparece (la base tampoco lo deja guardar).
+  const conEntregas = activas.has("constancia");
+  const conGastos = activas.has("gastos");
   const obligatorias = viaje.fotos_obligatorias ?? false;
   const iniciales = (viaje.autos ?? []).flatMap((a) => (a.fotos ?? []).map((f) => ({ ...f, item: a.item_id })));
 
@@ -84,7 +87,10 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
           {viaje.chofer && ` · ${viaje.chofer}`}
         </p>
       </header>
-      {viaje.autos?.some((a) => !a.entregado) ? (
+      {!conEntregas && !conGastos && (
+        <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">Por ahora no hay nada para cargar en este link. Si tenés que avisar algo, hablá con la oficina.</p>
+      )}
+      {!conEntregas ? null : viaje.autos?.some((a) => !a.entregado) ? (
         <ColaFotos link={token.slice(0, 16)} subir={subirFoto} iniciales={conFotos ? iniciales : []}>
           {conFotos && <RetiroAutos autos={viaje.autos} empresa={viaje.empresa} obligatorias={obligatorias} retirar={retirar} />}
           <p className="rounded-xl bg-sky-50 px-4 py-3 text-base text-sky-900">
@@ -95,6 +101,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
       ) : (
         <p className="rounded-2xl bg-white p-5 text-center text-lg font-semibold shadow-sm">🎉 Todos los autos de este viaje están entregados.</p>
       )}
+      {conGastos && (
       <GastosChofer
         gastos={viaje.gastos}
         hoy={viaje.hoy}
@@ -104,8 +111,16 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
         claveBorrador={`gasto-sin-mandar-${token.slice(0, 16)}`}
         monedas={viaje.monedas ?? []}
       />
+      )}
     </main>
   );
+}
+
+/** Qué funcionalidades tiene prendidas la empresa del link. Si la consulta falla, se muestra todo (la base igual decide al guardar). */
+async function funcionesDelLink(token: string): Promise<Set<string>> {
+  const { data, error } = await crearClienteAnonimo().rpc("funciones_por_link", { p_token: token });
+  if (error || !Array.isArray(data)) return new Set(["constancia", "fotos", "gastos"]);
+  return new Set(data as string[]);
 }
 
 async function leer(token: string): Promise<Viaje | null> {
