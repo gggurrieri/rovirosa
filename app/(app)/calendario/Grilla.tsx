@@ -2,7 +2,7 @@
 // Las barras son links (viaje → su detalle; bloqueo → anularlo). Un día libre abre
 // "Nuevo viaje" con esa unidad y esa fecha ya elegidas.
 import Link from "next/link";
-import { armarFila, type BloqueoCal, etiquetaDia, type ViajeCal } from "@/lib/calendario";
+import { armarFila, type BloqueoCal, COLOR_MOTIVO, etiquetaDia, rayadoMotivo, type ViajeCal } from "@/lib/calendario";
 import { formatearFecha } from "@/lib/formato";
 import type { EstadoViaje } from "@/lib/viajes";
 import { NOMBRE_ESTADO } from "@/lib/viajes";
@@ -16,7 +16,6 @@ const COLOR: Record<EstadoViaje, string> = {
   cerrado: "bg-slate-50 border-borde-campo text-slate-600",
   cancelado: "bg-red-50 border-red-300 text-red-900",
 };
-const RAYADO = { backgroundImage: "repeating-linear-gradient(135deg, #e2e8f0 0 6px, #f8fafc 6px 12px)" };
 const ALTO = 34;
 
 export function Grilla({
@@ -83,7 +82,7 @@ export function Grilla({
                     title={titulo}
                     aria-label={titulo}
                     className={`absolute z-10 flex items-center gap-1 overflow-hidden border px-1.5 text-xs font-medium whitespace-nowrap ${
-                      s.tipo === "viaje" ? COLOR[s.viaje!.estado] : "border-slate-400 text-slate-800"
+                      s.tipo === "viaje" ? COLOR[s.viaje!.estado] : COLOR_MOTIVO[s.bloqueo!.motivo].barra
                     } ${s.cortadoAntes ? "rounded-l-none border-l-0" : "rounded-l-md"} ${s.cortadoDespues ? "rounded-r-none border-r-0" : "rounded-r-md"} ${
                       s.choca ? "ring-2 ring-red-600 ring-inset" : ""
                     }`}
@@ -92,7 +91,7 @@ export function Grilla({
                       width: `calc(${pct(s.fin - s.inicio + 1)} - 4px)`,
                       top: s.carril * ALTO + 4,
                       height: ALTO - 6,
-                      ...(s.tipo === "bloqueo" ? RAYADO : {}),
+                      ...(s.tipo === "bloqueo" ? rayadoMotivo(s.bloqueo!.motivo) : {}),
                     }}
                   >
                     {s.sinLlegada && <span aria-hidden="true">⚠</span>}

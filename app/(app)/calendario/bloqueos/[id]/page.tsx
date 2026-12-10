@@ -2,7 +2,7 @@ import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { NOMBRE_MOTIVO } from "@/lib/calendario";
+import { COLOR_MOTIVO, NOMBRE_MOTIVO } from "@/lib/calendario";
 import { obtenerBloqueo } from "@/lib/datos-calendario";
 import { formatearFecha } from "@/lib/formato";
 import { FormularioAnular } from "./FormularioAnular";
@@ -20,7 +20,7 @@ export default async function Bloqueo({ params }: PageProps<"/calendario/bloqueo
       <Link href={`/calendario?desde=${b.desde}`} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
         ← Calendario
       </Link>
-      <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <section className={`rounded-2xl border-l-8 bg-white p-5 shadow-sm ${COLOR_MOTIVO[b.motivo].borde}`}>
         <h1 className="text-2xl font-bold">
           {NOMBRE_MOTIVO[b.motivo]} · {b.quien}
         </h1>

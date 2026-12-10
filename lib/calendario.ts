@@ -16,6 +16,24 @@ export const NOMBRE_MOTIVO: Record<MotivoBloqueo, string> = {
   otro: "Bloqueado",
 };
 
+/**
+ * Color de cada motivo de bloqueo. Siguen rayados (así no se confunden con un viaje),
+ * pero cada motivo con su tono. Tonos elegidos para no repetir los de los estados de viaje
+ * (gris, violeta, ámbar, celeste, verde, rojo). Clases literales para que Tailwind las genere.
+ */
+export const COLOR_MOTIVO: Record<MotivoBloqueo, { barra: string; borde: string; punto: string; rayado: string }> = {
+  service: { barra: "border-orange-500 text-orange-950", borde: "border-orange-500", punto: "bg-orange-400", rayado: "#fed7aa 0 6px, #fff7ed 6px 12px" },
+  vtv: { barra: "border-fuchsia-500 text-fuchsia-950", borde: "border-fuchsia-500", punto: "bg-fuchsia-400", rayado: "#f5d0fe 0 6px, #fdf4ff 6px 12px" },
+  taller: { barra: "border-stone-500 text-stone-900", borde: "border-stone-500", punto: "bg-stone-400", rayado: "#d6d3d1 0 6px, #fafaf9 6px 12px" },
+  franco: { barra: "border-teal-600 text-teal-950", borde: "border-teal-600", punto: "bg-teal-400", rayado: "#99f6e4 0 6px, #f0fdfa 6px 12px" },
+  // Amarillo y no verde: en el celular el verde es "Libre".
+  vacaciones: { barra: "border-yellow-500 text-yellow-950", borde: "border-yellow-500", punto: "bg-yellow-400", rayado: "#fef08a 0 6px, #fefce8 6px 12px" },
+  otro: { barra: "border-slate-400 text-slate-800", borde: "border-slate-400", punto: "bg-slate-300", rayado: "#e2e8f0 0 6px, #f8fafc 6px 12px" },
+};
+
+/** Fondo rayado de un bloqueo, en el color de su motivo. */
+export const rayadoMotivo = (m: MotivoBloqueo) => ({ backgroundImage: `repeating-linear-gradient(135deg, ${COLOR_MOTIVO[m].rayado})` });
+
 export type ViajeCal = {
   id: string;
   numero: number;
