@@ -2,14 +2,18 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { registrarConsulta, votarConsulta } from "@/app/(app)/diseno/asistente/acciones";
+import { guardarPregunta, registrarConsulta, votarConsulta } from "@/app/(app)/diseno/asistente/acciones";
 import { Aviso, Boton, Chip } from "@/components/ui";
 import { guardarPedido } from "@/lib/asistente-pedidos";
+import { AVISO_BETA, MAX_PREGUNTA, SALUDO_BETA, responderBeta } from "@/lib/asistente-beta";
 import type { Via } from "@/lib/asistente-medicion";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
 import { TEXTO_DICTADO, useDictado } from "./useDictado";
 
 const ESPERA_MS = 1200; // simula lo que tardaría la versión real en buscar
+
+/** prototipo: respuestas de ejemplo (soporte). beta: guarda la pregunta y lleva a la pantalla real (dueño). */
+export type ModoAsistente = "prototipo" | "beta";
 
 type MensajeAsistente = {
   id: number;
@@ -28,19 +32,23 @@ type Mensaje = { id: number; de: "yo"; texto: string } | MensajeAsistente;
  * Conversación del prototipo del asistente, con el estilo de la app de Claude: lo del dueño en un
  * globo gris a la derecha, las respuestas sin globo a todo el ancho, y abajo una caja redondeada con
  * el texto arriba y el micrófono y "enviar" abajo a la derecha. Se usa en /diseno/asistente y en el panel
- * flotante. `activo` en false apaga el micrófono.
+ * flotante. `activo` en false apaga el micrófono. En modo "beta" no hay sugerencias ni datos: se guarda
+ * lo que pregunta (avisado en pantalla) y, si reconoce el tema, ofrece la pantalla real.
  */
 export function Conversacion({
   sugerencias,
   enPanel = false,
   activo = true,
   campoRef,
+  modo = "prototipo",
 }: {
   sugerencias: readonly string[];
+  modo?: ModoAsistente;
   enPanel?: boolean;
   activo?: boolean;
   campoRef?: React.RefObject<HTMLInputElement | null>;
 }) {
+  const beta = modo === "beta";
   const [texto, setTexto] = useState("");
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [buscando, setBuscando] = useState(false);
@@ -61,12 +69,14 @@ export function Conversacion({
     campo.current?.blur();
     espera.current = setTimeout(() => {
       const id = siguiente.current++;
-      const respuesta = responder(limpia);
-      // Se mide el tipo de respuesta, no lo que escribió (puede traer nombres o teléfonos).
-      const consulta = registrarConsulta({ clave: respuesta.clave, via, ruta }).catch(() => null);
+      const respuesta = beta ? responderBeta(limpia) : responder(limpia);
+      // Prototipo: se mide el tipo de respuesta, no lo que escribió (puede traer nombres o teléfonos).
+      // Beta: se guarda la pregunta (la pantalla lo avisa), para aprender qué necesita el dueño.
+      if (beta) guardarPregunta({ texto: limpia, via, ruta }).catch(() => {});
+      const consulta = beta ? undefined : registrarConsulta({ clave: respuesta.clave, via, ruta }).catch(() => null);
       setMensajes((m) => [...m, { id, de: "asistente", respuesta, voto: null, confirmado: false, nota: null, consulta }]);
       setBuscando(false);
-    }, ESPERA_MS);
+    }, beta ? ESPERA_MS / 2 : ESPERA_MS);
   }
   useEffect(() => () => clearTimeout(espera.current), []);
 
@@ -100,7 +110,14 @@ export function Conversacion({
       className={`flex min-h-0 flex-col bg-superficie ${enPanel ? "flex-1" : "h-[calc(100dvh-21.5rem)] min-h-[17rem] lg:h-[calc(100dvh-16rem)] lg:min-h-[30rem] overflow-hidden rounded-tarjeta border border-borde"}`}
     >
       <div ref={lista} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
-        <p className="text-base text-tinta">¡Hola! Preguntame por tus viajes, cobros y gastos, o pedime que agende un viaje.</p>
+        {beta ? (
+          <div className="flex flex-col gap-1">
+            <p className="text-base text-tinta">{SALUDO_BETA}</p>
+            <p className="text-sm text-tinta-3">{AVISO_BETA}</p>
+          </div>
+        ) : (
+          <p className="text-base text-tinta">¡Hola! Preguntame por tus viajes, cobros y gastos, o pedime que agende un viaje.</p>
+        )}
 
         {mensajes.map((m) =>
           m.de === "yo" ? (
@@ -112,6 +129,7 @@ export function Conversacion({
             <section key={m.id} aria-label="Respuesta" className="min-w-0">
               <RespuestaVista
                 r={m.respuesta}
+                conVoto={!beta}
                 voto={m.voto}
                 votar={(v) => {
                   cambiar(m.id, { voto: v });
@@ -146,8 +164,8 @@ export function Conversacion({
       </div>
 
       <div className={`flex flex-col gap-2 pt-1 ${enPanel ? "pb-[calc(0.5rem+env(safe-area-inset-bottom))] in-data-teclado:pb-2" : "pb-3"}`}>
-        <div className="flex gap-2 overflow-x-auto px-3 pb-1" aria-label="Preguntas sugeridas">
-          {sugerencias.map((s) => (
+        <div className="flex gap-2 overflow-x-auto px-3 pb-1 empty:hidden" aria-label="Preguntas sugeridas">
+          {(beta ? [] : sugerencias).map((s) => (
             <button
               key={s}
               type="button"
@@ -183,7 +201,7 @@ export function Conversacion({
             placeholder={escuchando ? "Te escucho…" : "Preguntale a TrakRoad"}
             enterKeyHint="send"
             autoComplete="off"
-            maxLength={200}
+            maxLength={beta ? MAX_PREGUNTA : 200}
             className="min-h-11 w-full bg-transparent px-2 text-base text-tinta outline-none placeholder:text-tinta-3"
           />
           <div className="flex items-center gap-2">
@@ -246,6 +264,7 @@ function IconoParar() {
 
 function RespuestaVista({
   r,
+  conVoto,
   voto,
   votar,
   confirmado,
@@ -255,6 +274,7 @@ function RespuestaVista({
   ocupado,
 }: {
   r: Respuesta;
+  conVoto: boolean;
   voto: "si" | "no" | null;
   votar: (v: "si" | "no") => void;
   confirmado: boolean;
@@ -356,23 +376,25 @@ function RespuestaVista({
         </Boton>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t border-borde pt-1">
-        <p className="text-sm text-tinta-3">{voto ? "¡Gracias! Nos sirve para mejorar." : "¿Te sirvió?"}</p>
-        <div className="flex">
-          {(["si", "no"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => votar(v)}
-              aria-pressed={voto === v}
-              aria-label={v === "si" ? "Me sirvió" : "No me sirvió"}
-              className={`min-h-toque min-w-toque rounded-full text-lg ${voto === v ? "bg-primario-suave" : ""}`}
-            >
-              {v === "si" ? "👍" : "👎"}
-            </button>
-          ))}
+      {conVoto && (
+        <div className="flex items-center justify-between gap-3 border-t border-borde pt-1">
+          <p className="text-sm text-tinta-3">{voto ? "¡Gracias! Nos sirve para mejorar." : "¿Te sirvió?"}</p>
+          <div className="flex">
+            {(["si", "no"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => votar(v)}
+                aria-pressed={voto === v}
+                aria-label={v === "si" ? "Me sirvió" : "No me sirvió"}
+                className={`min-h-toque min-w-toque rounded-full text-lg ${voto === v ? "bg-primario-suave" : ""}`}
+              >
+                {v === "si" ? "👍" : "👎"}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

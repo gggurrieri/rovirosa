@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEscribiendo } from "@/components/BarraInferior";
 import { borrarPedidos } from "@/lib/asistente-pedidos";
 import { muestraAsistente, sugerenciasPara } from "@/lib/asistente-prototipo";
-import { Conversacion } from "./Conversacion";
+import { Conversacion, type ModoAsistente } from "./Conversacion";
 
 const consultaComputadora = "(min-width: 1024px)";
 function suscribirAncho(avisar: () => void) {
@@ -79,13 +79,13 @@ function useAreaVisible(activo: boolean) {
 const FOCO = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /**
- * Ícono (globo con chispa) abajo a la derecha en las pantallas de la app (prototipo: solo soporte, lo decide el
- * layout en el servidor). Abre el asistente: en el celular un panel desde abajo que tapa la
+ * Ícono (globo con chispa) abajo a la derecha en las pantallas de la app. Lo decide el layout en el servidor:
+ * prototipo para soporte; beta para el dueño de una empresa con la beta prendida. Abre el asistente: en el celular un panel desde abajo que tapa la
  * pantalla; en la computadora un panel lateral de 400 px que deja ver la pantalla de atrás.
  * La conversación queda en memoria mientras se navega (el panel no se desmonta); se borra al
  * bloquearse la app o al recargar. No se guarda nada.
  */
-export function AsistenteFlotante() {
+export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente }) {
   const ruta = usePathname();
   const escribiendo = useEscribiendo();
   const computadora = useSyncExternalStore(suscribirAncho, esComputadora, () => false);
@@ -251,13 +251,17 @@ export function AsistenteFlotante() {
             <h2 ref={titulo} id="titulo-asistente" tabIndex={-1} className="truncate text-base font-bold outline-none">
               Preguntale a TrakRoad
             </h2>
-            <p className="truncate text-sm text-advertencia-fuerte">Prototipo · datos de ejemplo</p>
+            {modo === "beta" ? (
+              <p className="truncate text-sm text-tinta-2">Beta · estoy aprendiendo</p>
+            ) : (
+              <p className="truncate text-sm text-advertencia-fuerte">Prototipo · datos de ejemplo</p>
+            )}
           </div>
           <button type="button" onClick={cerrar} aria-label="Cerrar" className="flex h-11 w-11 items-center justify-center rounded-control text-2xl text-tinta-2 active:bg-fondo">
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <Conversacion key={vuelta} sugerencias={sugerenciasPara(ruta)} enPanel activo={abierto} campoRef={campo} />
+        <Conversacion key={vuelta} sugerencias={sugerenciasPara(ruta)} enPanel activo={abierto} campoRef={campo} modo={modo} />
       </div>
     </div>
   );

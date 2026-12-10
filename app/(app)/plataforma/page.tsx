@@ -4,10 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Aviso, Chip, EncabezadoPagina, Tarjeta, type TonoChip } from "@/components/ui";
-import { obtenerAdopcion, obtenerAsistente, obtenerSalud } from "@/lib/datos-plataforma";
+import { obtenerAdopcion, obtenerAsistente, obtenerPreguntasBeta, obtenerSalud, type PreguntasBeta } from "@/lib/datos-plataforma";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EmpresaResumida, type Montos, type Semaforo, nombreSemana, resumirAdopcion } from "@/lib/plataforma";
 import { Asistente } from "./Asistente";
+import { AsistenteBeta } from "./AsistenteBeta";
 import { Salud } from "./Salud";
 
 export const metadata: Metadata = { title: "Adopción y salud · TrakRoad" };
@@ -72,6 +73,7 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
   const pedida = typeof sp.empresa === "string" ? sp.empresa : undefined;
   const encontrada = empresas.find((e) => e.id === pedida);
   const elegida = encontrada ?? empresas[0];
+  const preguntas = elegida ? await obtenerPreguntasBeta(elegida.id) : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -93,7 +95,7 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
               <TarjetaEmpresa key={e.id} e={e} elegida={e.id === elegida.id} />
             ))}
           </nav>
-          <Detalle e={elegida} hoy={adopcion.hoy} semanas={adopcion.semanas} />
+          <Detalle e={elegida} hoy={adopcion.hoy} semanas={adopcion.semanas} preguntas={preguntas} />
         </>
       )}
     </div>
@@ -128,7 +130,7 @@ function TarjetaEmpresa({ e, elegida }: { e: EmpresaResumida; elegida: boolean }
   );
 }
 
-function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas: string[] }) {
+function Detalle({ e, hoy, semanas, preguntas }: { e: EmpresaResumida; hoy: string; semanas: string[]; preguntas: PreguntasBeta | null }) {
   const nombres = semanas.map(nombreSemana);
   const sinCarga = e.semanas.every((s) => s.viajes + s.autos + s.cobros + s.recordatorios === 0);
   // En una empresa de prueba lo recuperado no es plata real: no se destaca.
@@ -261,6 +263,8 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
           </>
         )}
       </Tarjeta>
+
+      {preguntas && <AsistenteBeta empresa={e.id} nombre={e.nombre} p={preguntas} />}
 
       <p className="text-sm text-tinta-3">
         <Link href={`/plataforma?empresa=${e.id}`} className="underline">

@@ -17,6 +17,36 @@ export const soyAdminPlataforma = cache(async (): Promise<boolean> => {
   return data === true;
 });
 
+/** ¿El dueño de una empresa con el asistente beta prendido? (lo decide la base) */
+export const asistenteBetaActivo = cache(async (): Promise<boolean> => {
+  const { data } = await (await crearClienteServidor()).rpc("asistente_beta_activo");
+  return data === true;
+});
+
+/** Qué asistente ve quien pide: el prototipo (soporte), la beta (dueño con la beta prendida) o ninguno. */
+export async function modoAsistente(): Promise<"prototipo" | "beta" | null> {
+  const [soporte, beta] = await Promise.all([soyAdminPlataforma(), asistenteBetaActivo()]);
+  return soporte ? "prototipo" : beta ? "beta" : null;
+}
+
+export type PreguntasBeta = {
+  activo: boolean;
+  desde: string | null;
+  total: number;
+  /** Textos de más de 90 días sin vencer (en todas las empresas): la tarea diaria no corrió. */
+  sin_vencer: number;
+  ultimas: { en: string; texto: string | null; clave: string; via: "escrito" | "dictado"; ruta: string }[];
+};
+
+/** La beta de una empresa y sus últimas preguntas (solo soporte que entró con Face ID; si no, null). */
+export async function obtenerPreguntasBeta(empresa: string): Promise<PreguntasBeta | null> {
+  const { data, error } = await (await crearClienteServidor()).rpc("preguntas_plataforma", { p_empresa: empresa, p_limite: 50 });
+  if (error) fallo("las preguntas del asistente", error);
+  if (!data) return null;
+  const d = data as PreguntasBeta;
+  return { ...d, total: Number(d.total) || 0, sin_vencer: Number(d.sin_vencer) || 0 };
+}
+
 /**
  * null si quien pide no administra TrakRoad. "requiere_llave" si es admin pero entró con
  * contraseña: el tablero cruza empresas y solo se ve habiendo entrado con Face ID.

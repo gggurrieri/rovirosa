@@ -2,7 +2,7 @@ import { exigirApp } from "@/lib/guardia";
 import { InicioNuevo } from "./InicioNuevo";
 import { type Alerta, alertasRepetidas } from "@/lib/combustible";
 import { obtenerItemsSaldo, obtenerSesion, puedeVerOperacion } from "@/lib/datos";
-import { soyAdminPlataforma } from "@/lib/datos-plataforma";
+import { modoAsistente } from "@/lib/datos-plataforma";
 import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { avisosDeMantenimiento } from "@/lib/datos-mantenimiento";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
@@ -21,7 +21,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const mes: Mes = pedido && !esMesFuturo(pedido, hoy) ? pedido : mesDe(hoy);
   const mesTexto = pedido ? mesATexto(mes) : null;
 
-  const [{ perfil }, soporte] = await Promise.all([obtenerSesion(), soyAdminPlataforma()]);
+  const [{ perfil }, modo] = await Promise.all([obtenerSesion(), modoAsistente()]);
   const esDueno = perfil?.rol === "dueno";
   const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant] = await Promise.all([
     obtenerResultados(mes),
@@ -57,8 +57,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       llamar={llamar}
       alertasCombustible={alertasCombustible}
       avisosMant={avisosMant}
-      // El asistente es un prototipo: solo soporte (igual que el ícono flotante del layout).
-      conAsistente={puedeVerOperacion(perfil) && soporte}
+      // Igual que el ícono flotante del layout: prototipo (soporte) o beta (dueño con la beta prendida).
+      asistente={puedeVerOperacion(perfil) ? modo : null}
       rol={perfil?.rol}
     />
   );

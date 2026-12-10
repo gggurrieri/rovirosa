@@ -55,7 +55,7 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo
     ('00000000-0000-4000-8000-000000000001', '${GABI}', 'noSe', 'escrito', '/clientes', 'no')`);
   await page.reload();
   t = await c.texto(page);
-  const bloque = (await page.getByRole("region", { name: "Asistente" }).innerText()).replace(/\s+/g, " ");
+  const bloque = (await page.getByRole("region", { name: "Asistente", exact: true }).innerText()).replace(/\s+/g, " ");
   c.ok(bloque.includes("Preguntas 3") && bloque.includes("No la entendió 33 %") && bloque.includes("Le sirvió 50 %"), `Asistente: totales, «no sé» y votos (${bloque.slice(0, 160)})`);
   c.ok(/Deudas y cobros\s*👍 1 · 👎 0\s*2/.test(bloque) && /Dictado \(voz\)\s*1/.test(bloque) && /\/clientes\s*1/.test(bloque), "Asistente: qué, cómo y desde dónde preguntan");
   c.ok(await c.sinScrollHorizontal(page), "Sin scroll horizontal a 375 px");

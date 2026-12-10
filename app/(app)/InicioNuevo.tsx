@@ -37,7 +37,7 @@ export function InicioNuevo({
   llamar,
   alertasCombustible,
   avisosMant,
-  conAsistente,
+  asistente,
   rol,
 }: {
   nombre: string;
@@ -55,7 +55,7 @@ export function InicioNuevo({
   llamar: FilaCobranza[];
   alertasCombustible: Alerta[];
   avisosMant: AvisoMantenimiento[];
-  conAsistente: boolean;
+  asistente: "prototipo" | "beta" | null;
   rol: "dueno" | "administrativo" | "chofer" | null | undefined;
 }) {
   const salenHoy = proximos.filter((v) => v.fecha_salida === hoy).length;
@@ -84,7 +84,7 @@ export function InicioNuevo({
           </h1>
           <p className="text-base text-tinta-3">{fechaLarga(hoy)}</p>
         </div>
-        {conAsistente && <BarraPreguntar />}
+        {asistente && <BarraPreguntar />}
         <nav aria-label="Tu día" className="grid grid-cols-3 divide-x divide-borde rounded-tarjeta bg-superficie shadow-tarjeta lg:max-w-xl">
           <Numero href="#proximos" valor={salenHoy} texto={salenHoy === 1 ? "sale hoy" : "salen hoy"} />
           <Numero href="#en-curso" valor={enCurso.length} texto="en viaje" />
@@ -95,7 +95,7 @@ export function InicioNuevo({
       <div className="empty:hidden lg:col-span-2">
         <AvisoAccion sp={sp} mes={mesTexto} />
       </div>
-      {conAsistente && (
+      {asistente === "prototipo" && (
         <div className="empty:hidden lg:col-span-2">
           <PedidosAsistente compacto />
         </div>
