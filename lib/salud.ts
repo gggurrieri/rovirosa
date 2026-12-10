@@ -44,12 +44,28 @@ export type SaludCruda = {
   telegram_configurado: boolean;
   ultimo_chequeo: string | null;
   horas: { hora: string; total: number; ok: number; ms: number | null }[];
-  abiertas: { clave: string; gravedad: "grave" | "leve"; texto: string; desde: string }[];
-  recientes: { gravedad: "grave" | "leve"; texto: string; desde: string; resuelta_en: string | null }[];
+  abiertas: { clave: string; gravedad: "grave" | "leve"; texto: string; desde: string; empresa?: string | null }[];
+  recientes: { gravedad: "grave" | "leve"; texto: string; desde: string; resuelta_en: string | null; empresa?: string | null }[];
   flujos: { flujo: Flujo; intentos: number; errores: number; rechazados: number; p75_ms: number | null; umbral_ms: number }[];
   lentas: { consulta: string; veces: number; promedio_ms: number }[];
   ultimo_aviso: { en: string; enviado: boolean; error: string | null } | null;
+  /** Uso del plan de Supabase (MB) contra el límite cargado en plataforma_config. */
+  uso?: { base_mb: number; base_limite_mb: number; archivos_mb: number; archivos_limite_mb: number } | null;
+  /** Últimos mensajes a Telegram (la primera línea) y si llegaron. */
+  telegram?: { en: string; texto: string; estado: EstadoTelegram; error: string | null }[];
 };
+
+export type EstadoTelegram = "llego" | "esperando" | "no_llego" | "no_salio";
+
+/** A partir de acá la base avisa (y se resuelve por debajo del 75 %). */
+export const PORCENTAJE_AVISO_CUOTA = 80;
+
+/** Porcentaje usado (entero, tope 100) y si ya pasó el aviso. */
+export function porcentajeUso(usado: number, limite: number): { porcentaje: number; alerta: boolean } {
+  if (!(limite > 0)) return { porcentaje: 0, alerta: false };
+  const porcentaje = Math.min(100, Math.floor((Math.max(0, usado) * 100) / limite));
+  return { porcentaje, alerta: usado * 100 >= limite * PORCENTAJE_AVISO_CUOTA };
+}
 
 export type EstadoSalud = "bien" | "atencion" | "caida";
 

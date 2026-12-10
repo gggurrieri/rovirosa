@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Aviso, Chip, Tarjeta } from "@/components/ui";
 import { temaDe } from "@/lib/asistente-medicion";
 import type { PreguntasBeta } from "@/lib/datos-plataforma";
@@ -41,6 +42,14 @@ export function AsistenteBeta({ empresa, nombre, p }: { empresa: string; nombre:
             «trakroad-vencer-preguntas» en Supabase.
           </Aviso>
         )}
+        {p.textos_ocultos && p.total > 0 && (
+          <Aviso tono="advertencia">
+            Para leer lo que preguntó, volvé a identificarte (pasó más de una hora desde tu Face ID).{" "}
+            <Link href={`/desbloquear?volver=${encodeURIComponent(`/plataforma?vista=asistente&empresa=${empresa}`)}`} className="font-semibold underline">
+              Identificarme con Face ID
+            </Link>
+          </Aviso>
+        )}
         {p.total === 0 ? (
           <p className="text-base text-tinta-2">Todavía no preguntó nada.</p>
         ) : (
@@ -51,7 +60,9 @@ export function AsistenteBeta({ empresa, nombre, p }: { empresa: string; nombre:
             <ul aria-label="Preguntas" className="flex flex-col divide-y divide-borde">
               {p.ultimas.map((q, i) => (
                 <li key={`${q.en}-${i}`} className="flex flex-col gap-1 py-2">
-                  <p className={`text-base break-words ${q.texto ? "" : "text-tinta-3 italic"}`}>{q.texto ?? "Texto vencido (90 días)"}</p>
+                  <p className={`text-base break-words ${q.texto ? "" : "text-tinta-3 italic"}`}>
+                    {q.texto ?? (p.textos_ocultos ? "Texto oculto hasta que te identifiques" : "Texto vencido (90 días)")}
+                  </p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-tinta-3">
                     <Chip tono={q.clave === "noSe" || q.clave === "fueraDeTema" ? "advertencia" : "neutro"}>{temaDe(q.clave)}</Chip>
                     <span>

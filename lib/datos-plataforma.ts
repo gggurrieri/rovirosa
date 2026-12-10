@@ -37,6 +37,8 @@ export type PreguntasBeta = {
   total: number;
   /** Textos de más de 90 días sin vencer (en todas las empresas): la tarea diaria no corrió. */
   sin_vencer: number;
+  /** Face ID de hace más de una hora: la base no manda el texto (sí el tema y la fecha). */
+  textos_ocultos?: boolean;
   ultimas: { en: string; texto: string | null; clave: string; via: "escrito" | "dictado"; ruta: string }[];
 };
 

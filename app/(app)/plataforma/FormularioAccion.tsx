@@ -19,6 +19,7 @@ export function FormularioAccion({
   volver,
   children,
   className = "",
+  exito,
 }: {
   accion: (previo: ResultadoAccion, datos: FormData) => Promise<ResultadoAccion>;
   ocultos: Record<string, string>;
@@ -30,6 +31,8 @@ export function FormularioAccion({
   volver: string;
   children?: React.ReactNode;
   className?: string;
+  /** Texto a mostrar cuando sale bien (si no, la pantalla se actualiza sola). */
+  exito?: string;
 }) {
   const [r, enviar, enviando] = useActionState(accion, { error: null });
   return (
@@ -41,6 +44,11 @@ export function FormularioAccion({
       <Boton type="submit" variante={variante} tamano={tamano} enviando={enviando} aria-label={etiqueta}>
         {texto}
       </Boton>
+      {r.ok && exito && (
+        <p role="status" className="text-sm font-medium break-words text-exito-fuerte">
+          {r.aviso ?? exito}
+        </p>
+      )}
       {r.error && (
         <p role="alert" className="text-sm font-medium break-words text-peligro">
           {r.error}{" "}
