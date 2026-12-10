@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Aviso, Chip, EncabezadoPagina, Tarjeta, type TonoChip } from "@/components/ui";
-import { obtenerAdopcion, obtenerAsistente, obtenerAvisos, obtenerFunciones, obtenerPreguntasBeta, obtenerSalud } from "@/lib/datos-plataforma";
+import { obtenerAdopcion, obtenerAsistente, obtenerAvisos, obtenerFunciones, obtenerRegistroAvisos, obtenerPreguntasBeta, obtenerSalud } from "@/lib/datos-plataforma";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EmpresaResumida, type Montos, type Semaforo, nombreSemana, resumirAdopcion } from "@/lib/plataforma";
 import { resumirSalud } from "@/lib/salud";
@@ -93,9 +93,10 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
   const elegida = encontrada ?? empresas[0];
   const saludOk = salud && salud !== "requiere_llave" ? salud : null;
   const alertaSalud = saludOk ? resumirSalud(saludOk).estado !== "bien" : false;
-  const [funciones, avisos, asistente, preguntas] = await Promise.all([
+  const [funciones, avisos, registroAvisos, asistente, preguntas] = await Promise.all([
     vista === "funciones" ? obtenerFunciones() : null,
     vista === "avisos" ? obtenerAvisos() : null,
+    vista === "avisos" ? obtenerRegistroAvisos() : null,
     vista === "asistente" ? obtenerAsistente() : null,
     vista === "asistente" && elegida ? obtenerPreguntasBeta(elegida.id) : null,
   ]);
@@ -127,7 +128,7 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
 
       {vista === "avisos" &&
         (avisos ? (
-          <Avisos avisos={avisos} empresas={empresas.map((e) => ({ id: e.id, nombre: e.nombre }))} ahora={new Date()} />
+          <Avisos avisos={avisos} registro={registroAvisos ?? []} empresas={empresas.map((e) => ({ id: e.id, nombre: e.nombre }))} ahora={new Date()} />
         ) : (
           <Tarjeta>No pudimos leer los avisos.</Tarjeta>
         ))}

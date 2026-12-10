@@ -181,3 +181,82 @@ do $$ begin
   end if;
   raise notice 'OK 7: tope de avisos por destino y sin notas internas en la auditoría de la empresa';
 end $$;
+
+-- 8. Eliminar: sale de la lista y de las pantallas, no se borra y queda en el registro de prendidos y apagados
+set role authenticated;
+set request.jwt.claims = :'soporte_llave';
+do $$
+declare
+  v_activo uuid;
+  v_viejo uuid := (select (x ->> 'id')::uuid from jsonb_array_elements(public.avisos_plataforma()) x where x ->> 'texto' like 'El sábado%');
+  n_antes int := jsonb_array_length(public.avisos_plataforma());
+begin
+  v_activo := public.crear_aviso(null, 'Para eliminar enseguida', 'urgente', now() - interval '1 minute', now() + interval '1 day');
+  -- Un aviso que ya terminó también se puede eliminar
+  perform public.eliminar_aviso(v_viejo);
+  perform public.eliminar_aviso(v_activo);
+  begin perform public.eliminar_aviso(v_activo); raise exception 'FALLA 8: elimina dos veces';
+  exception when sqlstate '22023' then null; end;
+  begin perform public.eliminar_aviso(gen_random_uuid()); raise exception 'FALLA 8: elimina uno que no existe';
+  exception when sqlstate '22023' then null; end;
+  begin perform public.terminar_aviso(v_activo); raise exception 'FALLA 8: termina uno eliminado';
+  exception when sqlstate '22023' then null; end;
+  if jsonb_array_length(public.avisos_plataforma()) <> n_antes - 1 then
+    raise exception 'FALLA 8: la lista tiene % (esperaba %)', jsonb_array_length(public.avisos_plataforma()), n_antes - 1;
+  end if;
+  if exists (select 1 from jsonb_array_elements(public.avisos_plataforma()) x where (x ->> 'id')::uuid in (v_activo, v_viejo)) then
+    raise exception 'FALLA 8: un eliminado sigue en la lista';
+  end if;
+  -- El registro: publicado, apagado y eliminado (los dos, el que se mostraba y el que ya había terminado)
+  if (select string_agg(e ->> 'evento', ',' order by ord) from jsonb_array_elements(public.registro_avisos()) with ordinality r(e, ord)
+        where (e ->> 'aviso_id')::uuid = v_activo) <> 'eliminado,terminado,publicado'
+     or not exists (select 1 from jsonb_array_elements(public.registro_avisos()) e
+                    where (e ->> 'aviso_id')::uuid = v_activo and e ->> 'evento' = 'eliminado' and e ->> 'texto' = 'Para eliminar enseguida') then
+    raise exception 'FALLA 8: el registro del aviso eliminado: %', public.registro_avisos();
+  end if;
+  if (select string_agg(e ->> 'evento', ',' order by (e ->> 'en')::timestamptz, e ->> 'evento' desc)
+        from jsonb_array_elements(public.registro_avisos()) e where (e ->> 'aviso_id')::uuid = v_viejo) <> 'publicado,terminado,eliminado' then
+    raise exception 'FALLA 8: el registro del aviso viejo: %', public.registro_avisos();
+  end if;
+end $$;
+-- Un id real (leído sin RLS) para probar que un dueño no puede eliminarlo
+reset role;
+select set_config('prueba.id_aviso', (select id::text from public.avisos where texto = 'Todavía no empezó'), false);
+set role authenticated;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
+do $$ begin
+  if exists (select 1 from jsonb_array_elements(public.mis_avisos()) x where x ->> 'texto' = 'Para eliminar enseguida') then
+    raise exception 'FALLA 8: el eliminado se sigue mostrando';
+  end if;
+  if public.registro_avisos() is not null then raise exception 'FALLA 8: un dueño ve el registro'; end if;
+  begin perform count(*) from public.avisos_eventos; raise exception 'FALLA 8: un usuario lee el registro directo';
+  exception when insufficient_privilege then null; end;
+  begin perform public.eliminar_aviso(current_setting('prueba.id_aviso')::uuid); raise exception 'FALLA 8: un dueño elimina';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- Con Face ID viejo no elimina
+set request.jwt.claims = :'soporte_viejo';
+do $$ begin
+  begin perform public.eliminar_aviso(gen_random_uuid()); raise exception 'FALLA 8: elimina con Face ID viejo';
+  exception when sqlstate '28000' then null; end;
+end $$;
+reset role;
+do $$
+declare v uuid := (select id from public.avisos where texto = 'Para eliminar enseguida');
+begin
+  if (select eliminado_en is null or terminado_en is null or eliminado_por is null from public.avisos where id = v) then
+    raise exception 'FALLA 8: el eliminado no quedó apagado y marcado';
+  end if;
+  if (select count(*) from public.auditoria where tabla = 'avisos' and registro_id = v and despues ? 'eliminado_en') <> 1 then
+    raise exception 'FALLA 8: eliminar no quedó en la auditoría';
+  end if;
+  -- El registro no se cambia ni se borra
+  begin update public.avisos_eventos set texto = 'otro' where aviso_id = v; raise exception 'FALLA 8: se edita el registro';
+  exception when insufficient_privilege then null; end;
+  begin delete from public.avisos_eventos where aviso_id = v; raise exception 'FALLA 8: se borra el registro';
+  exception when insufficient_privilege then null; end;
+  -- Ni el dueño de la base lo «des-elimina» sin que salte
+  begin update public.avisos set eliminado_en = null where id = v; raise exception 'FALLA 8: se des-elimina';
+  exception when sqlstate '22023' then null; end;
+  raise notice 'OK 8: eliminar saca el aviso de la lista y de las pantallas, sin borrarlo, y queda en el registro';
+end $$;

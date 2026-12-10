@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BarraPreguntar } from "@/components/asistente/BarraPreguntar";
 import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { BotonRecordar } from "@/components/BotonRecordar";
@@ -10,16 +9,17 @@ import { Boton } from "@/components/ui";
 import type { Alerta } from "@/lib/combustible";
 import { type FilaCobranza, linkLlamada } from "@/lib/cobranza";
 import { formatearFecha } from "@/lib/formato";
-import { type Mes, nombreMes, puedeEmpezar, type ViajeHoy } from "@/lib/hoy";
+import { type Mes, puedeEmpezar, type ViajeHoy } from "@/lib/hoy";
 import { type Bloque, fechaLarga, horaEnArgentina, nombreDePila, ordenarBloques, saludo } from "@/lib/inicio";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
 import { AlertasCombustible, AvisoAccion, AvisosMantenimiento, type Resultados, ResultadosMes, tieneMonto } from "./inicio-partes";
 
 /**
- * Inicio: saludo, el día en tres números, la plata con lo recuperado primero, lo que necesita
- * atención en filas compactas y después los viajes. La barra para preguntar y los pedidos del
- * asistente salen solo con el asistente habilitado (prototipo, hoy solo soporte).
+ * Inicio responde dos preguntas: «¿qué tengo que hacer hoy?» (lo que necesita atención y los
+ * viajes) y «¿cómo estoy de plata?» (lo que te deben y lo vencido). El resumen del mes queda
+ * debajo de la plata; lo recuperado vive ahí, una sola vez. El asistente se abre con el botón
+ * flotante (y sus pedidos, en el prototipo, salen arriba).
  */
 export function InicioNuevo({
   nombre,
@@ -78,7 +78,7 @@ export function InicioNuevo({
   const lugar = (b: Bloque) => `${ORDEN[orden.indexOf(b)]} lg:order-none`;
 
   return (
-    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-6">
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-8 lg:gap-y-6">
       <header className="flex flex-col gap-4 lg:col-span-2">
         <div>
           <h1 className="text-2xl font-bold text-balance">
@@ -87,11 +87,11 @@ export function InicioNuevo({
           </h1>
           <p className="text-base text-tinta-3">{fechaLarga(hoy)}</p>
         </div>
-        {asistente && <BarraPreguntar />}
+        {/* Los atrasados ya encabezan «Necesita tu atención»: acá no se repiten. */}
         <nav aria-label="Tu día" className="grid grid-cols-3 divide-x divide-borde rounded-tarjeta bg-superficie shadow-tarjeta">
           <Numero href="#proximos" valor={salenHoy} texto={salenHoy === 1 ? "sale hoy" : "salen hoy"} />
           <Numero href="#en-curso" valor={enCurso.length} texto="en viaje" />
-          <Numero href="#atencion" valor={atrasados.length} texto={atrasados.length === 1 ? "atrasado" : "atrasados"} alerta={atrasados.length > 0} />
+          <Numero href="#proximos" valor={proximos.length} texto="esta semana" />
         </nav>
       </header>
 
@@ -104,13 +104,8 @@ export function InicioNuevo({
         </div>
       )}
 
-      {/* Celular: el orden lo elige ordenarBloques (lo urgente del día arriba). Compu: plata y el mes
-          a la izquierda; atención y viajes a la derecha. */}
-      <div className="contents lg:flex lg:flex-col lg:gap-6">
-        <Plata clase={lugar("plata")} mes={mes} recuperado={resultados.recuperado} porCobrar={porCobrar} vencido={vencido} />
-        <ResultadosMes mes={mes} hoy={hoy} resultados={resultados} clase={lugar("mes")} />
-      </div>
-
+      {/* Celular: el orden lo elige ordenarBloques (lo urgente del día arriba). Compu: lo que hay que
+          hacer en la columna ancha (izquierda); la plata y el mes, a la derecha. */}
       <div className="contents lg:flex lg:flex-col lg:gap-6">
         <section id="atencion" aria-labelledby="titulo-atencion" className={`${lugar("atencion")} flex scroll-mt-20 flex-col gap-3`}>
           <h2 id="titulo-atencion" className="text-lg font-semibold">
@@ -210,6 +205,11 @@ export function InicioNuevo({
           <span className="text-sm font-medium text-primario">Unidades por día →</span>
         </Link>
       </div>
+
+      <div className="contents lg:flex lg:flex-col lg:gap-6">
+        <Plata clase={lugar("plata")} porCobrar={porCobrar} vencido={vencido} />
+        <ResultadosMes mes={mes} hoy={hoy} resultados={resultados} clase={lugar("mes")} />
+      </div>
     </div>
   );
 }
@@ -225,31 +225,29 @@ function ParaHoy() {
 const CLASE_ACCION =
   "flex min-h-toque items-center rounded-control bg-primario px-4 text-base font-semibold text-white active:bg-primario-fuerte disabled:opacity-60";
 
-function Numero({ href, valor, texto, alerta = false }: { href: string; valor: number; texto: string; alerta?: boolean }) {
+function Numero({ href, valor, texto }: { href: string; valor: number; texto: string }) {
   return (
     <a href={href} className="flex min-h-18 flex-col items-center justify-center px-2 py-3 text-center active:bg-fondo">
-      <span className={`text-2xl leading-none font-bold tabular-nums ${alerta ? "text-advertencia-fuerte" : "text-tinta"}`}>{valor}</span>
-      <span className={`mt-1 text-sm ${alerta ? "font-medium text-advertencia-fuerte" : "text-tinta-3"}`}>{texto}</span>
+      <span className="text-2xl leading-none font-bold text-tinta tabular-nums">{valor}</span>
+      <span className="mt-1 text-sm text-tinta-3">{texto}</span>
     </a>
   );
 }
 
-/** Recuperado primero (la buena noticia), después lo que falta cobrar y lo vencido. */
-function Plata({ clase, mes, recuperado, porCobrar, vencido }: { clase: string; mes: Mes; recuperado: TipoMontos; porCobrar: TipoMontos; vencido: TipoMontos }) {
-  const hayRecuperado = tieneMonto(recuperado);
+/**
+ * La plata en una mirada: cuánto te deben (grande) y cuánto de eso ya está vencido. Lo recuperado
+ * va en el resumen del mes, para no mostrar dos veces el mismo número ni un «$ 0» gigante.
+ */
+function Plata({ clase, porCobrar, vencido }: { clase: string; porCobrar: TipoMontos; vencido: TipoMontos }) {
   return (
     <section aria-label="Plata" className={`${clase} divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta`}>
-      <Link href="/metricas" className="@container flex min-w-0 flex-col px-4 pt-4 pb-3 active:bg-fondo">
-        <span className="text-sm font-medium text-tinta-3">Recuperado en {nombreMes(mes).split(" ")[0].toLowerCase()}</span>
-        <span
-          data-monto
-          className={`block text-[clamp(1.25rem,12cqi,2rem)] leading-tight font-bold wrap-anywhere tabular-nums ${hayRecuperado ? "text-exito" : "text-tinta"}`}
-        >
-          <Montos montos={recuperado} />
+      <Link href="/cobros?ver=todos" className="@container flex min-w-0 flex-col px-4 pt-4 pb-3 active:bg-fondo">
+        <span className="text-base font-medium text-tinta-2">Por cobrar</span>
+        <span data-monto className="block text-[clamp(1.25rem,12cqi,2rem)] leading-tight font-bold wrap-anywhere tabular-nums">
+          <Montos montos={porCobrar} />
         </span>
-        <span className="text-sm text-tinta-3">{hayRecuperado ? "Cobrado de autos que ya estaban vencidos" : "Todavía nada cobrado de lo vencido este mes"}</span>
+        <span className="mt-1 text-sm font-medium text-primario">Ver quién debe →</span>
       </Link>
-      <FilaPlata href="/cobros?ver=todos" titulo="Por cobrar" montos={porCobrar} />
       <FilaPlata href="/cobros?ver=vencidos" titulo="Vencido" montos={vencido} color={tieneMonto(vencido) ? "text-peligro" : undefined} />
     </section>
   );

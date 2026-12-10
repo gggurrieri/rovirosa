@@ -1,6 +1,6 @@
 // Backoffice → Avisos: soporte publica un aviso (para una empresa o para todas) con fecha de inicio
 // y fin. Se ve arriba de cada pantalla; los comunes se pueden cerrar y los urgentes no. Terminarlo
-// lo saca de inmediato sin borrarlo.
+// lo saca de inmediato sin borrarlo. Eliminarlo lo saca de la lista y queda en el registro.
 const c = require("./comun.cjs");
 const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // soporte en las pruebas (y dueña de Rovirosa demo)
 
@@ -69,7 +69,26 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // soporte en las pruebas (
   c.ok(c.sql("select count(*) from public.avisos") === "2", "Nada se borra: siguen los 2 avisos");
   c.ok(c.sql("select count(*) from public.auditoria where tabla = 'avisos'") === "3", "Publicar y terminar quedan en la auditoría");
 
-  // 6. Computadora
+  // 6. Eliminar: el que se estaba mostrando se apaga y sale de la lista; queda en el registro
+  await soporte.goto(`${c.APP}/plataforma?vista=avisos`);
+  await c.texto(soporte);
+  await soporte.getByLabel(/^Eliminar el aviso «Mañana de 22 a 23 h/).click();
+  await soporte.getByRole("button", { name: /^Sí, eliminar el aviso «Mañana de 22 a 23 h/ }).click();
+  await lista.getByText("Mañana de 22 a 23 h").waitFor({ state: "detached" });
+  t = (await lista.innerText()).replace(/\s+/g, " ");
+  c.ok(!t.includes("Mañana de 22 a 23 h") && t.includes("Se cayó la carga de gastos"), "El eliminado sale de la lista y el otro queda");
+  const registro = soporte.getByRole("region", { name: "Registro de prendidos y apagados" });
+  t = (await registro.innerText()).replace(/\s+/g, " ");
+  c.ok(t.includes("Eliminado") && t.includes("Mañana de 22 a 23 h") && t.includes("Apagado antes"), "El registro muestra publicado, apagado y eliminado");
+  c.ok(c.sql("select count(*) from public.avisos_eventos") === "5", "5 movimientos: 2 publicados, 2 apagados (uno al eliminarlo) y 1 eliminado");
+  c.ok(c.sql("select count(*) from public.avisos") === "2", "Nada se borra: el eliminado sigue guardado");
+  await duenio.reload();
+  await c.texto(duenio);
+  c.ok((await duenio.getByRole("region", { name: "Avisos de TrakRoad" }).count()) === 0, "El eliminado ya no se muestra");
+  c.ok(await c.sinScrollHorizontal(soporte), "Registro sin scroll horizontal a 375 px");
+  await soporte.screenshot({ path: `${c.CAPTURAS}/47-registro-375.png`, fullPage: true });
+
+  // 7. Computadora
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(pc, "dueno@demo.com");
   await c.entrarConFaceID(pc);

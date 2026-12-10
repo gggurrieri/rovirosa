@@ -26,32 +26,6 @@ export function IconoAsistente({ tamano = 30, chispa = "currentColor" }: { taman
   );
 }
 
-/** Lo dispara la barra "Preguntale a TrakRoad" de Inicio (BarraPreguntar). */
-export const EVENTO_ABRIR = "trakroad:abrir-asistente";
-
-/** ¿Está a la vista la barra de Inicio (data-abre-asistente)? Mientras se ve, no hace falta el ícono. */
-function useBarraEnPantalla(ruta: string) {
-  const [enPantalla, setEnPantalla] = useState(false);
-  useEffect(() => {
-    const observador = new IntersectionObserver(([e]) => setEnPantalla(e.isIntersecting));
-    // Al navegar, la pantalla nueva puede llegar un poco después que la ruta: se busca unas veces.
-    let intentos = 0;
-    let espera: ReturnType<typeof setTimeout>;
-    const buscar = () => {
-      const barra = document.querySelector("[data-abre-asistente]");
-      if (barra) observador.observe(barra);
-      else if (++intentos < 8) espera = setTimeout(buscar, 250);
-    };
-    buscar();
-    return () => {
-      clearTimeout(espera);
-      observador.disconnect();
-      setEnPantalla(false);
-    };
-  }, [ruta]);
-  return enPantalla;
-}
-
 /**
  * Área que se ve de verdad (sin el teclado). En iPhone el teclado no achica la pantalla: Safari
  * corre lo visible hacia arriba y un panel fijo queda corrido (se pierde el encabezado y asoma la
@@ -104,14 +78,6 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
   const titulo = useRef<HTMLHeadingElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const visible = muestraAsistente(ruta);
-  const barraEnPantalla = useBarraEnPantalla(ruta);
-
-  // La barra "Preguntale a TrakRoad" de Inicio abre el mismo panel.
-  useEffect(() => {
-    const abrir = () => setAbiertoEn(window.location.pathname);
-    window.addEventListener(EVENTO_ABRIR, abrir);
-    return () => window.removeEventListener(EVENTO_ABRIR, abrir);
-  }, []);
   const area = useAreaVisible(abierto && !computadora);
 
   // En el celular, con el panel abierto la pantalla de atrás no se desplaza.
@@ -199,7 +165,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
   }
 
   // Con la barra de Inicio a la vista, el ícono sobra: aparece al bajar.
-  const mostrarIcono = visible && !abierto && !barraEnPantalla && !(escribiendo && !computadora);
+  const mostrarIcono = visible && !abierto && !(escribiendo && !computadora);
 
   return (
     <div data-asistente>

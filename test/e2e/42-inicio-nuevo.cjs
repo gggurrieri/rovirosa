@@ -1,6 +1,5 @@
-// Inicio (para todos): saludo, el día en tres números, la plata con lo recuperado primero,
-// "Necesita tu atención" en filas compactas y los viajes. La barra para preguntar al asistente
-// (prototipo) sale solo para soporte.
+// Inicio (para todos): saludo, el día en tres números, la plata (por cobrar y vencido),
+// "Necesita tu atención" en filas compactas, los viajes y el resumen del mes (con lo recuperado).
 const c = require("./comun.cjs");
 const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
 
@@ -27,11 +26,14 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
   const main = page.locator("main");
   const h1 = await main.getByRole("heading", { level: 1 }).innerText();
   c.ok(/^(Buen día|Buenas tardes|Buenas noches)/.test(h1), `Saluda según la hora (${h1})`);
-  c.ok(await page.getByRole("button", { name: "Preguntale a TrakRoad…" }).isVisible(), "Barra para preguntar arriba");
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad…" }).count()) === 0, "Sin barra para preguntar: el asistente se abre con el ícono flotante");
   const dia = await page.getByRole("navigation", { name: "Tu día" }).innerText();
-  c.ok(/en viaje/.test(dia) && /sale/.test(dia) && /atrasad/.test(dia), "El día en tres números (salen hoy, en viaje, atrasados)");
+  c.ok(/en viaje/.test(dia) && /sale/.test(dia) && /esta semana/.test(dia) && !/atrasad/.test(dia),
+    "El día en tres números (salen hoy, en viaje, esta semana); los atrasados van en «Necesita tu atención»");
   const plata = await page.getByRole("region", { name: "Plata" }).innerText();
-  c.ok(plata.startsWith("Recuperado en") && plata.includes("Por cobrar") && plata.includes("Vencido"), "Plata: recuperado primero, después por cobrar y vencido");
+  c.ok(plata.startsWith("Por cobrar") && plata.includes("Vencido") && !plata.includes("Recuperado"), "Plata: por cobrar grande y vencido; lo recuperado va en el mes");
+  const vecesRecuperado = ((await main.innerText()).match(/Recuperado/g) ?? []).length;
+  c.ok(vecesRecuperado <= 1, `«Recuperado» no se repite: solo en el resumen del mes (${vecesRecuperado})`);
   c.ok(await page.getByRole("heading", { name: "Necesita tu atención" }).isVisible(), "Sección «Necesita tu atención»");
   c.ok(await page.getByRole("region", { name: "En viaje" }).isVisible(), "Viajes en curso en filas");
 
@@ -94,7 +96,8 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
   await c.texto(pc);
   const bPlata = await pc.locator('[aria-label="Plata"]').boundingBox();
   const bAtencion = await pc.locator("#atencion").boundingBox();
-  c.ok(bAtencion.x > bPlata.x + 100, "Compu: plata a la izquierda y atención a la derecha");
+  c.ok(bPlata.x > bAtencion.x + 100 && bAtencion.width > bPlata.width, "Compu: lo que hay que hacer en la columna ancha (izquierda); la plata a la derecha");
+  c.ok(bAtencion.y < 400 && bPlata.y < 400, "Compu: atención y plata se ven al abrir, sin bajar");
   c.ok(await c.sinScrollHorizontal(pc), "Inicio nuevo sin scroll horizontal a 1280 px");
   await pc.screenshot({ path: `${c.CAPTURAS}/inicio-nuevo-1280.png`, fullPage: true });
 

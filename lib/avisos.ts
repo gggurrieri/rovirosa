@@ -24,6 +24,19 @@ export type AvisoPlataforma = {
   creado_en: string;
 };
 
+/** Una fila del registro de prendidos y apagados (incluye los avisos eliminados). */
+export type EventoAviso = {
+  id: string;
+  aviso_id: string;
+  evento: "publicado" | "terminado" | "eliminado";
+  en: string;
+  empresa: string | null;
+  texto: string;
+  tono: TonoAvisoPlataforma;
+  desde: string;
+  hasta: string;
+};
+
 export type EstadoAviso = "programado" | "vigente" | "terminado";
 
 export function estadoAviso(a: Pick<AvisoPlataforma, "desde" | "hasta" | "terminado_en">, ahora: Date): EstadoAviso {

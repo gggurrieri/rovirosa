@@ -21,7 +21,7 @@ const c = require("./comun.cjs");
   c.ok(!(await page.locator("nav[aria-label=Secciones]").isVisible()), "Sin barra inferior a 1280 px");
   const resultados = await caja("section[aria-label='Resultados del mes']");
   const enCurso = await caja("h2:text-matches('^En viaje')");
-  c.ok(enCurso.x > resultados.x + resultados.width / 2, "Inicio en dos columnas: resultados a la izquierda, viajes a la derecha");
+  c.ok(resultados.x > enCurso.x + 200, "Inicio en dos columnas: viajes a la izquierda, resultados a la derecha");
   c.ok(await c.sinScrollHorizontal(page), "Inicio sin scroll horizontal a 1280 px");
   await page.screenshot({ path: `${c.CAPTURAS}/e1-inicio.png` });
 
