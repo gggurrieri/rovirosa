@@ -7,7 +7,7 @@ import { exigirAppAccion } from "@/lib/guardia";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 /** Resultado de una acción del backoffice: el error en palabras y si hay que volver a identificarse. */
-export type ResultadoAccion = { error: string | null; reautenticar?: boolean; ok?: boolean };
+export type ResultadoAccion = { error: string | null; reautenticar?: boolean; ok?: boolean; aviso?: string };
 
 /** Mensajes 22023 que escribe nuestra base (Postgres usa el mismo código para errores propios en inglés). */
 const MENSAJES_BASE = [
@@ -22,6 +22,7 @@ const MENSAJES_BASE = [
   "Un aviso dura hasta 60 días",
   "Ya hay 5 avisos",
   "Ese aviso no existe o ya terminó",
+  "Esperá un minuto",
 ];
 
 /** Traduce el error de la base: solo muestra textos conocidos, nunca un error interno. */
@@ -96,4 +97,16 @@ export async function terminarAviso(_: ResultadoAccion, datos: FormData): Promis
   const { error } = await supabase.rpc("terminar_aviso", { p_id: v.data.id });
   if (!error) revalidatePath("/", "layout");
   return traducir(error);
+}
+
+/** Manda un mensaje de prueba por Telegram (como mucho uno por minuto). */
+export async function probarTelegram(): Promise<ResultadoAccion> {
+  await exigirAppAccion();
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("probar_telegram");
+  if (error) return traducir(error);
+  revalidatePath("/plataforma");
+  return data
+    ? { error: null, ok: true, aviso: "Mensaje enviado: fijate en Telegram. En unos minutos se confirma abajo si llegó." }
+    : { error: "No salió: falta configurar el bot de Telegram (token y chat en el Vault de Supabase)." };
 }

@@ -1,6 +1,8 @@
 import { Aviso, Chip, Tarjeta, type TonoChip } from "@/components/ui";
 import { ZONA_HORARIA } from "@/lib/formato";
-import { type EstadoSalud, type FilaFlujo, duracion, formatearMs, resumirSalud, type SaludCruda } from "@/lib/salud";
+import { type EstadoSalud, type EstadoTelegram, type FilaFlujo, duracion, formatearMs, porcentajeUso, resumirSalud, type SaludCruda } from "@/lib/salud";
+import { probarTelegram } from "./acciones";
+import { FormularioAccion } from "./FormularioAccion";
 
 const ESTADO: Record<EstadoSalud, { tono: TonoChip; acento: "peligro" | "advertencia" | "exito" }> = {
   caida: { tono: "peligro", acento: "peligro" },
@@ -14,6 +16,38 @@ const FLUJO: Record<FilaFlujo["estado"], { tono: TonoChip; texto: string }> = {
   bien: { tono: "exito", texto: "Bien" },
   sin_datos: { tono: "neutro", texto: "Sin uso" },
 };
+
+const TELEGRAM: Record<EstadoTelegram, { tono: TonoChip; texto: string }> = {
+  llego: { tono: "exito", texto: "Llegó" },
+  esperando: { tono: "neutro", texto: "Enviado" },
+  no_llego: { tono: "peligro", texto: "No llegó" },
+  no_salio: { tono: "peligro", texto: "No salió" },
+};
+
+/** Una barra de uso: cuánto de lo que permite el plan. */
+function Uso({ nombre, usado, limite }: { nombre: string; usado: number; limite: number }) {
+  const { porcentaje, alerta } = porcentajeUso(usado, limite);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 tabular-nums">
+        <p className="text-base font-semibold">{nombre}</p>
+        <p className="text-sm text-tinta-2">
+          {usado.toLocaleString("es-AR")} de {limite.toLocaleString("es-AR")} MB · {porcentaje} %
+        </p>
+      </div>
+      <div
+        role="meter"
+        aria-label={`${nombre}: ${porcentaje} % usado`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={porcentaje}
+        className="h-2.5 overflow-hidden rounded-full bg-borde"
+      >
+        <div className={`h-full rounded-full ${alerta ? "bg-advertencia" : "bg-primario"}`} style={{ width: `${Math.max(porcentaje, 1)}%` }} />
+      </div>
+    </div>
+  );
+}
 
 const fechaHora = (iso: string) =>
   new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
@@ -67,6 +101,55 @@ export function Salud({ s }: { s: SaludCruda }) {
       )}
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
+        {s.uso && (
+          <Tarjeta relleno="amplio">
+            <section aria-label="Uso del plan" className="flex flex-col gap-3">
+              <div>
+                <h3 className="text-lg font-semibold">Uso del plan</h3>
+                <p className="text-sm text-tinta-3">El plan gratis de Supabase tiene un tope. Desde el 80 % llega un aviso por Telegram.</p>
+              </div>
+              <Uso nombre="Base de datos" usado={s.uso.base_mb} limite={s.uso.base_limite_mb} />
+              <Uso nombre="Fotos y archivos" usado={s.uso.archivos_mb} limite={s.uso.archivos_limite_mb} />
+            </section>
+          </Tarjeta>
+        )}
+
+        <Tarjeta relleno="amplio">
+          <section aria-label="Avisos por Telegram" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg font-semibold">Avisos por Telegram</h3>
+                <p className="text-sm text-tinta-3">{s.telegram_configurado ? "El bot está configurado." : "Falta configurar el bot: los avisos no le llegan a nadie."}</p>
+              </div>
+              <FormularioAccion
+                accion={probarTelegram}
+                ocultos={{}}
+                texto="Probar Telegram"
+                etiqueta="Mandar un mensaje de prueba por Telegram"
+                volver="/plataforma?vista=salud"
+                exito="Mensaje enviado."
+                className="flex w-full flex-col items-start gap-1 sm:w-auto sm:max-w-56 sm:items-end sm:text-right"
+              />
+            </div>
+            {!s.telegram || s.telegram.length === 0 ? (
+              <p className="text-base text-tinta-2">Todavía no se mandó ningún mensaje.</p>
+            ) : (
+              <ul aria-label="Últimos mensajes" className="flex flex-col divide-y divide-borde">
+                {s.telegram.map((t, i) => (
+                  <li key={`${t.en}-${i}`} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
+                    <p className="text-sm break-words">{t.texto.replace(/^TrakRoad · /, "")}</p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-tinta-2">
+                      <Chip tono={TELEGRAM[t.estado].tono}>{TELEGRAM[t.estado].texto}</Chip>
+                      <span className="tabular-nums">{fechaHora(t.en)}</span>
+                      {t.error && t.estado !== "llego" && <span className="break-words">{t.error}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </Tarjeta>
+
         <Tarjeta relleno="amplio">
           <h3 className="text-lg font-semibold">Flujos clave (7 días)</h3>
           <p className="text-sm text-tinta-3">Cuánto tardan 3 de cada 4 veces y cuántas fallan. Los rechazos de negocio (por ejemplo, cobrar de más) no son fallas.</p>
@@ -92,7 +175,7 @@ export function Salud({ s }: { s: SaludCruda }) {
         </Tarjeta>
 
         <Tarjeta relleno="amplio">
-          <h3 className="text-lg font-semibold">Últimos problemas (7 días)</h3>
+          <h3 className="text-lg font-semibold">Historial de alertas (30 días)</h3>
           {s.recientes.length === 0 ? (
             <p className="mt-2 text-base text-tinta-2">Ninguno.</p>
           ) : (

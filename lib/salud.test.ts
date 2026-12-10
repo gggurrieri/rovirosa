@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clasificarError, duracion, filaFlujo, formatearMs, resumirSalud, type SaludCruda } from "./salud";
+import { clasificarError, porcentajeUso, duracion, filaFlujo, formatearMs, resumirSalud, type SaludCruda } from "./salud";
 
 const base = (cambios: Partial<SaludCruda> = {}): SaludCruda => ({
   ahora: "2026-12-08T15:00:00Z",
@@ -110,5 +110,17 @@ describe("formato", () => {
     expect(duracion("2026-12-08T14:00:00Z", "2026-12-08T14:12:00Z")).toBe("12 min");
     expect(duracion("2026-12-08T10:00:00Z", "2026-12-08T13:00:00Z")).toBe("3 h");
     expect(duracion("2026-12-05T10:00:00Z", "2026-12-08T10:00:00Z")).toBe("3 días");
+  });
+});
+
+describe("porcentajeUso", () => {
+  it("avisa desde el 80 % y redondea para abajo", () => {
+    expect(porcentajeUso(399, 500)).toEqual({ porcentaje: 79, alerta: false });
+    expect(porcentajeUso(400, 500)).toEqual({ porcentaje: 80, alerta: true });
+  });
+  it("no pasa del 100 % ni se rompe sin límite", () => {
+    expect(porcentajeUso(700, 500)).toEqual({ porcentaje: 100, alerta: true });
+    expect(porcentajeUso(10, 0)).toEqual({ porcentaje: 0, alerta: false });
+    expect(porcentajeUso(-5, 500)).toEqual({ porcentaje: 0, alerta: false });
   });
 });

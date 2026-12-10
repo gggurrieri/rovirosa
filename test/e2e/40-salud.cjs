@@ -50,7 +50,31 @@ async function esperarFlujo(flujo) {
   c.ok(t.includes("Lento: \"Recordatorio de cobro\" tarda 4,0 s · desde hace 20 min"), "Muestra el problema abierto y desde cuándo");
   c.ok(t.includes("La app no responde") && t.includes("duró 15 min"), "Muestra los problemas de los últimos días y cuánto duraron");
   c.ok(t.includes("Iniciar sesión") && t.includes("Funcionó (24 h)") && t.includes("100 %"), "Muestra los flujos medidos y cuánto funcionó");
-  c.ok(t.includes("Telegram sin configurar"), "Avisa que el bot de Telegram no está configurado");
+  c.ok(t.includes("Telegram sin configurar") && t.includes("Falta configurar el bot"), "Avisa que el bot de Telegram no está configurado");
+  c.ok(t.includes("Historial de alertas (30 días)"), "El historial cubre 30 días");
+
+  // 4. Uso del plan: barras de la base y de las fotos
+  const uso = page.getByRole("region", { name: "Uso del plan" });
+  c.ok((await uso.getByRole("meter").count()) === 2, "Muestra el uso de la base y de las fotos");
+  c.ok((await uso.innerText()).includes("de 500 MB"), "Con el límite del plan gratis");
+
+  // 5. Probar Telegram: sin bot avisa que falta configurarlo; con bot manda y queda en la lista
+  const tg = page.getByRole("region", { name: "Avisos por Telegram" });
+  await tg.getByRole("button", { name: "Mandar un mensaje de prueba por Telegram" }).click();
+  await tg.getByText("falta configurar el bot", { exact: false }).last().waitFor();
+  c.ok(true, "Sin bot configurado, avisa que falta configurarlo");
+  c.sql("insert into vault.decrypted_secrets (name, decrypted_secret) values ('telegram_token', '123:abc'), ('telegram_chat_id', '42')");
+  await page.reload();
+  await tg.getByRole("button", { name: "Mandar un mensaje de prueba por Telegram" }).click();
+  await tg.getByText("Mensaje enviado: fijate en Telegram", { exact: false }).waitFor();
+  c.ok(c.sql("select count(*) from net.pedidos where body ->> 'text' like '%Mensaje de prueba%'") === "1", "Sale el pedido a Telegram");
+  await page.reload();
+  const lista = tg.getByRole("list", { name: "Últimos mensajes" });
+  c.ok((await lista.innerText()).replace(/\s+/g, " ").includes("🧪 Mensaje de prueba"), "La prueba aparece en los últimos mensajes");
+  await tg.getByRole("button", { name: "Mandar un mensaje de prueba por Telegram" }).click();
+  await tg.getByText("Esperá un minuto", { exact: false }).waitFor();
+  c.ok(true, "Una segunda prueba enseguida no sale");
+
   c.ok(await c.sinScrollHorizontal(page), "Sin scroll horizontal a 375 px");
   await page.screenshot({ path: `${c.CAPTURAS}/salud-375.png`, fullPage: true });
 
