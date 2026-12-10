@@ -1,6 +1,7 @@
 // Lógica de viajes: estados, armado del viaje antes de guardarlo y avisos de
 // disponibilidad. Funciones puras; la base vuelve a validar todo.
 
+import { celularNuevo, MENSAJE_CELULAR } from "./cliente-nuevo";
 import { parsearPlata, type ResultadoParseo } from "./cobros";
 import { formatearFecha, type Moneda } from "./formato";
 
@@ -200,11 +201,15 @@ export function armarItem(a: AutoBorrador, n: number): { ok: true; item: ItemNue
   } else if (a.cliente_nuevo) {
     const nombre = a.cliente_nuevo.nombre.trim().replace(/\s+/g, " ");
     if (nombre === "") return falla(`Escribí el nombre del cliente nuevo (auto ${n}).`);
-    const whatsapp = a.cliente_nuevo.whatsapp.replace(/[^\d+]/g, "");
-    if (whatsapp !== "" && whatsapp.replace(/\D/g, "").length < 8) {
-      return falla(`Revisá el WhatsApp del cliente nuevo (auto ${n}): tiene que tener al menos 8 números.`);
+    // Igual que en «Nuevo cliente»: formato internacional, y sin 15 ni característica faltante
+    // (un número así se guardaría mal y el recordatorio no llegaría).
+    let whatsapp: string | null = null;
+    if (a.cliente_nuevo.whatsapp.trim() !== "") {
+      const celular = celularNuevo(a.cliente_nuevo.whatsapp);
+      if ("error" in celular) return falla(`Auto ${n}: ${MENSAJE_CELULAR[celular.error]}`);
+      whatsapp = celular.numero;
     }
-    item.cliente_nuevo = { nombre, whatsapp: whatsapp === "" ? null : whatsapp };
+    item.cliente_nuevo = { nombre, whatsapp };
   } else {
     return falla(`Elegí el cliente del auto ${n}.`);
   }

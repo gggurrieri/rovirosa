@@ -11,6 +11,7 @@ import { textoHecho } from "@/lib/cobranza";
 import { obtenerFichaCliente } from "@/lib/datos-clientes";
 import { obtenerCobranzaCliente } from "@/lib/datos-cobranza";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
+import { mostrarWhatsApp } from "@/lib/cliente-nuevo";
 import { haceCuanto } from "@/lib/recordatorio";
 import { tieneMonto } from "@/lib/tablero";
 import { FormularioCliente } from "./FormularioCliente";
@@ -50,7 +51,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
         <h1 className="text-2xl font-bold break-words">
           {c.nombre} {!c.activo && <span className="text-base font-normal text-slate-600">(inactivo)</span>}
         </h1>
-        <p className="mt-1 text-base text-slate-600">{[c.ciudad, c.whatsapp && `WhatsApp ${c.whatsapp}`].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>
+        <p className="mt-1 text-base text-slate-600">{[c.ciudad, c.whatsapp && `WhatsApp ${mostrarWhatsApp(c.whatsapp)}`].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>
         <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
           <div>
             <dt className="text-slate-600">Debe</dt>

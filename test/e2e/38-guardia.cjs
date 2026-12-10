@@ -36,8 +36,7 @@ const RUTAS = paginas(RAIZ)
     // Cada parte variable toma el id según la parte anterior: /viajes/[id], /pagos/[id], …
     return partes.map((p, i) => (p.startsWith("[") ? ids[`${p}@${partes[i - 1]}`] || "undefined" : p)).join("/");
   })
-  .filter((r) => !r.includes("undefined") && !/\/\//.test(r))
-  .concat(["/muestra/inicio"]);
+  .filter((r) => !r.includes("undefined") && !/\/\//.test(r));
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const leer = (t) => JSON.parse(Buffer.from(t, "base64url").toString());

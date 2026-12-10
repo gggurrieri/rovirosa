@@ -7,7 +7,7 @@ import { z } from "zod";
 import { validarPlazos } from "@/lib/cobranza";
 import { mensajeDeBase } from "@/lib/errores";
 import { anotarFlujo, inicio } from "@/lib/flujos";
-import { celularNuevo, MENSAJE_CELULAR, mismoNombre } from "@/lib/cliente-nuevo";
+import { celularNuevo, MENSAJE_CELULAR, mismoNombre, mismoWhatsApp } from "@/lib/cliente-nuevo";
 import { type AutoAdeudado, armarMensaje, linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -139,7 +139,7 @@ export async function crearCliente(_anterior: EstadoNuevoCliente, formData: Form
     const igual = mismoNombre(nombre, existentes ?? []);
     if (igual) return { error: null, duplicado: { id: igual.id, nombre: igual.nombre, por: "nombre" } };
     // El mismo WhatsApp con otro nombre ("Tiberio" y "Tiberio Rossi"): la deuda quedaría partida en dos fichas.
-    const mismoNumero = whatsapp ? (existentes ?? []).find((c) => c.whatsapp && normalizarWhatsApp(c.whatsapp) === whatsapp) : undefined;
+    const mismoNumero = mismoWhatsApp(whatsapp, existentes ?? []);
     if (mismoNumero) return { error: null, duplicado: { id: mismoNumero.id, nombre: mismoNumero.nombre, por: "whatsapp" } };
   }
   const { data, error } = await supabase

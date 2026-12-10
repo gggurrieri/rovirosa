@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { celularNuevo, mismoNombre } from "./cliente-nuevo";
+import { celularNuevo, mismoNombre, mismoWhatsApp, mostrarWhatsApp } from "./cliente-nuevo";
 
 describe("celular de un cliente nuevo", () => {
   it.each([
@@ -43,5 +43,32 @@ describe("mismo nombre", () => {
   it("otro nombre o vacío: nada", () => {
     expect(mismoNombre("Tiberio", clientes)).toBeUndefined();
     expect(mismoNombre("", clientes)).toBeUndefined();
+  });
+});
+
+describe("WhatsApp guardado", () => {
+  it.each([
+    ["5491164552139", "11 6455-2139"],
+    ["5493515551234", "351 555-1234"],
+    ["541164552139", "11 6455-2139"],
+    ["1164552139", "11 6455-2139"],
+    ["59899123456", "+59899123456"],
+    ["", ""],
+    [null, ""],
+    ["cualquier cosa", "cualquier cosa"],
+  ])("%s → %s", (guardado, vista) => {
+    expect(mostrarWhatsApp(guardado)).toBe(vista);
+  });
+
+  it("mismo WhatsApp aunque esté guardado en otro formato", () => {
+    const clientes = [
+      { id: "1", whatsapp: null },
+      { id: "2", whatsapp: "11 6455-2139" },
+      { id: "3", whatsapp: "5493515551234" },
+    ];
+    expect(mismoWhatsApp("5491164552139", clientes)?.id).toBe("2");
+    expect(mismoWhatsApp("5493515551234", clientes)?.id).toBe("3");
+    expect(mismoWhatsApp("5491100000000", clientes)).toBeUndefined();
+    expect(mismoWhatsApp(null, clientes)).toBeUndefined();
   });
 });
