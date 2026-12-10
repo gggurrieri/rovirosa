@@ -11,9 +11,11 @@ SALIDA=$2
   echo "-- Backup de TrakRoad: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   # Al restaurar, que no corran los triggers (auditoría, reglas de cobro): los datos ya los cumplieron.
   echo "set session_replication_role = replica;"
-  # plataforma_config ya trae una fila de las migraciones (la dirección de la app): se reemplaza por
-  # la del backup (la única tabla de configuración que crean las migraciones con datos).
+  # Tablas de configuración que las migraciones ya crean con datos: se reemplazan por las del backup
+  # (plataforma_config: la dirección de la app; funciones: el catálogo y el interruptor general).
+  # Con session_replication_role = replica no se controlan las claves foráneas, así que el orden da igual.
   echo "delete from public.plataforma_config;"
+  echo "delete from public.funciones;"
   pg_dump "$CONEXION" --data-only --no-owner --no-privileges --table='auth.users' --table='auth.identities'
   pg_dump "$CONEXION" --data-only --no-owner --no-privileges --schema=public
   echo "set session_replication_role = origin;"
