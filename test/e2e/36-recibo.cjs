@@ -76,6 +76,31 @@ async function registrarPago(page, cliente, monto) {
   c.ok(pdf2.status() === 200 && (pdf2.headers()["content-type"] ?? "").includes("pdf") && c.sql(`select numero from public.recibos where pago_id = '${pago2}'`) === "2",
     "\"Ver recibo\" baja el PDF (N° 0002) para mandarlo por otro lado");
 
+  // 4b. «Ver recibo» abre el recibo dentro de la app (con «Volver»), sin salir a otra app,
+  //     y dice lo mismo que el PDF
+  await cel.goto(`${c.APP}/cobros`);
+  await c.texto(cel);
+  const tarjetaMaria = cel.locator("li", { hasText: "María Gómez (ficticia)" }).filter({ hasText: "$ 100.000" }).first();
+  await Promise.all([cel.waitForURL(new RegExp(`/cobros/pagos/${pago2}/ver$`)), tarjetaMaria.getByRole("link", { name: "Ver recibo" }).click()]);
+  await c.texto(cel);
+  const recibo = cel.getByRole("article", { name: "Recibo N° 0002" });
+  const enPantalla = (await recibo.innerText()).replace(/\s+/g, " ");
+  c.ok(enPantalla.includes("Recibimos de María Gómez la suma de $ 100.000 (pesos cien mil)") && enPantalla.includes("Total recibido $ 100.000")
+    && enPantalla.includes("Documento no válido como factura."), `La pantalla muestra el recibo N° 0002 completo (${enPantalla.slice(0, 120)}…)`);
+  const pdfDeNuevo = await cel.request.get(`${c.APP}/cobros/pagos/${pago2}/recibo`);
+  c.ok((pdfDeNuevo.headers()["content-disposition"] ?? "").includes("recibo-0002.pdf") && c.sql(`select count(*) from public.recibos where pago_id = '${pago2}'`) === "1",
+    "Ver el recibo en pantalla y bajar el PDF usan el mismo número (no gasta números)");
+  c.ok(await cel.getByRole("link", { name: "Volver a Cobros" }).isVisible(), "Tiene «Volver a Cobros» (en la app instalada no hay botón atrás)");
+  c.ok(await cel.getByRole("link", { name: /Compartir o guardar el PDF/ }).isVisible() && await cel.locator("button:has-text('Mandar recibo por WhatsApp')").isVisible(),
+    "Desde el recibo: mandarlo por WhatsApp o compartir el PDF");
+  c.ok(await c.sinScrollHorizontal(cel), "Recibo en pantalla sin scroll horizontal a 375 px");
+  await cel.screenshot({ path: `${c.CAPTURAS}/recibo-3-pantalla-375.png`, fullPage: true });
+  const prefetch = c.sql(`select count(*) from public.recibos where empresa_id = '${EMPRESA}'`);
+  await cel.goto(`${c.APP}/cobros`);
+  await c.texto(cel);
+  await cel.waitForTimeout(800);
+  c.ok(c.sql(`select count(*) from public.recibos where empresa_id = '${EMPRESA}'`) === prefetch, "Mirar la lista no numera recibos (sin prefetch de «Ver recibo»)");
+
   // 5. Anulado el pago, el link sigue abriendo (la base lo marca anulado) y la tarjeta ya no ofrece el recibo
   c.sql(`update public.pagos set anulado_en = now(), anulado_motivo = 'Prueba' where id = '${pago1}'`);
   const token = link.split("/").pop();
