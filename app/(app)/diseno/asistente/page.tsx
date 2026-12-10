@@ -18,7 +18,7 @@ export default async function PrototipoAsistente() {
   return (
     <div className="flex flex-col gap-4 lg:max-w-xl">
       <EncabezadoPagina volver={{ href: "/mas", texto: "Más" }} titulo="Preguntale a TrakRoad" />
-      <Aviso tono="advertencia">Prototipo con datos de ejemplo. No guardamos lo que escribís, solo el tipo de pregunta.</Aviso>
+      <Aviso tono="advertencia">Prototipo con datos de ejemplo.</Aviso>
       <Conversacion sugerencias={SUGERENCIAS} />
     </div>
   );
