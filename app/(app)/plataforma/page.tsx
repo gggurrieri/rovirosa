@@ -4,9 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Aviso, Chip, EncabezadoPagina, Tarjeta, type TonoChip } from "@/components/ui";
-import { obtenerAdopcion, obtenerSalud } from "@/lib/datos-plataforma";
+import { obtenerAdopcion, obtenerAsistente, obtenerSalud } from "@/lib/datos-plataforma";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EmpresaResumida, type Montos, type Semaforo, nombreSemana, resumirAdopcion } from "@/lib/plataforma";
+import { Asistente } from "./Asistente";
 import { Salud } from "./Salud";
 
 export const metadata: Metadata = { title: "Adopción y salud · TrakRoad" };
@@ -50,7 +51,7 @@ function ultimoIngreso(ultimo: string | null, hoy: string) {
  */
 export default async function Plataforma({ searchParams }: PageProps<"/plataforma">) {
   await exigirApp();
-  const [adopcion, salud, sp] = await Promise.all([obtenerAdopcion(), obtenerSalud(), searchParams]);
+  const [adopcion, salud, asistente, sp] = await Promise.all([obtenerAdopcion(), obtenerSalud(), obtenerAsistente(), searchParams]);
   if (!adopcion) notFound();
   if (adopcion === "requiere_llave") {
     return (
@@ -80,6 +81,7 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
       </p>
 
       {salud && salud !== "requiere_llave" && <Salud s={salud} />}
+      {asistente && <Asistente a={asistente} />}
 
       {empresas.length === 0 ? (
         <Tarjeta>Todavía no hay empresas.</Tarjeta>

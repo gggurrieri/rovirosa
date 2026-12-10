@@ -4,6 +4,7 @@ import "server-only";
 import { cache } from "react";
 import { aCentavos, fallo } from "./datos";
 import type { AdopcionCruda, Montos } from "./plataforma";
+import type { ResumenAsistenteCrudo } from "./asistente-medicion";
 import type { SaludCruda } from "./salud";
 import { crearClienteServidor } from "./supabase/server";
 
@@ -44,4 +45,25 @@ export async function obtenerSalud(): Promise<SaludCruda | "requiere_llave" | nu
   if (!data) return null;
   if ((data as { requiere_llave?: boolean }).requiere_llave) return "requiere_llave";
   return data as SaludCruda;
+}
+
+/** Medición del asistente de los últimos 30 días (solo soporte; null para el resto). */
+export async function obtenerAsistente(): Promise<ResumenAsistenteCrudo | null> {
+  const { data, error } = await (await crearClienteServidor()).rpc("asistente_plataforma", { p_dias: 30 });
+  if (error) fallo("la medición del asistente", error);
+  if (!data) return null;
+  const d = data as ResumenAsistenteCrudo;
+  // bigint/count puede llegar como texto: se pasa a número
+  const n = (x: unknown) => Number(x) || 0;
+  return {
+    ...d,
+    total: n(d.total),
+    personas: n(d.personas),
+    no_se: n(d.no_se),
+    votos_si: n(d.votos_si),
+    votos_no: n(d.votos_no),
+    por_clave: d.por_clave.map((c) => ({ clave: c.clave, n: n(c.n), si: n(c.si), no: n(c.no) })),
+    por_via: Object.fromEntries(Object.entries(d.por_via).map(([k, v]) => [k, n(v)])),
+    por_ruta: d.por_ruta.map((r) => ({ ruta: r.ruta, n: n(r.n) })),
+  };
 }

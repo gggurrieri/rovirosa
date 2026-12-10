@@ -47,6 +47,17 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001"; // dueña de Rovirosa (demo
   c.ok(t.includes("Recuperado este mes") && t.includes("Activación") && t.includes("Carga por semana"), "Muestra recuperado, activación y carga por semana");
   c.ok((await page.getByRole("table").count()) === 1, "Con carga propia, muestra el gráfico y la tabla por semana");
   c.ok(c.sql(`select count(*) from public.accesos where user_id = '${GABI}'`) === "1", "El uso de la admin igual se anota (pero no se cuenta para la empresa)");
+  // Medición del asistente: tipos de pregunta, nunca el texto ni de quién
+  c.ok(t.includes("Asistente (prototipo)") && t.includes("Todavía nadie le preguntó nada"), "Asistente: sin consultas, lo dice");
+  c.sql(`insert into public.consultas_asistente (empresa_id, quien, clave, via, ruta, voto) values
+    ('00000000-0000-4000-8000-000000000001', '${GABI}', 'deuda', 'escrito', '/', 'si'),
+    ('00000000-0000-4000-8000-000000000001', '${GABI}', 'deuda', 'dictado', '/', null),
+    ('00000000-0000-4000-8000-000000000001', '${GABI}', 'noSe', 'escrito', '/clientes', 'no')`);
+  await page.reload();
+  t = await c.texto(page);
+  const bloque = (await page.getByRole("region", { name: "Asistente" }).innerText()).replace(/\s+/g, " ");
+  c.ok(bloque.includes("Preguntas 3") && bloque.includes("No la entendió 33 %") && bloque.includes("Le sirvió 50 %"), `Asistente: totales, «no sé» y votos (${bloque.slice(0, 160)})`);
+  c.ok(/Deudas y cobros\s*👍 1 · 👎 0\s*2/.test(bloque) && /Dictado \(voz\)\s*1/.test(bloque) && /\/clientes\s*1/.test(bloque), "Asistente: qué, cómo y desde dónde preguntan");
   c.ok(await c.sinScrollHorizontal(page), "Sin scroll horizontal a 375 px");
   await page.screenshot({ path: `${c.CAPTURAS}/plataforma-375.png`, fullPage: true });
 
