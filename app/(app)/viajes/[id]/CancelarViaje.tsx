@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { type Anticipo, textoAnticipo, validarCancelacion } from "@/lib/entregas";
 import type { Moneda } from "@/lib/formato";
@@ -11,6 +12,7 @@ const estadoInicial: EstadoFormulario = { error: null };
 /**
  * Cancelar un viaje que todavía no salió. Si ya tiene pagos, se elige qué pasa con
  * lo cobrado: queda como seña (cobrado) o a favor del cliente para otro viaje.
+ * Se abre desde el menú ⋯ del viaje (?cancelar=1); «No» vuelve al viaje sin tocar nada.
  */
 export function CancelarViaje({
   viajeId,
@@ -24,22 +26,13 @@ export function CancelarViaje({
   clientes: string;
 }) {
   const [resultado, accion, enviando] = useActionState(cancelarViaje, estadoInicial);
-  const [abierto, setAbierto] = useState(false);
   const [anticipo, setAnticipo] = useState<Anticipo | null>(null);
   const [motivo, setMotivo] = useState("");
   const tienePagos = Object.keys(cobrado).length > 0;
   const error = validarCancelacion({ tienePagos, anticipo, motivo });
 
-  if (!abierto) {
-    return (
-      <button type="button" onClick={() => setAbierto(true)} className="self-end py-2 text-sm font-medium text-red-700">
-        Cancelar viaje
-      </button>
-    );
-  }
-
   return (
-    <form action={accion} className="flex flex-col gap-3 rounded-xl bg-red-50 p-4">
+    <form id="cancelar" action={accion} className="flex flex-col gap-3 rounded-xl bg-red-50 p-4">
       <input type="hidden" name="viaje_id" value={viajeId} />
       <input type="hidden" name="desde" value={estado} />
       <input type="hidden" name="anticipo" value={anticipo ?? ""} />
@@ -82,9 +75,14 @@ export function CancelarViaje({
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => setAbierto(false)} className="h-12 rounded-xl border border-borde-campo bg-white text-base font-medium">
+        <Link
+          href={`/viajes/${viajeId}`}
+          replace
+          scroll={false}
+          className="flex h-12 items-center justify-center rounded-xl border border-borde-campo bg-white text-base font-medium"
+        >
           No
-        </button>
+        </Link>
         <button type="submit" disabled={enviando || error !== null} className="h-12 rounded-xl bg-red-700 text-base font-semibold text-white disabled:bg-red-300">
           {enviando ? "Cancelando…" : "Sí, cancelar"}
         </button>

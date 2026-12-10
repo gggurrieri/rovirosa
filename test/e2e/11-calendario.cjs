@@ -63,6 +63,15 @@ const corta = (iso) => fecha(iso).slice(0, 5);
   c.ok(c.sql(`select hasta = '${c.dias(3)}' and notas = 'Turno corrido' from public.bloqueos_disponibilidad where motivo = 'vtv'`) === "t" &&
     c.sql("select count(*) from public.bloqueos_disponibilidad where motivo = 'vtv'") === "1", "Editar bloqueo: guarda las fechas y las notas en el mismo bloqueo");
   await Promise.all([page.waitForURL(/\/calendario\/bloqueos\//), page.click("[aria-label='Agenda de Mosquito 1'] a[aria-label^='VTV']")]);
+  c.ok((await page.locator("input[name=motivo]").count()) === 0, "Bloqueo: anular no está a la vista, va en el menú ⋯");
+  await page.click("summary[aria-label='Más opciones del bloqueo']");
+  await Promise.all([page.waitForURL(/anular=1/), page.click("a:has-text('Anular bloqueo…')")]);
+  await page.click("#anular a:text-is('No')");
+  await page.waitForURL((u) => !u.search.includes("anular"));
+  c.ok((await page.locator("input[name=motivo]").count()) === 0, "Bloqueo: «No» cierra sin anular");
+  await page.click("summary[aria-label='Más opciones del bloqueo']");
+  await Promise.all([page.waitForURL(/anular=1/), page.click("a:has-text('Anular bloqueo…')")]);
+  c.ok(!(await page.locator("details[open]").count()), "Bloqueo: el menú se cierra al elegir y no tapa el formulario");
   await page.fill("input[name=motivo]", "Se pasó la VTV");
   await Promise.all([page.waitForURL(/anulado=1/), page.click("button:has-text('Anular bloqueo')")]);
   c.ok((await page.locator("[aria-label='Agenda de Mosquito 1'] a[aria-label^='VTV']").count()) === 0 &&

@@ -75,7 +75,8 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   await c.entrar(page, "dueno@demo.com");
   const antes = c.porCobrar();
   await page.goto(`${c.APP}/viajes/${SENA}`);
-  await page.click("button:has-text('Cancelar viaje')");
+  await page.click("summary[aria-label^='Más opciones del viaje']");
+  await Promise.all([page.waitForURL(/cancelar=1/), page.click("a:has-text('Cancelar viaje…')")]);
   const confirmar = page.locator("button:has-text('Sí, cancelar')");
   const tCan = await c.texto(page);
   c.ok(tCan.includes("Ya se cobró parte del viaje") && tCan.includes("Los $ 300.000 quedan como seña") && tCan.includes("quedan a favor de Juan Pérez (ficticio)"),
@@ -90,8 +91,7 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   c.ok(tSena.includes("Seña retenida: $ 300.000") && estado(SENA) === "cancelado" && c.porCobrar() === antes - 170_000_000,
     "Seña: el viaje queda cancelado, se retienen $ 300.000 y salen $ 1.700.000 de por cobrar");
 
-  await page.goto(`${c.APP}/viajes/${FAVOR}`);
-  await page.click("button:has-text('Cancelar viaje')");
+  await page.goto(`${c.APP}/viajes/${FAVOR}?cancelar=1`);
   await page.check("input[name=opcion] >> nth=1");
   await page.fill("input[name=motivo]", "Se pasa para enero");
   await Promise.all([page.waitForURL(/estado=cancelado/), page.click("button:has-text('Sí, cancelar')")]);
