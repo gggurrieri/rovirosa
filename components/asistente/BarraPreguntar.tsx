@@ -12,7 +12,7 @@ export function BarraPreguntar() {
       type="button"
       data-abre-asistente
       onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR))}
-      className="flex min-h-14 w-full items-center gap-3 rounded-full border border-borde bg-superficie py-2 pr-2 pl-4 text-left shadow-tarjeta active:bg-fondo lg:max-w-xl"
+      className="flex min-h-14 w-full items-center gap-3 rounded-full border border-borde bg-superficie py-2 pr-2 pl-4 text-left shadow-tarjeta active:bg-fondo"
     >
       <span className="min-w-0 flex-1 truncate text-base text-tinta-3">Preguntale a TrakRoad…</span>
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tinta text-white">

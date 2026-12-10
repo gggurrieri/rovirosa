@@ -88,7 +88,7 @@ export function InicioNuevo({
           <p className="text-base text-tinta-3">{fechaLarga(hoy)}</p>
         </div>
         {asistente && <BarraPreguntar />}
-        <nav aria-label="Tu día" className="grid grid-cols-3 divide-x divide-borde rounded-tarjeta bg-superficie shadow-tarjeta lg:max-w-xl">
+        <nav aria-label="Tu día" className="grid grid-cols-3 divide-x divide-borde rounded-tarjeta bg-superficie shadow-tarjeta">
           <Numero href="#proximos" valor={salenHoy} texto={salenHoy === 1 ? "sale hoy" : "salen hoy"} />
           <Numero href="#en-curso" valor={enCurso.length} texto="en viaje" />
           <Numero href="#atencion" valor={atrasados.length} texto={atrasados.length === 1 ? "atrasado" : "atrasados"} alerta={atrasados.length > 0} />
