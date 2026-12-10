@@ -2,7 +2,7 @@
 
 import { estiloCampo } from "@/components/ui";
 import { useActionState, useState } from "react";
-import { NOMBRE_MOTIVO } from "@/lib/calendario";
+import { COLOR_MOTIVO, type MotivoBloqueo, NOMBRE_MOTIVO, rayadoMotivo } from "@/lib/calendario";
 import { crearBloqueo, editarBloqueo, type Estado } from "../actions";
 
 const campo = estiloCampo;
@@ -48,16 +48,23 @@ export function FormularioBloqueo({
           </select>
         </label>
       )}
-      <label className="flex flex-col gap-1">
-        <span className="text-sm text-slate-600">Motivo</span>
-        <select name="motivo" required defaultValue={bloqueo?.motivo ?? "service"} className={campo}>
-          {Object.entries(NOMBRE_MOTIVO).map(([v, t]) => (
-            <option key={v} value={v}>
-              {v === "otro" ? "Otro" : t}
-            </option>
+      {/* Botones en vez de un desplegable: el menú del navegador no se puede pintar, y así cada motivo
+          muestra el mismo color que tiene en el calendario. Elegido: borde y fondo suaves del color de la marca. */}
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 text-sm text-slate-600">Motivo</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {(Object.keys(NOMBRE_MOTIVO) as MotivoBloqueo[]).map((m) => (
+            <label
+              key={m}
+              className="flex min-h-toque cursor-pointer items-center gap-2.5 rounded-control border border-borde-campo bg-white px-3 text-base has-[:checked]:border-primario has-[:checked]:bg-primario-suave has-[:checked]:font-semibold has-[:checked]:text-primario-fuerte has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario"
+            >
+              <input type="radio" name="motivo" value={m} required defaultChecked={(bloqueo?.motivo ?? "service") === m} className="sr-only" />
+              <span aria-hidden="true" className={`h-4 w-6 shrink-0 rounded-sm border ${COLOR_MOTIVO[m].borde}`} style={rayadoMotivo(m)} />
+              {m === "otro" ? "Otro" : NOMBRE_MOTIVO[m]}
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </fieldset>
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-sm text-slate-600">Desde</span>
