@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BotonRecibo } from "@/components/BotonRecibo";
 import { BotonRecordar } from "@/components/BotonRecordar";
 import { ChipEtapa } from "@/components/Cobranza";
+import { MenuMas } from "@/components/MenuMas";
 import { Montos } from "@/components/Montos";
 import { Aviso, Boton, EstadoVacio } from "@/components/ui";
 import { agruparPendientes } from "@/lib/cobranza";
@@ -250,12 +251,14 @@ function TarjetaPago({ pago }: { pago: Pago }) {
             Anulado: {pago.anulado_motivo}
           </p>
         ) : (
-          <Link
-            href={`/cobros/pagos/${pago.id}/anular`}
-            className="ml-auto inline-flex min-h-toque items-center px-2 text-sm font-medium text-slate-600"
-          >
-            Anular
-          </Link>
+          <MenuMas etiqueta={`Más opciones del pago de ${pago.cliente_nombre}`} className="ml-auto">
+            <Link
+              href={`/cobros/pagos/${pago.id}/anular`}
+              className="flex min-h-toque items-center rounded-lg px-3 text-base font-medium text-peligro hover:bg-peligro-suave"
+            >
+              Anular pago…
+            </Link>
+          </MenuMas>
         )}
       </div>
     </li>

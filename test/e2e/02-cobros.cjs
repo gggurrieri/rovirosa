@@ -74,7 +74,19 @@ const c = require("./comun.cjs");
   // Lo vencido antes de anular depende de la fecha (los pagos de arriba pueden caer en autos
   // vencidos o no): se toma de la base. Anular tiene que devolver exactamente los $ 2.000.000.
   const vencidoAntesDeAnular = c.vencido();
-  await page.goto(`${c.APP}/cobros/pagos/${pagoNorte}/anular`);
+  // «Anular» está guardado en el menú ⋯ del pago (no queda a un toque sin querer)
+  await page.goto(`${c.APP}/cobros`);
+  await c.texto(page);
+  c.ok((await page.getByRole("link", { name: "Anular", exact: true }).count()) === 0, "«Anular» ya no está a la vista en los pagos");
+  const menuNorte = page.locator(`details:has(a[href="/cobros/pagos/${pagoNorte}/anular"])`);
+  c.ok(!(await menuNorte.getByRole("link", { name: "Anular pago…" }).isVisible()), "El menú ⋯ arranca cerrado");
+  await menuNorte.locator("summary").click();
+  c.ok((await menuNorte.locator("summary").getAttribute("aria-label")).startsWith("Más opciones del pago de"), "El ⋯ dice para qué es (lector de pantalla)");
+  await page.keyboard.press("Escape");
+  c.ok(!(await menuNorte.getByRole("link", { name: "Anular pago…" }).isVisible()), "Escape cierra el menú");
+  await menuNorte.locator("summary").click();
+  await page.screenshot({ path: `${c.CAPTURAS}/02-menu-pago.png` });
+  await Promise.all([page.waitForURL(/\/anular/), menuNorte.getByRole("link", { name: "Anular pago…" }).click()]);
   await page.click("button[type=submit]");
   await page.waitForTimeout(300);
   c.ok(page.url().includes("/anular"), "Sin motivo no anula (el navegador pide completarlo)");
