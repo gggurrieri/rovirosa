@@ -53,6 +53,16 @@ const VOZ_FALSA = () => {
   await page.goto(`${c.APP}/diseno/asistente`);
   let t = await c.texto(page);
   c.ok(t.includes("Prototipo con datos de ejemplo"), "Avisa que son datos de ejemplo");
+  // En un celular chico (375 × 667) el campo para escribir se ve sin deslizar, arriba del menú de abajo
+  for (const alto of [667, 812]) {
+    await page.setViewportSize({ width: 375, height: alto });
+    const { campo, menu } = await page.evaluate(() => ({
+      campo: document.getElementById("pregunta").closest("form").getBoundingClientRect().bottom,
+      menu: Math.min(innerHeight, ...[...document.querySelectorAll("nav")].map((n) => n.getBoundingClientRect()).filter((r) => r.bottom >= innerHeight - 2 && r.height < 150).map((r) => r.top)),
+    }));
+    c.ok(campo <= menu, `A 375 × ${alto} el campo se ve sin deslizar (${Math.round(campo)} ≤ ${Math.round(menu)})`);
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
   c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).count()) === 0, "En la pantalla del prototipo no hay ícono flotante");
   await page.locator("main").getByRole("button", { name: "¿Quién me debe más?" }).click();
   c.ok((await page.getByText("Buscando en tus viajes y cobros").count()) === 1, "Muestra que está buscando");

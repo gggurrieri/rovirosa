@@ -97,7 +97,7 @@ export function Conversacion({
 
   return (
     <div
-      className={`flex min-h-0 flex-col bg-superficie ${enPanel ? "flex-1" : "h-[calc(100dvh-16rem)] min-h-[30rem] overflow-hidden rounded-tarjeta border border-borde"}`}
+      className={`flex min-h-0 flex-col bg-superficie ${enPanel ? "flex-1" : "h-[calc(100dvh-21.5rem)] min-h-[17rem] lg:h-[calc(100dvh-16rem)] lg:min-h-[30rem] overflow-hidden rounded-tarjeta border border-borde"}`}
     >
       <div ref={lista} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
         <p className="text-base text-tinta">¡Hola! Preguntame por tus viajes, cobros y gastos, o pedime que agende un viaje.</p>
