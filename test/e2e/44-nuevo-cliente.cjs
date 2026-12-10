@@ -41,6 +41,17 @@ async function respuesta(donde) {
   c.ok((await c.texto(page)).includes("Cliente creado"), "Al guardar, abre la ficha con «Cliente creado»");
   const fila = c.sql("select whatsapp || '|' || tipo || '|' || ciudad || '|' || empresa_id from public.clientes where nombre = 'Tiberio Rossi'");
   c.ok(fila === "5491164552139|particular|Pilar|00000000-0000-4000-8000-000000000001", `Guarda WhatsApp internacional, tipo y empresa (${fila})`);
+  c.ok((await c.texto(page)).includes("WhatsApp 11 6455-2139"), "La ficha muestra el WhatsApp legible (11 6455-2139)");
+
+  // 3b. «+ Cliente nuevo» dentro de Nuevo viaje: mismo WhatsApp → ofrece usar el que ya existe
+  await page.goto(`${c.APP}/viajes/nuevo`);
+  await page.getByLabel("Cliente del auto 1").fill("Zoe Martínez");
+  await page.getByRole("button", { name: "+ Cliente nuevo" }).click();
+  await page.getByLabel("WhatsApp del cliente nuevo (auto 1)").fill("11 6455-2139");
+  const usar = page.getByRole("button", { name: /Ese WhatsApp ya es de Tiberio Rossi/ });
+  c.ok(await usar.isVisible(), "Nuevo viaje: con el WhatsApp de otro cliente, ofrece usar ese cliente");
+  await usar.click();
+  c.ok((await c.texto(page)).includes("Tiberio Rossi") && (await page.getByLabel("WhatsApp del cliente nuevo (auto 1)").count()) === 0, "Al tocarlo, el auto queda con Tiberio Rossi");
 
   // 4. Nombre repetido (sin tildes ni aclaración): pregunta antes de crear otro
   await page.goto(`${c.APP}/clientes/nuevo`);

@@ -63,3 +63,26 @@ export function mismoNombre<T extends { nombre: string }>(nombre: string, client
   const clave = normalizarNombre(nombre);
   return clave ? clientes.find((c) => normalizarNombre(c.nombre) === clave) : undefined;
 }
+
+/** WhatsApp guardado (549…) para mostrar: «11 6455-2139»; de otro país, «+598…». Si no se entiende, tal cual. */
+export function mostrarWhatsApp(guardado: string | null | undefined): string {
+  const t = (guardado ?? "").trim();
+  if (!t) return "";
+  const d = t.replace(/\D/g, "");
+  if (/^549\d{10}$/.test(d)) return vistaNacional(d.slice(3));
+  if (/^54\d{10}$/.test(d)) return vistaNacional(d.slice(2));
+  const c = celularNuevo(t);
+  if (!("error" in c)) return c.vista;
+  return d.length >= 8 && !d.startsWith("54") ? `+${d}` : t;
+}
+
+/** El cliente que ya tiene ese WhatsApp (comparado en formato internacional), si hay. */
+export function mismoWhatsApp<T extends { whatsapp?: string | null }>(numero: string | null, clientes: T[]): T | undefined {
+  if (!numero) return undefined;
+  const digitos = (x: string) => x.replace(/\D/g, "");
+  return clientes.find((c) => {
+    if (!c.whatsapp) return false;
+    const guardado = celularNuevo(c.whatsapp);
+    return ("error" in guardado ? digitos(c.whatsapp) : guardado.numero) === numero;
+  });
+}

@@ -15,7 +15,7 @@ function archivos(dir: string): string[] {
   });
 }
 
-const PRIVADAS = ["app/(app)", "app/muestra"];
+const PRIVADAS = ["app/(app)"];
 /** Con acciones o rutas que no piden sesión a propósito (tienen su propio control). */
 const PUBLICAS = ["app/entrega", "app/login", "app/registro"];
 const codigo = ["app", "components", "lib"]

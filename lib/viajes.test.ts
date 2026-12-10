@@ -122,6 +122,11 @@ describe("armarViaje", () => {
     expect(r.ok && r.items[0]).toMatchObject({ cliente_nuevo: { nombre: "Ana Gómez", whatsapp: null } });
   });
 
+  it("cliente nuevo: el WhatsApp se guarda en formato internacional", () => {
+    const r = armarViaje(borrador({ autos: [auto({ cliente_id: null, cliente_nuevo: { nombre: "Ana", whatsapp: "011 15 6455-2139" } })] }));
+    expect(r.ok && r.items[0]).toMatchObject({ cliente_nuevo: { nombre: "Ana", whatsapp: "5491164552139" } });
+  });
+
   it("acepta precio cero pero lo cuenta para pedir confirmación", () => {
     const r = armarViaje(borrador({ autos: [auto({ precio: "0" })] }));
     expect(r.ok && r.autosEnCero).toBe(1);
@@ -144,7 +149,12 @@ describe("armarViaje", () => {
     [
       "WhatsApp inválido",
       { autos: [auto({ cliente_id: null, cliente_nuevo: { nombre: "Ana", whatsapp: "123" } })] },
-      "Revisá el WhatsApp del cliente nuevo (auto 1): tiene que tener al menos 8 números.",
+      "Auto 1: Revisá el WhatsApp: escribilo con característica, por ejemplo 11 5555-1234.",
+    ],
+    [
+      "WhatsApp con 15 y sin característica",
+      { autos: [auto({ cliente_id: null, cliente_nuevo: { nombre: "Ana", whatsapp: "15 6455-2139" } })] },
+      "Auto 1: Falta la característica: escribí el número completo, por ejemplo 11 6455-2139 (sin el 15).",
     ],
     ["auto sin modelo", { autos: [auto({ modelo: "" })] }, "Escribí marca y modelo del auto 1."],
     ["precio inválido", { autos: [auto({ precio: "abc" })] }, "Auto 1: No entiendo ese monto. Escribilo así: 1.250.000"],

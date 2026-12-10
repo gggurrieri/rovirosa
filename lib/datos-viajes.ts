@@ -33,7 +33,7 @@ export type OpcionesViaje = {
   tarifas: Tarifa[];
   unidades: Unidad[];
   choferes: Chofer[];
-  clientes: { id: string; nombre: string }[];
+  clientes: { id: string; nombre: string; whatsapp: string | null }[];
   vehiculos: Vehiculo[];
   agenda: ViajeAgenda[];
   bloqueos: Bloqueo[];
@@ -47,7 +47,7 @@ export async function obtenerOpcionesViaje(): Promise<OpcionesViaje> {
     supabase.from("tarifas").select("id, origen, destino, precio_base_centavos, moneda").eq("activa", true).order("origen").order("destino"),
     supabase.from("unidades").select("id, nombre, capacidad_autos, chofer_habitual_id").eq("activa", true).order("nombre"),
     supabase.from("choferes").select("id, nombre").eq("activo", true).order("nombre"),
-    supabase.from("clientes").select("id, nombre").order("nombre"),
+    supabase.from("clientes").select("id, nombre, whatsapp").order("nombre"),
     supabase.from("vehiculos").select("id, cliente_id, marca, modelo").order("marca"),
     supabase
       .from("viajes")

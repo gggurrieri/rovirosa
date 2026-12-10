@@ -4,6 +4,7 @@ import { BarraAcciones, Boton, ErrorFormulario, estiloCampo } from "@/components
 import { useActionState, useState } from "react";
 import type { OpcionesViaje, Vehiculo } from "@/lib/datos-viajes";
 import { formatearPlata, type Moneda } from "@/lib/formato";
+import { celularNuevo, mismoWhatsApp } from "@/lib/cliente-nuevo";
 import { type AutoBorrador, armarViaje, avisosDisponibilidad, avisosFechaPedida, clientesParecidos } from "@/lib/viajes";
 import { CampoEntrega } from "@/components/CampoEntrega";
 import { CampoPedido } from "@/components/CampoPedido";
@@ -370,7 +371,7 @@ export function TarjetaAuto({
   numero: number;
   auto: AutoUI;
   otros: AutoUI[];
-  clientes: { id: string; nombre: string }[];
+  clientes: { id: string; nombre: string; whatsapp?: string | null }[];
   vehiculos: Vehiculo[];
   moneda: Moneda;
   onCambiar: (cambios: Partial<AutoUI>) => void;
@@ -396,6 +397,10 @@ export function TarjetaAuto({
       ? []
       : clientes.filter((c) => normalizar(c.nombre).includes(normalizar(auto.busqueda.trim()))).slice(0, 6);
   const parecidos = auto.modoNuevo && auto.cliente_nuevo ? clientesParecidos(auto.cliente_nuevo.nombre, clientes).slice(0, 3) : [];
+  // El mismo WhatsApp que otro cliente: casi siempre es la misma persona con otro nombre.
+  const celular = auto.modoNuevo && auto.cliente_nuevo?.whatsapp.trim() ? celularNuevo(auto.cliente_nuevo.whatsapp) : null;
+  const delMismoNumero = celular && !("error" in celular) ? mismoWhatsApp(celular.numero, clientes) : undefined;
+  const avisoNumero = delMismoNumero && !parecidos.some((c) => c.id === delMismoNumero.id) ? delMismoNumero : undefined;
 
   const elegirCliente = (id: string) =>
     onCambiar({ cliente_id: id, cliente_nuevo: null, modoNuevo: false, busqueda: "", vehiculo_id: null });
@@ -437,8 +442,13 @@ export function TarjetaAuto({
             onChange={(e) => onCambiar({ cliente_nuevo: { nombre: auto.cliente_nuevo?.nombre ?? "", whatsapp: e.target.value } })}
             className={campo}
           />
+          {avisoNumero && (
+            <button type="button" onClick={() => elegirCliente(avisoNumero.id)} className="min-h-toque rounded-lg bg-amber-50 px-3 py-2 text-left text-base text-amber-900">
+              Ese WhatsApp ya es de <strong>{avisoNumero.nombre}</strong>. Usar ese cliente
+            </button>
+          )}
           {parecidos.map((c) => (
-            <button key={c.id} type="button" onClick={() => elegirCliente(c.id)} className="rounded-lg bg-amber-50 px-3 py-2 text-left text-base text-amber-900">
+            <button key={c.id} type="button" onClick={() => elegirCliente(c.id)} className="min-h-toque rounded-lg bg-amber-50 px-3 py-2 text-left text-base text-amber-900">
               ¿Es <strong>{c.nombre}</strong>? Usar ese cliente
             </button>
           ))}
