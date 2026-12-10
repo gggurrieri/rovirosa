@@ -91,7 +91,32 @@ export function mensajeRecibo(d: { cliente: string; empresa: string; numero: num
 }
 
 /** PDF (A4) del recibo. Si el pago se anuló, sale con la marca ANULADO. */
+/**
+ * Lo que dice el recibo, renglón por renglón. Lo usan el PDF y la pantalla de la app: así lo que
+ * ve la transportista es exactamente lo que recibe el cliente.
+ */
+export function contenidoRecibo(d: DatosRecibo) {
+  const plata = formatearPlata(d.monto_centavos, d.moneda);
+  const medio = textoMedio(d.medio);
+  return {
+    titulo: `Recibo N° ${numeroRecibo(d.numero)}`,
+    empresa: d.empresa,
+    cuit: d.cuit ? `CUIT ${d.cuit}` : null,
+    fecha: `Fecha del pago: ${formatearFecha(d.fecha)}`,
+    frase: `Recibimos de ${nombreSinAclaracion(d.cliente)} la suma de ${plata} (${montoEnLetras(d.monto_centavos, d.moneda)})${medio ? ` ${medio}` : ""}.`,
+    aplicaciones: d.aplicaciones.map((a) => ({
+      texto: `Viaje #${a.viaje}${a.origen && a.destino ? ` (${a.origen} - ${a.destino})` : ""}${a.vehiculo ? ` · ${a.vehiculo}` : ""}`,
+      monto: formatearPlata(a.monto_centavos, d.moneda),
+    })),
+    aFavor: d.a_favor_centavos > 0 ? { texto: "Queda a favor del cliente", monto: formatearPlata(d.a_favor_centavos, d.moneda) } : null,
+    total: { texto: "Total recibido", monto: plata },
+    anulado: d.anulado ? "Este pago fue anulado: el recibo no tiene validez." : null,
+    pie: "Documento no válido como factura.",
+  };
+}
+
 export async function generarPDFRecibo(d: DatosRecibo): Promise<Uint8Array> {
+  const c = contenidoRecibo(d);
   const pdf = await PDFDocument.create();
   const n = numeroRecibo(d.numero);
   pdf.setTitle(`Recibo N° ${n}`);
@@ -159,38 +184,34 @@ export async function generarPDFRecibo(d: DatosRecibo): Promise<Uint8Array> {
     y -= tam + 7;
   };
 
-  linea(d.empresa, { tam: 18, fuente: negrita });
-  if (d.cuit) linea(`CUIT ${d.cuit}`, { color: gris });
+  linea(c.empresa, { tam: 18, fuente: negrita });
+  if (c.cuit) linea(c.cuit, { color: gris });
   y -= 6;
-  linea(`Recibo N° ${n}`, { tam: 15, fuente: negrita, color: azul });
-  linea(`Fecha del pago: ${formatearFecha(d.fecha)}`, { color: gris });
+  linea(c.titulo, { tam: 15, fuente: negrita, color: azul });
+  linea(c.fecha, { color: gris });
   y -= 10;
 
-  const plata = formatearPlata(d.monto_centavos, d.moneda);
-  const medio = textoMedio(d.medio);
-  linea(`Recibimos de ${nombreSinAclaracion(d.cliente)} la suma de ${plata} (${montoEnLetras(d.monto_centavos, d.moneda)})${medio ? ` ${medio}` : ""}.`, { tam: 12 });
+  linea(c.frase, { tam: 12 });
   y -= 8;
 
-  if (d.aplicaciones.length > 0) {
+  if (c.aplicaciones.length > 0) {
     linea("Corresponde a", { tam: 12, fuente: negrita });
-    for (const a of d.aplicaciones) {
-      conMonto(`Viaje #${a.viaje}${a.origen && a.destino ? ` (${a.origen} - ${a.destino})` : ""}${a.vehiculo ? ` · ${a.vehiculo}` : ""}`, formatearPlata(a.monto_centavos, d.moneda));
-    }
+    for (const a of c.aplicaciones) conMonto(a.texto, a.monto);
   }
-  if (d.a_favor_centavos > 0) conMonto("Queda a favor del cliente", formatearPlata(d.a_favor_centavos, d.moneda));
+  if (c.aFavor) conMonto(c.aFavor.texto, c.aFavor.monto);
   nuevaHojaSiHaceFalta(30);
   pagina.drawLine({ start: { x: M, y: y + 2 }, end: { x: ANCHO - M, y: y + 2 }, thickness: 0.8, color: gris });
   y -= 12;
-  conMonto("Total recibido", plata, { fuente: negrita, tam: 12 });
+  conMonto(c.total.texto, c.total.monto, { fuente: negrita, tam: 12 });
 
-  if (d.anulado) {
+  if (c.anulado) {
     y -= 8;
-    linea("Este pago fue anulado: el recibo no tiene validez.", { fuente: negrita, color: rgb(0.7, 0.1, 0.1) });
+    linea(c.anulado, { fuente: negrita, color: rgb(0.7, 0.1, 0.1) });
   }
 
   for (const p of paginas) {
     if (d.anulado) p.drawText("ANULADO", { x: 150, y: 400, size: 90, font: negrita, color: rgb(0.8, 0.1, 0.1), opacity: 0.25, rotate: degrees(30) });
-    p.drawText("Documento no válido como factura.", { x: M, y: 54, size: 9, font: negrita, color: gris });
+    p.drawText(c.pie, { x: M, y: 54, size: 9, font: negrita, color: gris });
     p.drawText(textoPDF(`Generado con TrakRoad · ${d.empresa} · Recibo N° ${n}`), { x: M, y: 40, size: 8, font: normal, color: gris });
   }
   return pdf.save();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DatosRecibo, enLetras, generarPDFRecibo, mensajeRecibo, montoEnLetras, nombreSinAclaracion, numeroRecibo, textoMedio } from "./recibos";
+import { contenidoRecibo, type DatosRecibo, enLetras, generarPDFRecibo, mensajeRecibo, montoEnLetras, nombreSinAclaracion, numeroRecibo, textoMedio } from "./recibos";
 
 describe("enLetras", () => {
   it.each([
@@ -114,5 +114,26 @@ describe("generarPDFRecibo", () => {
     const { PDFDocument } = await import("pdf-lib");
     const doc = await PDFDocument.load(await generarPDFRecibo({ ...base, aplicaciones: muchas }));
     expect(doc.getPageCount()).toBeGreaterThan(1);
+  });
+});
+
+describe("contenidoRecibo", () => {
+  it("arma los renglones que comparten el PDF y la pantalla", () => {
+    const c = contenidoRecibo(base);
+    expect(c.titulo).toMatch(/^Recibo N° \d{4}/);
+    expect(c.frase.startsWith("Recibimos de ")).toBe(true);
+    expect(c.aplicaciones).toHaveLength(base.aplicaciones.length);
+    expect(c.total.texto).toBe("Total recibido");
+    expect(c.anulado).toBeNull();
+    expect(c.pie).toBe("Documento no válido como factura.");
+  });
+  it("anulado y con saldo a favor", () => {
+    const c = contenidoRecibo({ ...base, anulado: true, a_favor_centavos: 5000 });
+    expect(c.anulado).toContain("no tiene validez");
+    expect(c.aFavor?.texto).toBe("Queda a favor del cliente");
+  });
+  it("sin recorrido: solo el viaje y el auto", () => {
+    const c = contenidoRecibo({ ...base, aplicaciones: [{ viaje: 9, origen: null, destino: null, vehiculo: "Ferrari 488", monto_centavos: 100 }] });
+    expect(c.aplicaciones[0].texto).toBe("Viaje #9 · Ferrari 488");
   });
 });
