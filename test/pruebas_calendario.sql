@@ -104,8 +104,57 @@ do $$ declare a jsonb := public.agenda(public.hoy_ar(), public.hoy_ar() + 13); b
   raise notice 'OK 6: otra empresa no ve la agenda de Rovirosa ni carga o anula bloqueos en sus unidades';
 end $$;
 
+-- Editar: fechas, motivo y notas, con las mismas reglas que al crear; avisa choques; otra empresa no lo encuentra.
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare
+  b uuid := (public.crear_bloqueo((select mosquito2 from r), null, public.hoy_ar() + 40, public.hoy_ar() + 42, 'franco', 'Para editar') ->> 'id')::uuid;
+  res jsonb;
+begin
+  res := public.editar_bloqueo(b, public.hoy_ar() + 41, public.hoy_ar() + 45, 'vacaciones', '  Corrido una semana  ');
+  if (select (desde, hasta, motivo, notas) from public.bloqueos_disponibilidad where id = b)
+     is distinct from (public.hoy_ar() + 41, public.hoy_ar() + 45, 'vacaciones'::text, 'Corrido una semana'::text) then
+    raise exception 'FALLA 8: no guardó %', (select row_to_json(x) from public.bloqueos_disponibilidad x where id = b);
+  end if;
+  if jsonb_typeof(res -> 'choques') <> 'array' then raise exception 'FALLA 8: sin choques %', res; end if;
+  perform pg_temp.espera_error(format($q$select public.editar_bloqueo(%L, public.hoy_ar(), public.hoy_ar() - 1, 'service', null)$q$, b), 'La fecha "hasta" no puede ser antes de "desde"', '8b');
+  perform pg_temp.espera_error(format($q$select public.editar_bloqueo(%L, public.hoy_ar(), public.hoy_ar() + 400, 'service', null)$q$, b), 'Un bloqueo dura hasta un año', '8c');
+  perform pg_temp.espera_error(format($q$select public.editar_bloqueo(%L, public.hoy_ar(), public.hoy_ar(), 'paseo', null)$q$, b), 'Elegí el motivo', '8d');
+  perform pg_temp.espera_error(format($q$update public.bloqueos_disponibilidad set motivo = 'service' where id = %L$q$, b), 'Un bloqueo no se edita', '8e');
+  perform pg_temp.espera_error(format($q$update public.bloqueos_disponibilidad set unidad_id = %L where id = %L$q$, (select mosquito1 from r), b), 'Un bloqueo no cambia de unidad', '8f');
+  -- El permiso de editar es solo para ese bloqueo y esa llamada: después, un UPDATE directo sigue rechazado.
+  perform pg_temp.espera_error(format($q$update public.bloqueos_disponibilidad set hasta = hasta + 1 where id = %L$q$, b), 'Un bloqueo no se edita', '8g');
+  perform public.anular_bloqueo(b, 'Prueba');
+  perform pg_temp.espera_error(format($q$select public.editar_bloqueo(%L, public.hoy_ar(), public.hoy_ar(), 'service', null)$q$, b), 'No se encontró el bloqueo', '8h');
+  raise notice 'OK 8: un bloqueo se edita (fechas, motivo, notas) solo con editar_bloqueo, con las reglas de alta; anulado ya no';
+end $$;
+
+-- Ids reales sacados sin RLS (con RLS el chofer y la otra empresa no los verían).
+reset role;
+create temp table bloqueo_rovirosa as select id from public.bloqueos_disponibilidad where anulado_en is null and empresa_id = '00000000-0000-4000-8000-000000000001' limit 1;
+grant select on bloqueo_rovirosa to authenticated;
+set role authenticated;
+
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$ begin
+  perform pg_temp.espera_error(format($q$select public.editar_bloqueo(%L, public.hoy_ar(), public.hoy_ar(), 'service', null)$q$,
+    (select id from bloqueo_rovirosa)), 'No tenés permiso', '9');
+  raise notice 'OK 9: el chofer no edita bloqueos';
+end $$;
+
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$ begin
+  perform pg_temp.espera_error(format($q$select public.editar_bloqueo(%L, public.hoy_ar(), public.hoy_ar(), 'service', null)$q$,
+    (select id from bloqueo_rovirosa)), 'No se encontró el bloqueo', '10');
+  raise notice 'OK 10: otra empresa no edita un bloqueo de Rovirosa (con su id real)';
+end $$;
+
 reset role;
 do $$ begin
   if (select count(*) from public.auditoria where tabla = 'bloqueos_disponibilidad') < 3 then raise exception 'FALLA 7: auditoría'; end if;
-  raise notice 'OK 7: altas y anulaciones de bloqueos quedan en la auditoría';
+  if not exists (select 1 from public.auditoria where tabla = 'bloqueos_disponibilidad' and accion = 'UPDATE'
+                 and antes ->> 'motivo' = 'franco' and despues ->> 'motivo' = 'vacaciones') then
+    raise exception 'FALLA 7: la edición no quedó en la auditoría';
+  end if;
+  raise notice 'OK 7: altas, ediciones y anulaciones de bloqueos quedan en la auditoría';
 end $$;

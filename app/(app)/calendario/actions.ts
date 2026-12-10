@@ -39,6 +39,26 @@ export async function crearBloqueo(_anterior: Estado, formData: FormData): Promi
   redirect(`/calendario?desde=${d.desde}&bloqueo=1${choques ? `&choques=${choques}` : ""}`);
 }
 
+export async function editarBloqueo(_anterior: Estado, formData: FormData): Promise<Estado> {
+  await exigirAppAccion();
+  const v = z
+    .object({
+      id: z.guid(),
+      desde: fecha,
+      hasta: fecha,
+      motivo: z.enum(["service", "vtv", "taller", "franco", "vacaciones", "otro"], { error: "Elegí el motivo." }),
+      notas: z.string().trim().max(300),
+    })
+    .safeParse({ id: formData.get("id"), desde: formData.get("desde"), hasta: formData.get("hasta"), motivo: formData.get("motivo"), notas: String(formData.get("notas") ?? "") });
+  if (!v.success) return { error: v.error.issues[0].message };
+  const d = v.data;
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("editar_bloqueo", { p_id: d.id, p_desde: d.desde, p_hasta: d.hasta, p_motivo: d.motivo, p_notas: d.notas });
+  if (error) return { error: mensajeDeBase(error) };
+  const choques = ((data as { choques: { numero: number }[] }).choques ?? []).map((c) => c.numero).join(",");
+  redirect(`/calendario?desde=${d.desde}&bloqueo=1${choques ? `&choques=${choques}` : ""}`);
+}
+
 export async function anularBloqueo(_anterior: Estado, formData: FormData): Promise<Estado> {
   await exigirAppAccion();
   const v = z

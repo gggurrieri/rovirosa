@@ -3,7 +3,7 @@ import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
 import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { armarFila, estadoDelDia, NOMBRE_MOTIVO, rangoCalendario, type Vista } from "@/lib/calendario";
+import { armarFila, COLOR_MOTIVO, estadoDelDia, type MotivoBloqueo, NOMBRE_MOTIVO, rangoCalendario, rayadoMotivo, type Vista } from "@/lib/calendario";
 import { obtenerAgenda } from "@/lib/datos-calendario";
 import { formatearFecha, hoyEnArgentina, sumarDias } from "@/lib/formato";
 import { Grilla } from "./Grilla";
@@ -76,7 +76,10 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
         <ul className="flex flex-col gap-2">
           {delDia.unidades.map((u) => {
             const e = estadoDelDia(u.id, dia, delDia.viajes, delDia.bloqueos);
-            const tono = { libre: "border-emerald-600", viaje: "border-sky-600", bloqueo: "border-slate-400", choque: "border-red-600" }[e.tipo];
+            const tono =
+              e.tipo === "bloqueo" && e.bloqueo
+                ? COLOR_MOTIVO[e.bloqueo.motivo].borde
+                : { libre: "border-emerald-600", viaje: "border-sky-600", bloqueo: "border-slate-400", choque: "border-red-600" }[e.tipo];
             return (
               <li key={u.id} className={`rounded-2xl border-l-4 bg-white p-4 shadow-sm ${tono}`}>
                 <p className="text-base font-semibold">{u.nombre}</p>
@@ -153,9 +156,17 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
 
         <Grilla dias={rango.dias} hoy={hoy} unidades={agenda.unidades} viajes={agenda.viajes} bloqueos={agenda.bloqueos} />
         <p className="text-sm text-slate-600">
-          Tocá un día libre para cargar un viaje en esa unidad. ⚠ = viaje sin llegada estimada (ocupa solo el día de salida). Rayado ={" "}
-          {Object.values(NOMBRE_MOTIVO).slice(0, 3).join(", ")} u otro bloqueo.
+          Tocá un día libre para cargar un viaje en esa unidad. ⚠ = viaje sin llegada estimada (ocupa solo el día de salida). Los bloqueos van
+          rayados, con un color por motivo:
         </p>
+        <ul aria-label="Colores de los bloqueos" className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-700">
+          {(Object.keys(NOMBRE_MOTIVO) as MotivoBloqueo[]).map((m) => (
+            <li key={m} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className={`h-3.5 w-6 rounded-sm border ${COLOR_MOTIVO[m].borde}`} style={rayadoMotivo(m)} />
+              {NOMBRE_MOTIVO[m]}
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );
