@@ -18,8 +18,8 @@ export default async function Configuracion() {
     misFunciones(),
   ]);
   return (
-    <div className="flex flex-col gap-6 lg:max-w-xl">
-      <div>
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+      <div className="lg:col-span-2">
         <h1 className="text-2xl font-bold">Configuración</h1>
         <p className="mt-1 text-base text-tinta-3">Los datos de tu empresa: lo que usan los viajes, los cobros y las alertas.</p>
       </div>

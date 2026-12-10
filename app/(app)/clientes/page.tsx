@@ -82,7 +82,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
                 </p>
                 {tieneMonto(c.vencido) && (
                   <p className="mt-1 text-sm font-medium text-red-700">
-                    Vencido: <Montos montos={c.vencido} />
+                    Vencido: <Montos montos={c.vencido} enLinea />
                   </p>
                 )}
                 {c.ultimoRecordatorio && <p className="mt-1 text-sm text-slate-600">Último recordatorio: {haceCuanto(c.ultimoRecordatorio)}</p>}
