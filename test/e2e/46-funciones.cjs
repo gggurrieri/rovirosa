@@ -53,9 +53,14 @@ const OTRA = "00000000-0000-4000-8000-000000000002";
   // 4. Interruptor general: apaga Mantenimiento para todas las empresas
   await soporte.getByText("Interruptor general (para emergencias)").click();
   const general = soporte.getByRole("list", { name: "Interruptor general" });
+  // Sin motivo no deja (el campo es obligatorio)
+  await general.getByRole("button", { name: "Apagar Mantenimiento para todas las empresas" }).click();
+  c.ok(c.sql("select apagada_global from public.funciones where clave = 'mantenimiento'") === "f", "Sin motivo no apaga para todas");
+  await general.getByRole("textbox", { name: "Motivo para apagar Mantenimiento para todas las empresas" }).fill("Se rompió el plan de service");
   await general.getByRole("button", { name: "Apagar Mantenimiento para todas las empresas" }).click();
   await general.getByRole("button", { name: "Prender Mantenimiento para todas las empresas" }).waitFor();
   c.ok(c.sql("select apagada_global from public.funciones where clave = 'mantenimiento'") === "t", "Apagada para todas en la base");
+  c.ok((await soporte.getByRole("region", { name: "Últimos cambios" }).innerText()).includes("Motivo: Se rompió el plan de service"), "El motivo queda anotado");
   await duenio.goto(`${c.APP}/mantenimiento`);
   c.ok((await c.texto(duenio)).includes("No encontramos"), "Con el interruptor general, /mantenimiento da «no encontrado»");
   await soporte.goto(`${c.APP}/mantenimiento`);
@@ -64,6 +69,7 @@ const OTRA = "00000000-0000-4000-8000-000000000002";
   // 5. Prender todo de nuevo: cada empresa vuelve a lo que tenía
   await soporte.goto(`${c.APP}/plataforma?vista=funciones&empresa=${OTRA}`);
   await soporte.getByText("Interruptor general (para emergencias)").click();
+  await soporte.getByRole("textbox", { name: "Motivo para prender Mantenimiento para todas las empresas" }).fill("Ya está arreglado");
   await soporte.getByRole("button", { name: "Prender Mantenimiento para todas las empresas" }).click();
   await soporte.getByRole("button", { name: "Apagar Mantenimiento para todas las empresas" }).waitFor();
   await soporte.getByRole("button", { name: "Prender Gastos del viaje en Otra transportista" }).click();

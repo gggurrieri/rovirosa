@@ -6,6 +6,8 @@ import { Aviso, Encabezado } from "../componentes";
 import { fotosHabilitadas } from "@/lib/supabase/servicio";
 import { FormularioEmpresa } from "./FormularioEmpresa";
 import { FotosObligatorias } from "./FotosObligatorias";
+import { Aviso as AvisoUI } from "@/components/ui";
+import { misFunciones } from "@/lib/datos-funciones";
 import { CostoChofer } from "./CostoChofer";
 
 export const metadata: Metadata = { title: "Empresa · TrakRoad" };
@@ -13,12 +15,15 @@ export const metadata: Metadata = { title: "Empresa · TrakRoad" };
 export default async function Empresa({ searchParams }: PageProps<"/configuracion/empresa">) {
   await exigirApp();
   const { guardada } = await searchParams;
-  const [e, ganancia] = await Promise.all([obtenerEmpresaConfig(), ajustesGanancia()]);
+  const [e, ganancia, funciones] = await Promise.all([obtenerEmpresaConfig(), ajustesGanancia(), misFunciones()]);
   return (
     <div className="flex flex-col gap-4 lg:max-w-xl">
       <Encabezado volver={{ href: "/configuracion", texto: "Configuración" }} titulo="Empresa" />
       {guardada && <Aviso>Datos de la empresa guardados.</Aviso>}
       <FormularioEmpresa nombre={e.nombre} cuit={e.cuit} dias={e.dias_vencimiento} />
+      {e.fotos_obligatorias && !funciones.has("fotos") && (
+        <AvisoUI tono="advertencia">Las fotos del auto están suspendidas por TrakRoad: por ahora las entregas no las piden, aunque estén marcadas como obligatorias.</AvisoUI>
+      )}
       <FotosObligatorias activo={e.fotos_obligatorias} habilitadas={fotosHabilitadas()} />
       <CostoChofer actual={ganancia.chofer} />
     </div>

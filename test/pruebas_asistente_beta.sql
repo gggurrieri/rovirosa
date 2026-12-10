@@ -3,6 +3,8 @@
 -- cada empresa ve lo suyo y a los 90 días el texto se vence.
 -- Base con: stub_supabase.sql → migraciones → seed → reloj fijo.
 \set ON_ERROR_STOP 1
+-- Soporte que entró con Face ID recién (para cambiar hace falta que sea de los últimos 15 minutos)
+select format('{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": %s}]}', extract(epoch from now())::bigint) as soporte_llave \gset
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'dueno@demo.com'),
@@ -56,7 +58,7 @@ do $$ begin
     raise exception 'FALLA 2: soporte con contraseña lee las preguntas';
   end if;
 end $$;
-set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+set request.jwt.claims = :'soporte_llave';
 select public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', true);
 reset role;
 do $$ begin
@@ -120,7 +122,7 @@ begin
 end $$;
 
 -- 5. Soporte con Face ID lee las preguntas de una empresa; la otra empresa no tiene nada
-set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+set request.jwt.claims = :'soporte_llave';
 do $$ declare r jsonb; o jsonb; begin
   r := public.preguntas_plataforma('00000000-0000-4000-8000-000000000001');
   if (r ->> 'activo')::boolean is not true or (r ->> 'total')::int <> 2 or jsonb_array_length(r -> 'ultimas') <> 2 then
@@ -150,7 +152,7 @@ end $$;
 -- 7. A los 90 días el texto se vence; queda el resto. Nadie de la app puede vencerlas
 insert into public.preguntas_asistente (empresa_id, quien, texto, clave, via, ruta, en)
 values ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'vieja con datos', 'noSe', 'escrito', '/', now() - interval '91 days');
-set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+set request.jwt.claims = :'soporte_llave';
 do $$ declare n int; begin
   -- Si la tarea no corrió, /plataforma lo avisa
   if (public.preguntas_plataforma('00000000-0000-4000-8000-000000000001') ->> 'sin_vencer')::int <> 1 then
@@ -168,7 +170,7 @@ do $$ declare n int; begin
   if (select count(*) from public.preguntas_asistente where texto is not null) <> 2 then raise exception 'FALLA 7: venció preguntas nuevas'; end if;
 end $$;
 set role authenticated;
-set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+set request.jwt.claims = :'soporte_llave';
 do $$ begin
   begin
     perform public.vencer_preguntas_asistente();

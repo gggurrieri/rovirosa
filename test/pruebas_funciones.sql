@@ -3,6 +3,8 @@
 -- funcionalidad apagada (también desde el link del chofer) y el calendario de Google se corta.
 -- Base con: stub_supabase.sql → migraciones → seed → reloj fijo.
 \set ON_ERROR_STOP 1
+-- Soporte que entró con Face ID recién (para cambiar hace falta que sea de los últimos 15 minutos)
+select format('{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": %s}]}', extract(epoch from now())::bigint) as soporte_llave \gset
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'dueno@demo.com'),
@@ -67,7 +69,7 @@ do $$ begin
 end $$;
 
 -- 3. Apagar gastos en una empresa apaga también lo que depende (combustible, ganancia); la otra sigue
-set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+set request.jwt.claims = :'soporte_llave';
 select public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'gastos', false);
 do $$ declare b jsonb; begin
   b := public.funciones_plataforma();
@@ -97,7 +99,7 @@ do $$ begin
   if public.funciones_por_link(repeat('c', 64)) is not null then raise exception 'FALLA 4: link inválido devuelve algo'; end if;
   if public.funciones_por_link(repeat('a', 64)) && array['ganancia'] then raise exception 'FALLA 4: el link ve funciones que no usa'; end if;
 end $$;
-set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+set request.jwt.claims = :'soporte_llave';
 set role authenticated;
 select public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'recordatorios', false);
 reset role;
@@ -114,10 +116,10 @@ do $$ declare v_cliente uuid; begin
 end $$;
 
 -- 5. Interruptor general: apaga para todas, aunque una empresa la tenga prendida a mano
-set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
+set request.jwt.claims = :'soporte_llave';
 set role authenticated;
 select public.cambiar_funcion('00000000-0000-4000-8000-000000000002', 'mantenimiento', true);
-select public.cambiar_funcion(null, 'mantenimiento', false);
+select public.cambiar_funcion(null, 'mantenimiento', false, 'Se rompió el plan de service');
 reset role;
 do $$ begin
   if public.funcion_activa_en('00000000-0000-4000-8000-000000000001', 'mantenimiento')
@@ -129,7 +131,7 @@ do $$ begin
   end if;
 end $$;
 set role authenticated;
-select public.cambiar_funcion(null, 'mantenimiento', true);
+select public.cambiar_funcion(null, 'mantenimiento', true, 'Ya está arreglado');
 reset role;
 do $$ begin
   if not public.funcion_activa_en('00000000-0000-4000-8000-000000000002', 'mantenimiento') then raise exception 'FALLA 5: no volvió'; end if;
