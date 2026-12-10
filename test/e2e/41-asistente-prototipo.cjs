@@ -95,15 +95,8 @@ const VOZ_FALSA = () => {
   await page.goto(`${c.APP}/`);
   await c.texto(page);
   const icono = page.getByRole("button", { name: "Preguntale a TrakRoad", exact: true });
-  const barra = page.getByRole("button", { name: "Preguntale a TrakRoad…" });
-  c.ok((await barra.isVisible()) && (await icono.count()) === 0, "Inicio: con la barra para preguntar a la vista no hay ícono flotante");
-  await barra.click();
-  await page.getByRole("dialog", { name: "Preguntale a TrakRoad" }).waitFor();
-  c.ok(true, "La barra de Inicio abre el asistente");
-  await page.keyboard.press("Escape");
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(400);
-  c.ok((await icono.count()) === 1, "Soporte ve el ícono flotante en Inicio al bajar");
+  c.ok((await page.getByRole("button", { name: "Preguntale a TrakRoad…" }).count()) === 0, "Inicio ya no tiene la barra para preguntar");
+  c.ok((await icono.count()) === 1, "Soporte ve el ícono flotante en Inicio");
   await icono.click();
   const panel = page.getByRole("dialog", { name: "Preguntale a TrakRoad" });
   await panel.waitFor();
