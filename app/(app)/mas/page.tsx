@@ -23,10 +23,10 @@ export default async function Mas() {
   const inicial = (perfil?.nombre ?? email).trim().charAt(0).toUpperCase();
 
   return (
-    <div className="flex flex-col gap-6 lg:max-w-xl">
-      <h1 className="text-2xl font-bold">Más</h1>
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+      <h1 className="text-2xl font-bold lg:col-span-2">Más</h1>
 
-      <section aria-label="Tu cuenta" className="flex items-center gap-4 rounded-tarjeta bg-superficie p-4 shadow-tarjeta">
+      <section aria-label="Tu cuenta" className="flex items-center gap-4 rounded-tarjeta bg-superficie p-4 shadow-tarjeta lg:col-span-2">
         <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primario text-xl font-bold text-white">
           {inicial}
         </span>

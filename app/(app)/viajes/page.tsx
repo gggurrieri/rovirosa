@@ -144,9 +144,7 @@ const COLUMNAS: { orden: Orden | null; texto: string; clases?: string; numerica?
   { orden: "fecha_salida", texto: "Salida" },
   { orden: "ruta", texto: "Ruta" },
   { orden: "unidad", texto: "Unidad" },
-  { orden: null, texto: "Chofer", clases: "hidden 2xl:table-cell" },
   { orden: "autos", texto: "Autos", numerica: true },
-  { orden: null, texto: "Clientes", clases: "hidden 2xl:table-cell" },
   { orden: "estado", texto: "Estado" },
   { orden: null, texto: "Cobro" },
   { orden: "facturado", texto: "Facturado", numerica: true },
@@ -196,15 +194,14 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
               <td className="px-3 py-3 whitespace-nowrap tabular-nums">{formatearFecha(v.fecha_salida)}</td>
               <td className="min-w-52 px-3 py-3">
                 {v.origen} → {v.destino}
-                {/* Hasta 1536 px no entra la columna Clientes: van debajo de la ruta */}
-                {v.clientes && <span className="block w-0 min-w-full truncate text-sm text-tinta-3 2xl:hidden" title={v.clientes}>{v.clientes}</span>}
+                {/* Los clientes van debajo de la ruta: como columna aparte la tabla no entra en la pantalla */}
+                {v.clientes && <span className="block w-0 min-w-full truncate text-sm text-tinta-3" title={v.clientes}>{v.clientes}</span>}
               </td>
-              <td className="px-3 py-3 whitespace-nowrap">{v.unidad ?? "—"}</td>
-              <td className="hidden px-3 py-3 whitespace-nowrap 2xl:table-cell">{v.chofer ?? "—"}</td>
+              <td className="px-3 py-3 whitespace-nowrap">
+                {v.unidad ?? "—"}
+                {v.chofer && <span className="block text-sm text-tinta-3">{v.chofer}</span>}
+              </td>
               <td className="px-3 py-3 text-right tabular-nums">{v.autos}</td>
-              <td className="hidden max-w-56 truncate px-3 py-3 2xl:table-cell" title={v.clientes ?? ""}>
-                {v.clientes ?? "—"}
-              </td>
               <td className="px-3 py-3 whitespace-nowrap">
                 <ChipEstado estado={v.estado} />
                 {v.estado === "en_viaje" && v.entregados > 0 && (

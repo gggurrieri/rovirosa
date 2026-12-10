@@ -83,7 +83,8 @@ export function FiltrosViajes({
         onChange={(e) => aplicarSolo((e.target as HTMLElement).getAttribute("name") === "q" ? 400 : 0)}
         className={`${abierto ? "flex" : "hidden"} flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm lg:flex`}
       >
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-6">
+        {/* Computadora, en 3 filas: búsqueda y cliente; cobro, unidad y fechas; estados a lo ancho (entran en una línea). */}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
           <label className="flex flex-col gap-1 lg:col-span-2">
             <span className="text-sm text-slate-600">
               Buscar <kbd className="ml-1 hidden rounded border border-borde px-1 text-xs lg:inline">/</kbd>
@@ -135,7 +136,7 @@ export function FiltrosViajes({
               {ESTADOS.map(([valor, texto]) => (
                 <label
                   key={valor}
-                  className="flex min-h-toque cursor-pointer items-center rounded-full border border-borde-campo px-4 text-sm has-[:checked]:border-primario has-[:checked]:bg-primario-suave has-[:checked]:text-primario-fuerte has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario"
+                  className="flex min-h-toque cursor-pointer items-center rounded-full border border-borde-campo px-4 text-sm lg:min-h-10 lg:px-3 has-[:checked]:border-primario has-[:checked]:bg-primario-suave has-[:checked]:text-primario-fuerte has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario"
                 >
                   <input type="checkbox" name="estado" value={valor} defaultChecked={filtros.estados.includes(valor)} className="sr-only" />
                   {texto}
@@ -144,7 +145,7 @@ export function FiltrosViajes({
             </div>
           </fieldset>
         </div>
-        <div className="flex items-center gap-4">
+        <div className={`flex items-center gap-4 ${activos === 0 ? "lg:-mt-3 lg:h-0 lg:overflow-hidden" : ""}`}>
           {/* En la computadora se aplica solo; el botón queda para el celular (y para Enter) */}
           <Boton type="submit" className="lg:sr-only">
             Aplicar

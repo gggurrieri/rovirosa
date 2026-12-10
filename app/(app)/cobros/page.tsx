@@ -39,7 +39,13 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold">Cobros</h1>
+      {/* Celular: título y debajo el botón a lo ancho. Computadora: el botón a la derecha del título. */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <h1 className="text-2xl font-bold">Cobros</h1>
+        <Boton href="/cobros/nuevo" tamano="accion" className="lg:w-64">
+          Registrar pago
+        </Boton>
+      </div>
 
       {registrado && (
         <div className="flex flex-col gap-3 rounded-tarjeta bg-superficie p-4 shadow-tarjeta lg:max-w-md">
@@ -53,10 +59,6 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
       {comprobante && <Aviso>Comprobante agregado al pago.</Aviso>}
       {usado && <Aviso>Saldo a favor aplicado. Los saldos ya están actualizados.</Aviso>}
 
-      <Boton href="/cobros/nuevo" tamano="accion" className="lg:w-64 lg:self-end">
-        Registrar pago
-      </Boton>
-
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Quién me debe</h2>
@@ -69,11 +71,12 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
                 {vista.lista.map((c) => {
                   const conVencido = tieneMonto(c.vencido);
                   return (
-                    <li key={c.cliente_id}>
-                      <Link
-                        href={`/cobros/nuevo?cliente=${c.cliente_id}`}
-                        className={`block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50 ${conVencido ? "border-l-4 border-red-600" : ""}`}
-                      >
+                    <li
+                      key={c.cliente_id}
+                      className={`overflow-hidden rounded-2xl bg-white shadow-sm ${conVencido ? "border-l-4 border-red-600" : ""}`}
+                    >
+                      {/* Toda la tarjeta registra el pago; Recordar y Ficha van abajo, dentro de la misma tarjeta. */}
+                      <Link href={`/cobros/nuevo?cliente=${c.cliente_id}`} className="block p-4 pb-3 active:bg-slate-50">
                         <div className="flex items-start justify-between gap-3">
                           <p className="min-w-0 text-base font-semibold break-words">
                             {c.nombre}
@@ -90,19 +93,19 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
                         </p>
                         {conVencido && (
                           <p className="mt-1 text-sm font-medium text-red-700">
-                            Vencido: <Montos montos={c.vencido} />
+                            Vencido: <Montos montos={c.vencido} enLinea />
                           </p>
                         )}
                         {tieneMonto(c.aFavor) && (
                           <p className="mt-1 text-sm text-amber-800">
-                            A favor: <Montos montos={c.aFavor} />
+                            A favor: <Montos montos={c.aFavor} enLinea />
                           </p>
                         )}
                         <p className="mt-2 text-sm font-medium text-sky-700">
                           Registrar pago →
                         </p>
                       </Link>
-                      <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-slate-100 px-2">
                         {funciones.has("recordatorios") ? <BotonRecordar clienteId={c.cliente_id} /> : <span />}
                         <div className="flex items-center gap-3">
                           {tieneMonto(c.aFavor) && (
