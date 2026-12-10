@@ -36,7 +36,8 @@ async function respuesta(donde) {
 
   // 3. El dueño la ve: avisa que se guarda, sin sugerencias ni votos, y lleva a la pantalla real
   await duenio.goto(`${c.APP}/`);
-  await duenio.locator("[data-abre-asistente]").click();
+  await c.texto(duenio);
+  await duenio.getByRole("button", { name: "Preguntale a TrakRoad", exact: true }).click();
   const panel = duenio.getByRole("dialog", { name: "Preguntale a TrakRoad" });
   await panel.waitFor();
   t = await panel.innerText();
