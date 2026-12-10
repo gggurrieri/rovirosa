@@ -1,14 +1,26 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { registrarConsulta, votarConsulta } from "@/app/(app)/diseno/asistente/acciones";
 import { Aviso, Boton, Chip } from "@/components/ui";
 import { guardarPedido } from "@/lib/asistente-pedidos";
+import type { Via } from "@/lib/asistente-medicion";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
 import { TEXTO_DICTADO, useDictado } from "./useDictado";
 
 const ESPERA_MS = 1200; // simula lo que tardaría la versión real en buscar
 
-type MensajeAsistente = { id: number; de: "asistente"; respuesta: Respuesta; voto: "si" | "no" | null; confirmado: boolean; nota: string | null };
+type MensajeAsistente = {
+  id: number;
+  de: "asistente";
+  respuesta: Respuesta;
+  voto: "si" | "no" | null;
+  confirmado: boolean;
+  nota: string | null;
+  /** Id de la medición (solo tipo de respuesta, vía y pantalla), para guardar el voto. */
+  consulta?: Promise<number | null>;
+};
 type Mensaje = { id: number; de: "yo"; texto: string } | MensajeAsistente;
 
 
@@ -38,7 +50,9 @@ export function Conversacion({
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const siguiente = useRef(1);
 
-  function preguntar(pregunta: string) {
+  const ruta = usePathname();
+
+  function preguntar(pregunta: string, via: Via = "sugerencia") {
     const limpia = pregunta.trim();
     if (!limpia || buscando) return;
     setTexto("");
@@ -47,7 +61,10 @@ export function Conversacion({
     campo.current?.blur();
     espera.current = setTimeout(() => {
       const id = siguiente.current++;
-      setMensajes((m) => [...m, { id, de: "asistente", respuesta: responder(limpia), voto: null, confirmado: false, nota: null }]);
+      const respuesta = responder(limpia);
+      // Se mide el tipo de respuesta, no lo que escribió (puede traer nombres o teléfonos).
+      const consulta = registrarConsulta({ clave: respuesta.clave, via, ruta }).catch(() => null);
+      setMensajes((m) => [...m, { id, de: "asistente", respuesta, voto: null, confirmado: false, nota: null, consulta }]);
       setBuscando(false);
     }, ESPERA_MS);
   }
@@ -59,7 +76,7 @@ export function Conversacion({
     if (l) l.scrollTop = l.scrollHeight;
   }, [mensajes, buscando]);
 
-  const dictado = useDictado(setTexto, preguntar);
+  const dictado = useDictado(setTexto, (t) => preguntar(t, "dictado"));
   const { detener } = dictado;
   useEffect(() => {
     if (!activo) detener();
@@ -96,7 +113,10 @@ export function Conversacion({
               <RespuestaVista
                 r={m.respuesta}
                 voto={m.voto}
-                votar={(v) => cambiar(m.id, { voto: v })}
+                votar={(v) => {
+                  cambiar(m.id, { voto: v });
+                  m.consulta?.then((c) => (c ? votarConsulta(c, v) : undefined)).catch(() => {});
+                }}
                 confirmado={m.confirmado}
                 confirmar={() => {
                   cambiar(m.id, { confirmado: true });
@@ -145,7 +165,7 @@ export function Conversacion({
           onSubmit={(e) => {
             e.preventDefault();
             dictado.detener();
-            preguntar(texto);
+            preguntar(texto, "escrito");
           }}
           className="mx-3 flex flex-col gap-1 rounded-3xl border border-borde bg-superficie px-2 pt-1 pb-2 shadow-sm focus-within:border-tinta-3"
         >

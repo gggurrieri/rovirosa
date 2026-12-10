@@ -82,6 +82,12 @@ async function respuesta(donde) {
   const t = (await r.innerText()).replace(/\s+/g, " ");
   c.ok(t.includes("Tiberio") && t.includes("11 6455-2139"), "El asistente entiende el pedido de la captura");
   c.ok(Number(c.sql("select count(*) from public.clientes where nombre = 'Tiberio'")) === 0, "El asistente no guarda nada solo");
+  await r.getByRole("button", { name: "Me sirvió", exact: true }).click();
+  await page.waitForTimeout(500);
+  const medida = c.sql("select clave || '|' || via || '|' || ruta || '|' || coalesce(voto, '-') from public.consultas_asistente order by id desc limit 1");
+  c.ok(medida === "clienteNuevo|escrito|/diseno/asistente|si", `Se mide el tipo de pregunta, cómo, dónde y el voto (${medida})`);
+  const columnas = c.sql("select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_name = 'consultas_asistente'");
+  c.ok(!/texto|pregunta/.test(columnas) && !c.sql("select count(*) from public.consultas_asistente where clave ilike '%tiberio%' or ruta ilike '%tiberio%'").startsWith("1"), "No se guarda el texto de la pregunta");
   await page.screenshot({ path: `${c.CAPTURAS}/asistente-cliente-375.png` });
   await Promise.all([page.waitForURL(/\/clientes\/nuevo\?/), r.getByRole("link", { name: "Revisar y guardar" }).click()]);
   c.ok((await c.texto(page)).includes("Lo armó el asistente"), "«Nuevo cliente» avisa que lo armó el asistente");
