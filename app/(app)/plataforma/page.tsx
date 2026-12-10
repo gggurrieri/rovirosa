@@ -4,12 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Aviso, Chip, EncabezadoPagina, Tarjeta, type TonoChip } from "@/components/ui";
-import { obtenerAdopcion, obtenerAsistente, obtenerFunciones, obtenerPreguntasBeta, obtenerSalud } from "@/lib/datos-plataforma";
+import { obtenerAdopcion, obtenerAsistente, obtenerAvisos, obtenerFunciones, obtenerPreguntasBeta, obtenerSalud } from "@/lib/datos-plataforma";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EmpresaResumida, type Montos, type Semaforo, nombreSemana, resumirAdopcion } from "@/lib/plataforma";
 import { resumirSalud } from "@/lib/salud";
 import { Asistente } from "./Asistente";
 import { AsistenteBeta } from "./AsistenteBeta";
+import { Avisos } from "./Avisos";
 import { Funciones } from "./Funciones";
 import { Salud } from "./Salud";
 import { SelectorEmpresa } from "./SelectorEmpresa";
@@ -19,6 +20,7 @@ export const metadata: Metadata = { title: "Backoffice · TrakRoad" };
 const VISTAS = [
   { clave: "empresas", texto: "Empresas" },
   { clave: "funciones", texto: "Funciones" },
+  { clave: "avisos", texto: "Avisos" },
   { clave: "salud", texto: "Salud" },
   { clave: "asistente", texto: "Asistente" },
 ] as const;
@@ -60,6 +62,7 @@ function ultimoIngreso(ultimo: string | null, hoy: string) {
  * Backoffice: para quien administra TrakRoad (no aparece en el menú de las empresas). Pestañas:
  *  · Empresas: ¿cada empresa usa la herramienta? Uso por persona, carga, plata recuperada y alertas.
  *  · Funciones: prender y apagar funcionalidades por empresa o para todas.
+ *  · Avisos: mensajes para los usuarios de todas las empresas o de una, con inicio y fin.
  *  · Salud: ¿la plataforma anda? · Asistente: qué se pregunta (medición y beta).
  * Todo exige soporte que entró con Face ID (lo controla la base).
  */
@@ -90,8 +93,9 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
   const elegida = encontrada ?? empresas[0];
   const saludOk = salud && salud !== "requiere_llave" ? salud : null;
   const alertaSalud = saludOk ? resumirSalud(saludOk).estado !== "bien" : false;
-  const [funciones, asistente, preguntas] = await Promise.all([
+  const [funciones, avisos, asistente, preguntas] = await Promise.all([
     vista === "funciones" ? obtenerFunciones() : null,
+    vista === "avisos" ? obtenerAvisos() : null,
     vista === "asistente" ? obtenerAsistente() : null,
     vista === "asistente" && elegida ? obtenerPreguntasBeta(elegida.id) : null,
   ]);
@@ -105,7 +109,7 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
             key={v.clave}
             href={v.clave === "empresas" ? "/plataforma" : `/plataforma?vista=${v.clave}`}
             aria-current={v.clave === vista ? "page" : undefined}
-            className={`flex min-h-toque flex-1 items-center justify-center gap-1 border-b-2 px-1 text-base font-medium lg:flex-none lg:px-3 ${
+            className={`flex min-h-toque flex-1 items-center justify-center gap-1 border-b-2 px-1 text-sm font-medium sm:text-base lg:flex-none lg:px-3 ${
               v.clave === vista ? "border-primario text-primario" : "border-transparent text-tinta-2"
             }`}
           >
@@ -120,6 +124,13 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
       </nav>
 
       {vista === "funciones" && (funciones ? <Funciones f={funciones} elegida={pedida} /> : <Tarjeta>No pudimos leer las funcionalidades.</Tarjeta>)}
+
+      {vista === "avisos" &&
+        (avisos ? (
+          <Avisos avisos={avisos} empresas={empresas.map((e) => ({ id: e.id, nombre: e.nombre }))} ahora={new Date()} />
+        ) : (
+          <Tarjeta>No pudimos leer los avisos.</Tarjeta>
+        ))}
 
       {vista === "salud" && (saludOk ? <Salud s={saludOk} /> : <Tarjeta>No pudimos leer la salud de la plataforma.</Tarjeta>)}
 

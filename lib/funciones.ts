@@ -32,8 +32,8 @@ export type FuncionCatalogo = {
 };
 export type FuncionesPlataforma = {
   catalogo: FuncionCatalogo[];
-  empresas: { id: string; nombre: string; es_prueba: boolean; activas: string[]; elegidas: Record<string, boolean> }[];
-  cambios: { en: string; empresa: string | null; funcion: string; activa: boolean }[];
+  empresas: { id: string; nombre: string; es_prueba: boolean; fotos_obligatorias?: boolean; activas: string[]; elegidas: Record<string, boolean> }[];
+  cambios: { en: string; empresa: string | null; funcion: string; activa: boolean; motivo?: string | null }[];
 };
 
 export type EstadoFuncion = {

@@ -11,6 +11,8 @@ import { SesionViva } from "@/components/sesion/SesionViva";
 import { SinAcceso } from "./SinAcceso";
 import { AsistenteFlotante } from "@/components/asistente/AsistenteFlotante";
 import { AvisoVersionNueva } from "@/components/AvisoVersionNueva";
+import { AvisosSoporte } from "@/components/AvisosSoporte";
+import { misAvisos } from "@/lib/datos-avisos";
 import { misFunciones } from "@/lib/datos-funciones";
 import { modoAsistente } from "@/lib/datos-plataforma";
 
@@ -23,10 +25,11 @@ export default async function LayoutAutenticado({
 }: LayoutProps<"/">) {
   await exigirApp(); // también en cada page.tsx: al cambiar de pantalla Next.js no vuelve a armar el layout
   // En paralelo: qué asistente se muestra (prototipo para soporte, beta para el dueño si su empresa la tiene).
-  const [{ userId, email, perfil, acceso, autenticadoHace, autenticadoEn }, modo, activas] = await Promise.all([
+  const [{ userId, email, perfil, acceso, autenticadoHace, autenticadoEn }, modo, activas, avisos] = await Promise.all([
     obtenerSesion(),
     modoAsistente(),
     misFunciones(),
+    misAvisos(),
   ]);
   const funciones = perfil ? [...activas] : [];
   const empresa = perfil?.empresa || "TrakRoad";
@@ -63,6 +66,7 @@ export default async function LayoutAutenticado({
             <>
               {/* Solo justo después de entrar con la contraseña (15 min): agregar una llave más tarde pide la contraseña de nuevo */}
             {autenticadoHace !== null && autenticadoHace <= 900 && <OfertaLlave userId={userId} autenticadoEn={autenticadoEn} />}
+              <AvisosSoporte avisos={avisos} />
               {children}
             </>
           ) : (

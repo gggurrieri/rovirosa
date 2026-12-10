@@ -1,21 +1,99 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { aIsoArgentina } from "@/lib/avisos";
 import { FUNCIONES } from "@/lib/funciones";
 import { exigirAppAccion } from "@/lib/guardia";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
+/** Resultado de una acción del backoffice: el error en palabras y si hay que volver a identificarse. */
+export type ResultadoAccion = { error: string | null; reautenticar?: boolean; ok?: boolean };
+
+/** Mensajes 22023 que escribe nuestra base (Postgres usa el mismo código para errores propios en inglés). */
+const MENSAJES_BASE = [
+  "Funcionalidad inválida",
+  "El motivo es muy largo",
+  "Contá el motivo",
+  "Empresa inválida",
+  "El mensaje va de 3 a 200 letras",
+  "Tono inválido",
+  "El fin tiene que ser después del inicio",
+  "El aviso ya terminó",
+  "Un aviso dura hasta 60 días",
+  "Ya hay 5 avisos",
+  "Ese aviso no existe o ya terminó",
+];
+
+/** Traduce el error de la base: solo muestra textos conocidos, nunca un error interno. */
+function traducir(error: { code?: string; message?: string } | null): ResultadoAccion {
+  if (!error) return { error: null, ok: true };
+  if (error.code === "28000") return { error: "Por seguridad, volvé a identificarte con Face ID (pasaron más de 15 minutos).", reautenticar: true };
+  if (error.code === "42501") return { error: "Solo soporte de TrakRoad, entrando con Face ID." };
+  if (error.code === "22023" && error.message && MENSAJES_BASE.some((m) => error.message!.startsWith(m))) return { error: error.message };
+  return { error: "No se pudo guardar. Probá de nuevo." };
+}
+
 /**
- * Prende o apaga una funcionalidad: para una empresa o, sin empresa, para todas (interruptor general).
- * La base exige soporte que entró con Face ID y deja la auditoría.
+ * Prende o apaga una funcionalidad: para una empresa o, sin empresa, para todas (interruptor general,
+ * con motivo). La base exige soporte con Face ID reciente y deja la auditoría.
  */
-export async function cambiarFuncion(datos: FormData): Promise<void> {
+export async function cambiarFuncion(_: ResultadoAccion, datos: FormData): Promise<ResultadoAccion> {
   await exigirAppAccion();
   const v = z
-    .object({ empresa: z.union([z.string().uuid(), z.literal("")]), funcion: z.enum(FUNCIONES), activo: z.enum(["si", "no"]) })
+    .object({
+      empresa: z.union([z.string().uuid(), z.literal("")]),
+      funcion: z.enum(FUNCIONES),
+      activo: z.enum(["si", "no"]),
+      motivo: z.string().max(200).optional(),
+    })
     .safeParse(Object.fromEntries(datos));
-  if (!v.success) return;
+  if (!v.success) return { error: "Faltan datos." };
   const supabase = await crearClienteServidor();
-  await supabase.rpc("cambiar_funcion", { p_empresa: v.data.empresa || null, p_funcion: v.data.funcion, p_activa: v.data.activo === "si" });
-  revalidatePath("/", "layout");
+  const { error } = await supabase.rpc("cambiar_funcion", {
+    p_empresa: v.data.empresa || null,
+    p_funcion: v.data.funcion,
+    p_activa: v.data.activo === "si",
+    p_motivo: v.data.motivo?.trim() || null,
+  });
+  if (!error) revalidatePath("/", "layout");
+  return traducir(error);
+}
+
+/** Publica un aviso para todas las empresas o para una, con inicio y fin en hora argentina. */
+export async function crearAviso(_: ResultadoAccion, datos: FormData): Promise<ResultadoAccion> {
+  await exigirAppAccion();
+  const v = z
+    .object({
+      empresa: z.union([z.string().uuid(), z.literal("")]),
+      texto: z.string().trim().min(3, "Escribí el mensaje (3 letras o más).").max(200, "El mensaje va hasta 200 letras."),
+      tono: z.enum(["info", "advertencia", "urgente"]),
+      desde: z.string(),
+      hasta: z.string(),
+    })
+    .safeParse(Object.fromEntries(datos));
+  if (!v.success) return { error: v.error.issues[0]?.message ?? "Faltan datos." };
+  const desde = aIsoArgentina(v.data.desde);
+  const hasta = aIsoArgentina(v.data.hasta);
+  if (!desde || !hasta) return { error: "Revisá la fecha y hora de inicio y de fin." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("crear_aviso", {
+    p_empresa: v.data.empresa || null,
+    p_texto: v.data.texto,
+    p_tono: v.data.tono,
+    p_desde: desde,
+    p_hasta: hasta,
+  });
+  if (!error) revalidatePath("/", "layout");
+  return traducir(error);
+}
+
+/** Termina un aviso antes de tiempo (no se borra). */
+export async function terminarAviso(_: ResultadoAccion, datos: FormData): Promise<ResultadoAccion> {
+  await exigirAppAccion();
+  const v = z.object({ id: z.string().uuid() }).safeParse(Object.fromEntries(datos));
+  if (!v.success) return { error: "Faltan datos." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("terminar_aviso", { p_id: v.data.id });
+  if (!error) revalidatePath("/", "layout");
+  return traducir(error);
 }
