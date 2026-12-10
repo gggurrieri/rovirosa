@@ -103,8 +103,9 @@ begin
   if v_link.id is null then
     return null;
   end if;
+  -- Solo lo que usa el link del chofer: no hace falta que vea el resto de la configuración.
   return (select coalesce(array_agg(f.clave order by f.orden), '{}') from public.funciones f
-          where public.funcion_activa_en(v_link.empresa_id, f.clave));
+          where f.clave in ('constancia', 'fotos', 'gastos') and public.funcion_activa_en(v_link.empresa_id, f.clave));
 end;
 $$;
 revoke execute on function public.funciones_por_link(text) from public;

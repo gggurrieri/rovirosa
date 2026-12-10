@@ -95,6 +95,7 @@ reset role;
 do $$ begin
   if public.funciones_por_link(repeat('a', 64)) && array['gastos'] then raise exception 'FALLA 4: el link ve gastos'; end if;
   if public.funciones_por_link(repeat('c', 64)) is not null then raise exception 'FALLA 4: link inválido devuelve algo'; end if;
+  if public.funciones_por_link(repeat('a', 64)) && array['ganancia'] then raise exception 'FALLA 4: el link ve funciones que no usa'; end if;
 end $$;
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000009", "amr": [{"method": "passkey", "timestamp": 1}]}';
 set role authenticated;

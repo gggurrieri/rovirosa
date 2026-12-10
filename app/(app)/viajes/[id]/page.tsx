@@ -179,7 +179,8 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
 
       {funciones.has("ganancia") && <GananciaViaje viajeId={viaje.id} esDueno={perfil?.rol === "dueno"} />}
 
-      {funciones.has("fotos") && <FotosViaje viajeId={viaje.id} autos={viaje.autos.map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "Auto", cliente: a.cliente_nombre }))} />}
+      {/* Las fotos ya sacadas se ven siempre, aunque la función esté apagada: son la prueba ante un reclamo. */}
+      <FotosViaje viajeId={viaje.id} autos={viaje.autos.map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "Auto", cliente: a.cliente_nombre }))} />
 
       {funciones.has("gastos") && (
         <GastosViaje viajeId={viaje.id} estado={viaje.estado} salida={viaje.fecha_salida} hoy={hoy} esDueno={perfil?.rol === "dueno"} conCombustible={funciones.has("combustible")} />
