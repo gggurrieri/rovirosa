@@ -23,6 +23,7 @@ export function BotonRecordar({
       <input type="hidden" name="cliente_id" value={clienteId} />
       <button
         type="submit"
+        data-recordar
         disabled={enviando}
         className={
           clase ??

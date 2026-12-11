@@ -13,6 +13,7 @@ export const FUNCIONES = [
   "calendario_google",
   "asistente_beta",
   "notificaciones",
+  "tour",
 ] as const;
 
 export type Funcion = (typeof FUNCIONES)[number];

@@ -45,7 +45,9 @@ function AccionesGasto({ g }: { g: FilaGasto }) {
     });
 
   const nombre = `${nombreTipo(g.tipo).toLowerCase()} de ${formatearPlata(g.monto_centavos)} del ${formatearFecha(g.fecha)}`;
-  const boton = "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold disabled:opacity-50";
+  // Con borde y fondo para que se lean como botones (sin borde parecían texto suelto).
+  const boton =
+    "inline-flex min-h-11 items-center rounded-control border border-borde-campo bg-superficie px-3 text-sm font-semibold transition-colors hover:bg-fondo active:bg-fondo disabled:opacity-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario";
 
   return (
     <div className="flex flex-col gap-2">
@@ -117,7 +119,7 @@ function AccionesGasto({ g }: { g: FilaGasto }) {
             className={estiloCampo}
           />
           <div className="flex gap-2">
-            <button type="submit" disabled={enviando} className={`${boton} bg-primario text-white`}>
+            <button type="submit" disabled={enviando} className="inline-flex min-h-11 items-center rounded-control bg-primario px-3 text-sm font-semibold text-white active:bg-primario-fuerte disabled:opacity-50">
               {pidiendo === "observar" ? "Guardar nota" : pidiendo === "cotizacion" ? "Guardar cotización" : "Anular gasto"}
             </button>
             <button type="button" onClick={() => setPidiendo(null)} className={`${boton} text-tinta-3`}>

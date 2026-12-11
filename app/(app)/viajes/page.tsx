@@ -1,4 +1,5 @@
 import { exigirApp } from "@/lib/guardia";
+import { Tour } from "@/components/tour/Tour";
 import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
 import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import type { Metadata } from "next";
@@ -40,14 +41,18 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">
-          Viajes <span className="text-base font-normal text-slate-600">({total})</span>
-        </h1>
+        <div className="flex w-full items-center justify-between gap-3 lg:w-auto">
+          <h1 className="text-2xl font-bold">
+            Viajes <span className="text-base font-normal text-slate-600">({total})</span>
+          </h1>
+          <Tour id="viajes" />
+        </div>
         <div className="flex w-full gap-3 lg:w-auto">
           {total > 0 ? (
             <a
               href={`/viajes/exportar${qs ? `?${qs}` : ""}`}
               download
+              data-tour="exportar"
               className="hidden h-11 items-center rounded-lg border border-borde-campo bg-white px-4 text-base font-medium text-slate-800 lg:flex"
             >
               ⬇ Exportar a Excel
@@ -57,6 +62,7 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
           )}
           <Link
             href="/viajes/nuevo"
+            data-tour="nuevo-viaje"
             className="flex h-14 flex-1 items-center justify-center rounded-xl bg-sky-700 px-6 text-lg font-semibold text-white active:bg-sky-800 lg:h-11 lg:flex-none lg:rounded-lg lg:text-base"
           >
             Nuevo viaje
@@ -104,7 +110,7 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
 /** Celular: una tarjeta por viaje. */
 function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
   return (
-    <ul className="flex flex-col gap-3 lg:hidden">
+    <ul className="flex flex-col gap-3 lg:hidden" data-tour="lista-viajes">
       {filas.map((v) => {
         const debe = v.saldo_ars + v.saldo_usd > 0;
         return (
@@ -154,7 +160,7 @@ const COLUMNAS: { orden: Orden | null; texto: string; clases?: string; numerica?
 /** Computadora: tabla con orden por columna. Toda la fila abre el detalle. */
 function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filtros; cliente: string | null }) {
   return (
-    <div className="hidden overflow-x-auto rounded-2xl bg-white shadow-sm lg:block">
+    <div className="hidden overflow-x-auto rounded-2xl bg-white shadow-sm lg:block" data-tour="lista-viajes">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-slate-200 text-slate-600">
           <tr>

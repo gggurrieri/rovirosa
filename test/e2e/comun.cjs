@@ -34,7 +34,7 @@ async function abrirNavegador() {
   return chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 }
 
-async function nuevaPagina(navegador, { ancho = 375 } = {}) {
+async function nuevaPagina(navegador, { ancho = 375, tour = false } = {}) {
   const movil = ancho < 768;
   const ctx = await navegador.newContext({
     viewport: { width: ancho, height: movil ? 812 : 900 },
@@ -47,6 +47,16 @@ async function nuevaPagina(navegador, { ancho = 375 } = {}) {
     reducedMotion: "reduce",
   });
   const page = await ctx.newPage();
+  // El tour guiado arranca solo la primera vez y taparía la pantalla: en las pruebas se da por
+  // visto (salvo las que lo prueban, con { tour: true }). El «?» sigue funcionando.
+  if (!tour) {
+    await page.addInitScript(() => {
+      const leer = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (clave) {
+        return typeof clave === "string" && clave.startsWith("trakroad.tour.") ? "visto (pruebas)" : leer.call(this, clave);
+      };
+    });
+  }
   if (movil) {
     // Una captura de página completa (fullPage) reinicia la emulación y el celular deja de ser
     // "pointer: coarse" (dedo): sin esto, el deslizable desaparece después de cada captura.

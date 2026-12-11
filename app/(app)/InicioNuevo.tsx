@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Tour } from "@/components/tour/Tour";
 import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
 import { BotonAccionRapida } from "@/components/BotonAccionRapida";
 import { BotonRecordar } from "@/components/BotonRecordar";
@@ -80,12 +81,15 @@ export function InicioNuevo({
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-8 lg:gap-y-6">
       <header className="flex flex-col gap-4 lg:col-span-2">
-        <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 break-words">
           <h1 className="text-2xl font-bold text-balance">
             {saludo(horaEnArgentina())}
             {pila && `, ${pila}`}
           </h1>
           <p className="text-base text-tinta-3">{fechaLarga(hoy)}</p>
+          </div>
+          <Tour id="inicio" />
         </div>
         {/* Los atrasados ya encabezan «Necesita tu atención»: acá no se repiten. */}
         <nav aria-label="Tu día" className="grid grid-cols-3 divide-x divide-borde rounded-tarjeta bg-superficie shadow-tarjeta">
