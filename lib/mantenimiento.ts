@@ -124,6 +124,17 @@ export function estadoControl(c: Control, mantenimientos: Mantenimiento[], kmHoy
   return { estado, base, proximoKm, proximaFecha, faltanKm, faltanDias };
 }
 
+/**
+ * Qué disparó el aviso, para el texto de la notificación: vencido por km si ya pasó el km (si no,
+ * por fecha); próximo por días si está dentro del aviso en días (si no, por km). Igual que
+ * estado_control_calc() en la base.
+ */
+export function motivoAviso(c: Pick<Control, "aviso_dias">, e: EstadoControl): "km" | "dias" | null {
+  if (e.estado === "vencido") return e.faltanKm !== null && e.faltanKm <= 0 ? "km" : "dias";
+  if (e.estado === "proximo") return e.faltanDias !== null && e.faltanDias <= c.aviso_dias ? "dias" : "km";
+  return null;
+}
+
 export type Aviso = { unidad_id: string; unidad: string; control_id: string; control: string; estado: EstadoControl };
 
 /** Los controles activos vencidos o próximos de todas las unidades, primero los vencidos. */

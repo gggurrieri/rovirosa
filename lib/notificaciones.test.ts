@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { contenidoPush, ejemplos, enSilencio, llegaConSilencio, endpointPermitido, soportePush, suscripcionVencida, textoProximoViaje, textoResumenCobros } from "./notificaciones";
+import {
+  contenidoPush,
+  ejemplos,
+  enSilencio,
+  llegaConSilencio,
+  endpointPermitido,
+  soportePush,
+  suscripcionVencida,
+  textoEntregas,
+  textoMantenimiento,
+  textoPagos,
+  textoProximoViaje,
+  textoResumenCobros,
+  textoViajeAgregado,
+} from "./notificaciones";
 
 describe("textoResumenCobros", () => {
   it("arma el resumen con plata, clientes y vencidos", () => {
@@ -106,5 +120,112 @@ describe("casos de QA", () => {
     expect(llegaConSilencio(19, 18, 8)).toBe(false);
     expect(llegaConSilencio(9, 9, 12)).toBe(true); // llega a las 12
     expect(llegaConSilencio(9, 0, 0)).toBe(true);
+  });
+});
+
+describe("textoPagos", () => {
+  it("un pago con monto", () => {
+    expect(textoPagos({ pagos: [{ cliente: "Juan Pérez", monto: 125000000, moneda: "ARS" }] })).toEqual({ titulo: "💵 Entró un pago", cuerpo: "$ 1.250.000 de Juan Pérez" });
+  });
+  it("un pago sin monto (montos ocultos)", () => {
+    const t = textoPagos({ pagos: [{ cliente: "Juan Pérez" }] });
+    expect(t).toEqual({ titulo: "💵 Entró un pago", cuerpo: "De Juan Pérez" });
+  });
+  it("varios pagos: suma por moneda y clientes sin repetir", () => {
+    const t = textoPagos({
+      pagos: [
+        { cliente: "Juan Pérez", monto: 100000000, moneda: "ARS" },
+        { cliente: "Juan Pérez", monto: 30000000, moneda: "ARS" },
+        { cliente: "Ana Gómez", monto: 50000, moneda: "USD" },
+      ],
+    });
+    expect(t).toEqual({ titulo: "💵 Entraron 3 pagos", cuerpo: "$ 1.300.000 y US$ 500 de Juan Pérez y Ana Gómez" });
+    expect(textoPagos({ pagos: [{ cliente: "A" }, { cliente: "B" }, { cliente: "C" }, { cliente: "D" }] }).cuerpo).toBe("De A, B y 2 más");
+  });
+  it("sin montos no hay plata en el texto", () => {
+    expect(textoPagos({ pagos: [{ cliente: "A" }, { cliente: "B" }] }).cuerpo).not.toContain("$");
+  });
+  it("nombres muy largos se cortan", () => {
+    expect(textoPagos({ pagos: [{ cliente: "X".repeat(80) }] }).cuerpo.length).toBeLessThan(50);
+  });
+  it("sin pagos (todos anulados) no hay aviso", () => {
+    expect(() => textoPagos({ pagos: [] })).toThrow();
+  });
+});
+
+describe("textoEntregas", () => {
+  const focus = { dominio: "AB123CD", marca: "Ford", modelo: "Focus" };
+  it("un auto de un viaje", () => {
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus] }] })).toEqual({ titulo: "✅ Viaje #12: auto entregado", cuerpo: "AB123CD · Ford Focus" });
+  });
+  it("sin patente usa marca y modelo", () => {
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [{ dominio: null, marca: "Ford", modelo: "Focus" }] }] }).cuerpo).toBe("Ford Focus");
+  });
+  it("varios autos de un viaje", () => {
+    const autos = [focus, { ...focus, dominio: "AC456EF" }, { ...focus, dominio: "AD789GH" }];
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos }] })).toEqual({ titulo: "✅ Viaje #12: 3 autos entregados", cuerpo: "AB123CD, AC456EF y 1 más" });
+  });
+  it("varios viajes", () => {
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus, focus] }, { viaje: 13, autos: [focus] }] })).toEqual({ titulo: "✅ 3 autos entregados", cuerpo: "Viajes #12 y #13" });
+  });
+  it("nunca lleva datos de quien recibe aunque vengan", () => {
+    const t = textoEntregas({ entregas: [{ viaje: 12, autos: [focus], receptor_nombre: "Ana Gómez", receptor_dni: "27888999" }] });
+    expect(JSON.stringify(t)).not.toMatch(/Ana|27888999/);
+  });
+});
+
+describe("textoViajeAgregado", () => {
+  const v13 = { numero: 13, origen: "Córdoba", destino: "Mendoza", unidad: "Mosquito 2", autos: 1 };
+  it("uno", () => {
+    expect(textoViajeAgregado({ viajes: [v13] })).toEqual({ titulo: "🚛 Se agregó un viaje para mañana", cuerpo: "#13 Córdoba → Mendoza · Mosquito 2 · 1 auto" });
+  });
+  it("varios", () => {
+    expect(textoViajeAgregado({ viajes: [v13, { ...v13, numero: 14, origen: "Pilar" }] })).toEqual({
+      titulo: "🚛 Se agregaron 2 viajes para mañana",
+      cuerpo: "#13 Córdoba → Mendoza y #14 Pilar → Mendoza",
+    });
+  });
+});
+
+describe("textoMantenimiento", () => {
+  const c = (o: object) => ({ unidad: "Mosquito 1", control: "Service", estado: "proximo", por: "km", faltan_km: 1200, faltan_dias: 90, ...o });
+  it("próximo por km o por días", () => {
+    expect(textoMantenimiento({ controles: [c({})] })).toEqual({ titulo: "🔧 Mantenimiento próximo", cuerpo: "Mosquito 1: Service en 1.200 km" });
+    expect(textoMantenimiento({ controles: [c({ control: "RTO / VTV", por: "dias", faltan_dias: 10, faltan_km: null })] }).cuerpo).toBe("Mosquito 1: RTO / VTV vence en 10 días");
+    expect(textoMantenimiento({ controles: [c({ por: "dias", faltan_dias: 1 })] }).cuerpo).toBe("Mosquito 1: Service vence mañana");
+    expect(textoMantenimiento({ controles: [c({ por: "dias", faltan_dias: 0 })] }).cuerpo).toBe("Mosquito 1: Service vence hoy");
+  });
+  it("vencido", () => {
+    expect(textoMantenimiento({ controles: [c({ estado: "vencido", por: "dias", faltan_dias: -24 })] })).toEqual({ titulo: "🔧 Mantenimiento vencido", cuerpo: "Mosquito 1: Service vencido" });
+  });
+  it("varios en uno", () => {
+    const t = textoMantenimiento({
+      controles: [c({ estado: "vencido", por: "dias" }), c({ unidad: "Camioneta", control: "Seguro", por: "dias", faltan_dias: 5 }), c({ unidad: "Mosquito 2" })],
+    });
+    expect(t).toEqual({ titulo: "🔧 3 avisos de mantenimiento", cuerpo: "Mosquito 1: Service vencido, Camioneta: Seguro vence en 5 días y 1 más" });
+  });
+});
+
+describe("contenidoPush de los avisos nuevos", () => {
+  it("cada pago o entrega tiene su propia etiqueta (uno no tapa al otro)", () => {
+    const a = contenidoPush({ id: "n1", tipo: "pago_recibido", datos: { pagos: [{ cliente: "A" }] }, url: "/cobros" });
+    const b = contenidoPush({ id: "n2", tipo: "pago_recibido", datos: { pagos: [{ cliente: "B" }] }, url: "/cobros" });
+    expect(a?.tag).not.toBe(b?.tag);
+    expect(contenidoPush({ id: "n3", tipo: "auto_entregado", datos: { entregas: [{ viaje: 1, autos: [{ dominio: "X" }] }] }, url: "/viajes" })?.titulo).toContain("#1");
+    expect(contenidoPush({ id: "n4", tipo: "mantenimiento", datos: { controles: [{ unidad: "U", control: "C", estado: "vencido", por: "dias" }] }, url: "/mantenimiento" })?.tag).toBe("mantenimiento");
+    expect(contenidoPush({ id: "n5", tipo: "viaje_agregado", datos: { viajes: [{ numero: 1, origen: "A", destino: "B", autos: 1 }] }, url: "/viajes/x" })?.titulo).toContain("Se agregó");
+  });
+  it("sin pagos o entregas vigentes no se manda", () => {
+    expect(contenidoPush({ id: "n", tipo: "pago_recibido", datos: { pagos: [] }, url: "/cobros" })).toBeNull();
+    expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos: { entregas: [] }, url: "/viajes" })).toBeNull();
+  });
+});
+
+describe("ejemplos de los avisos nuevos", () => {
+  it("el pago respeta «No mostrar montos»", () => {
+    expect(ejemplos(true).pago.cuerpo).not.toContain("$");
+    expect(ejemplos(false).pago.cuerpo).toContain("$");
+    expect(ejemplos(false).entrega.titulo).toContain("entregado");
+    expect(ejemplos(false).mantenimiento.titulo).toContain("Mantenimiento");
   });
 });

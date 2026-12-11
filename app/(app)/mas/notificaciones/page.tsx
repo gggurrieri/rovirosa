@@ -9,7 +9,7 @@ import { PanelNotificaciones } from "./PanelNotificaciones";
 
 export const metadata: Metadata = { title: "Notificaciones · TrakRoad" };
 
-/** Más → Notificaciones: activar en este dispositivo, qué avisar, cómo se ven y horario de silencio. */
+/** Más → Notificaciones: activar en este dispositivo, qué avisar (cobros, pagos, entregas, viajes y mantenimiento), cómo se ven y horario de silencio. */
 export default async function Notificaciones() {
   await exigirApp();
   const [{ perfil }, funciones] = await Promise.all([obtenerSesion(), misFunciones()]);
@@ -38,6 +38,9 @@ export default async function Notificaciones() {
     resumen_cobros: p.resumen_cobros ?? perfil?.rol === "dueno",
     proximo_viaje: p.proximo_viaje ?? PREFERENCIAS_POR_DEFECTO.proximo_viaje,
     ocultar_montos: p.ocultar_montos ?? perfil?.rol === "dueno", // el dueño arranca sin ver la plata
+    pagos: p.pagos ?? perfil?.rol === "dueno", // el administrativo los registra: no se los avisamos
+    entregas: p.entregas ?? PREFERENCIAS_POR_DEFECTO.entregas,
+    mantenimiento: p.mantenimiento ?? PREFERENCIAS_POR_DEFECTO.mantenimiento,
     silencio_desde: p.silencio_desde ?? PREFERENCIAS_POR_DEFECTO.silencio_desde,
     silencio_hasta: p.silencio_hasta ?? PREFERENCIAS_POR_DEFECTO.silencio_hasta,
   };

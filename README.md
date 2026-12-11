@@ -262,7 +262,16 @@ Configuración (una vez, sin pegar las claves en ningún chat):
 
 Cuidados: en Netlify, `VAPID_PRIVATE_KEY` y `NOTIFICACIONES_SECRETO` van solo en el contexto **Production** (y el secreto, solo para **Functions**): así no llegan a los deploy previews de los pull requests. El secreto da acceso a los avisos de todas las empresas: para rotarlo, cambiarlo a la vez en el Vault (`select vault.update_secret(id, '<nuevo>') from vault.secrets where name = 'notificaciones_secreto';`) y en Netlify.
 
-Pendiente para una próxima entrega: un viaje cargado para mañana después del aviso de las 19 no genera otro aviso (sale uno por día).
+Avisos de lo que pasa (migración `20270106000000_mas_notificaciones.sql`):
+
+- **💵 Entró un pago**: cobros que registra **otro** usuario, agrupados por corrida, con el nombre del cliente (y el monto, salvo «No mostrar montos»). Por defecto prendido para el dueño y apagado para el administrativo.
+- **✅ Auto entregado**: constancias que registra el chofer (por su link) u otro usuario. Solo patente, auto y número de viaje: **nunca** nombre ni DNI de quien recibe (Ley 25.326).
+- **🚛 Se agregó un viaje para mañana**: solo si ya salió el aviso de las 19 de ese día; no le avisa a quien lo cargó. Sigue la llave de «Mañana sale un viaje».
+- **🔧 Mantenimiento**: una vez por día desde la hora del resumen, cuando un control pasa a próximo o vencido (misma lógica que la pantalla de mantenimiento: los casos compartidos de `test/casos/mantenimiento.json` los prueban Vitest y SQL).
+
+Reglas: nunca se avisa al autor de la acción; cada evento se avisa una sola vez (`notificaciones_eventos`); lo que cae en el horario de silencio se junta y sale al terminar (ventana de 48 h, y nunca de antes de que el usuario activara su primer dispositivo); tope de 8 avisos de estos tipos por usuario y por día; si el pago o la constancia se anulan antes de salir, el aviso queda descartado con motivo (no se borra).
+
+Pendiente: la versión vieja de `guardar_preferencias_notificacion` (5 parámetros) queda una entrega más por compatibilidad y después se da de baja con otra migración.
 
 Límites: hasta 5 dispositivos por usuario (el más viejo se da de baja), tandas de 100 avisos por corrida y cada aviso sale como mucho 3 veces. Con un secreto equivocado la base no escribe nada.
 
