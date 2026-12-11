@@ -103,9 +103,10 @@ select pg_temp.pagar('77777777-0000-4000-8000-000000000002', 50000000, pg_temp.a
 
 do $$ declare v uuid := '66666666-0000-4000-8000-000000000002'; begin
   perform pg_temp.espera_error(format($q$select public.cambiar_estado_viaje(%L, 'programado', 'cancelado')$q$, v), 'El viaje tiene pagos', '4');
-  perform pg_temp.espera_error(format($q$select public.cancelar_viaje(%L, 'programado')$q$, v), 'El auto tiene pagos: elegí si lo cobrado queda como seña', '4b');
-  perform pg_temp.espera_error(format($q$select public.cancelar_viaje(%L, 'programado', 'sena', '  ')$q$, v), 'Escribí el motivo de la cancelación', '4c');
-  perform pg_temp.espera_error(format($q$select public.cancelar_viaje(%L, 'programado', 'regalo', 'x')$q$, v), 'El auto tiene pagos: elegí', '4d');
+  perform pg_temp.espera_error(format($q$select public.cancelar_viaje(%L, 'programado', null, null, 'cliente_desistio')$q$, v), 'El auto tiene pagos: elegí si lo cobrado queda como seña', '4b');
+  perform pg_temp.espera_error(format($q$select public.cancelar_viaje(%L, 'programado', 'sena', '  ', null)$q$, v), 'Elegí el motivo de la cancelación', '4c');
+  perform pg_temp.espera_error(format($q$select public.cancelar_item(%L, 'sena', '  ')$q$, pg_temp.auto(v, 1)), 'Escribí el motivo de la cancelación', '4e');
+  perform pg_temp.espera_error(format($q$select public.cancelar_viaje(%L, 'programado', 'regalo', 'x', 'precio')$q$, v), 'El auto tiene pagos: elegí', '4d');
   if (select estado from public.viajes where id = v) <> 'programado' then raise exception 'FALLA 4: quedó a medias'; end if;
   raise notice 'OK 4: con pagos no se cancela sin elegir seña o a favor y sin motivo (y no queda nada a medias)';
 end $$;
@@ -116,7 +117,7 @@ do $$ declare
   cobrar bigint := pg_temp.por_cobrar();
   s public.v_items_saldo%rowtype;
 begin
-  perform public.cancelar_viaje(v, 'programado', 'sena', 'El cliente desistió');
+  perform public.cancelar_viaje(v, 'programado', 'sena', null, 'cliente_desistio');
   select * into s from public.v_items_saldo where id = pg_temp.auto(v, 1);
   if s.estado_cobro <> 'cancelado' or s.precio_centavos <> 30000000 or s.cobrado_centavos <> 30000000 or s.saldo_centavos <> 0 then
     raise exception 'FALLA 5: auto con seña %', row_to_json(s);
@@ -139,9 +140,9 @@ do $$ declare
   fact bigint := pg_temp.facturado();
   ap public.aplicaciones_pago%rowtype;
 begin
-  perform public.cancelar_viaje(v, 'programado', 'a_favor', 'Se reprograma para enero');
+  perform public.cancelar_viaje(v, 'programado', 'a_favor', 'para enero', 'reprogramado');
   select * into ap from public.aplicaciones_pago where pago_id = '77777777-0000-4000-8000-000000000003';
-  if ap.desaplicado_en is null or ap.desaplicado_motivo <> 'Se reprograma para enero' or ap.desaplicado_por <> 'aaaaaaaa-0000-4000-8000-000000000001' then
+  if ap.desaplicado_en is null or ap.desaplicado_motivo <> 'Se pasa a otra fecha: para enero' or ap.desaplicado_por <> 'aaaaaaaa-0000-4000-8000-000000000001' then
     raise exception 'FALLA 6: desaplicación %', row_to_json(ap);
   end if;
   if pg_temp.a_favor('77777777-0000-4000-8000-000000000003') <> 50000000 then raise exception 'FALLA 6: a favor'; end if;
@@ -202,14 +203,14 @@ do $$ declare fact bigint := pg_temp.facturado(); begin
 end $$;
 
 do $$ begin
-  perform pg_temp.espera_error($q$select public.cancelar_viaje('66666666-0000-4000-8000-000000000001', 'entregado', 'sena', 'x')$q$,
+  perform pg_temp.espera_error($q$select public.cancelar_viaje('66666666-0000-4000-8000-000000000001', 'entregado', 'sena', 'x', 'precio')$q$,
     'Solo se cancela un viaje que todavía no salió', '10');
   raise notice 'OK 10: un viaje que ya salió no se cancela';
 end $$;
 
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
 do $$ declare n int; begin
-  perform pg_temp.espera_error($q$select public.cancelar_viaje('66666666-0000-4000-8000-000000000004', 'programado', 'a_favor', 'x')$q$, 'No se encontró el viaje', '11');
+  perform pg_temp.espera_error($q$select public.cancelar_viaje('66666666-0000-4000-8000-000000000004', 'programado', 'a_favor', 'x', 'precio')$q$, 'No se encontró el viaje', '11');
   perform pg_temp.espera_error($q$select public.usar_saldo_a_favor('77777777-0000-4000-8000-000000000003', '[{"item_id":"00000000-0000-4000-8000-000000000000","monto_centavos":1}]')$q$, 'No se encontró el pago', '11b');
   perform pg_temp.espera_error(format('select public.entregar_auto(%L)', pg_temp.auto('66666666-0000-4000-8000-000000000004', 1)), 'No se encontró el auto', '11c');
   update public.aplicaciones_pago set desaplicado_en = now(), desaplicado_motivo = 'x';

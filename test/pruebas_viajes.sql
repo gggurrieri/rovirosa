@@ -128,7 +128,7 @@ do $$ declare v uuid := '22222222-0000-4000-8000-000000000001'; begin
 end $$;
 
 do $$ declare antes bigint := pg_temp.por_cobrar(); begin
-  perform public.cambiar_estado_viaje('22222222-0000-4000-8000-000000000002', 'programado', 'cancelado');
+  perform public.cancelar_viaje('22222222-0000-4000-8000-000000000002', 'programado', null, null, 'precio');
   if pg_temp.por_cobrar() <> antes - 50000000 then raise exception 'FALLA 8: por cobrar % (antes %)', pg_temp.por_cobrar(), antes; end if;
   perform pg_temp.espera_error(format($q$select public.cambiar_estado_viaje(%L, 'entregado', 'cancelado')$q$, (select viaje1 from r)),
     'No se puede pasar de entregado a cancelado', '8b');

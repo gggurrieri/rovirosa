@@ -41,7 +41,7 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 select pg_temp.viaje('99999999-1111-4000-8000-000000000001', public.hoy_ar() + 3, public.hoy_ar() + 5);  -- 3 días
 select pg_temp.viaje('99999999-1111-4000-8000-000000000002', public.hoy_ar() + 10, null);               -- sin llegada
 select pg_temp.viaje('99999999-1111-4000-8000-000000000003', public.hoy_ar() + 4, null);                -- se cancela
-select public.cambiar_estado_viaje('99999999-1111-4000-8000-000000000003', 'programado', 'cancelado');
+select public.cancelar_viaje('99999999-1111-4000-8000-000000000003', 'programado', null, null, 'precio');
 
 do $$ declare a jsonb := public.agenda(public.hoy_ar(), public.hoy_ar() + 13); ids text; begin
   select string_agg(v ->> 'id', ',' order by v ->> 'fecha_salida') into ids from jsonb_array_elements(a -> 'viajes') v
