@@ -63,17 +63,37 @@ export async function Constancias({
   const hoy = hoyEnArgentina();
   const abierto = estado !== "cerrado" && estado !== "cancelado";
   const conLinkAhora = abierto && conLink && (hayPendientes || !activa);
-  if (constancias.length === 0 && !(abierto && activa) && !conLinkAhora) return null;
+  const { count: linksVigentes } = conLinkAhora
+    ? await supabase
+        .from("links_entrega")
+        .select("id", { count: "exact", head: true })
+        .eq("viaje_id", viajeId)
+        .is("revocado_en", null)
+        .gte("vence", hoy)
+    : { count: 0 };
+  if (constancias.length === 0 && !(abierto && activa) && !conLinkAhora)
+    return null;
 
   return (
     <section
       aria-label="Entregas con firma"
       className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm"
     >
-      <h2 className="text-lg font-semibold">{activa || constancias.length > 0 ? "Entregas con firma" : "Link del chofer"}</h2>
-      {conLinkAhora && <LinkChofer viajeId={viajeId} />}
+      <h2 className="text-lg font-semibold">
+        {activa || constancias.length > 0
+          ? "Entregas con firma"
+          : "Link del chofer"}
+      </h2>
+      {conLinkAhora && (
+        <LinkChofer viajeId={viajeId} hayLink={(linksVigentes ?? 0) > 0} />
+      )}
       {constancias.length === 0 ? (
-        activa && <p className="text-base text-slate-600">Todavía no hay constancias. Cada entrega con firma genera una, en PDF.</p>
+        activa && (
+          <p className="text-base text-slate-600">
+            Todavía no hay constancias. Cada entrega con firma genera una, en
+            PDF.
+          </p>
+        )
       ) : (
         <ul className="flex flex-col divide-y divide-slate-100">
           {constancias.map((c) => {
@@ -101,50 +121,52 @@ export async function Constancias({
               );
             }
             return (
-              <li key={c.id} className="flex flex-col gap-1 py-3">
-                <p className="text-base">
-                  <span className="font-semibold">N° {c.numero}</span> ·{" "}
-                  {formatearFecha(c.fecha)} · {c.clientes?.nombre}
-                </p>
-                <p className="text-sm text-slate-600">
-                  Recibió {c.receptor_nombre} (DNI{" "}
-                  {formatearDNI(c.receptor_dni)}) · {autos.join(", ")}
-                </p>
-                {!linkVigente && (
-                  <p className="text-sm text-amber-800">
-                    El link para el cliente venció o se anuló.
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-x-4">
-                  {linkVigente && (
-                    <Link
-                      href={`/viajes/${viajeId}/constancias/${c.numero}`}
-                      className="flex min-h-11 items-center text-sm font-medium text-sky-700"
-                    >
-                      📄 Ver constancia
-                    </Link>
-                  )}
-                  {linkVigente && (
-                    <a
-                      href={
-                        numero
-                          ? linkWhatsAppA(numero, texto)
-                          : `https://wa.me/?text=${encodeURIComponent(texto)}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex min-h-11 items-center text-sm font-medium text-emerald-800"
-                    >
-                      📲 Mandar al cliente
-                    </a>
-                  )}
-                </div>
+              <li key={c.id} className="py-3">
                 <AccionesConstancia
                   viajeId={viajeId}
                   id={c.id}
+                  numero={c.numero}
                   linkVigente={linkVigente}
                   anulable={abierto}
-                />
+                >
+                  <p className="text-base">
+                    <span className="font-semibold">N° {c.numero}</span> ·{" "}
+                    {formatearFecha(c.fecha)} · {c.clientes?.nombre}
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    Recibió {c.receptor_nombre} (DNI{" "}
+                    {formatearDNI(c.receptor_dni)}) · {autos.join(", ")}
+                  </p>
+                  {!linkVigente && (
+                    <p className="text-sm text-amber-800">
+                      El link para el cliente venció o se anuló.
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-x-4">
+                    {linkVigente && (
+                      <Link
+                        href={`/viajes/${viajeId}/constancias/${c.numero}`}
+                        className="flex min-h-11 items-center text-sm font-medium text-sky-700"
+                      >
+                        📄 Ver constancia
+                      </Link>
+                    )}
+                    {linkVigente && (
+                      <a
+                        href={
+                          numero
+                            ? linkWhatsAppA(numero, texto)
+                            : `https://wa.me/?text=${encodeURIComponent(texto)}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-h-11 items-center text-sm font-medium text-emerald-800"
+                      >
+                        📲 Mandar al cliente
+                      </a>
+                    )}
+                  </div>
+                </AccionesConstancia>
               </li>
             );
           })}

@@ -80,8 +80,16 @@ async function firmar(page, grupo) {
   c.ok(alCliente.includes("constancia de entrega") && alCliente.includes("/constancia/"), "\"Mandar al cliente\" abre WhatsApp con el link de la constancia");
 
   // 6. Anular el link (por ejemplo, cambió el chofer): deja de servir
-  await seccion.locator("button:has-text('Link del chofer')").click();
-  await seccion.locator("button:has-text('Anular link')").click();
+  c.ok((await seccion.locator("button:visible:has-text('Anular link')").count()) === 0, "Anular el link no queda a un toque: va en el menú ⋯");
+  const menuLink = seccion.locator("summary[aria-label='Más opciones del link del chofer']");
+  await menuLink.click();
+  await seccion.locator("button:has-text('Anular link del chofer…')").click();
+  await seccion.locator("form:has-text('¿Anular el link del chofer?') button:has-text('No')").click();
+  c.ok((await seccion.locator("text=¿Anular el link del chofer?").count()) === 0 && c.sql(`select count(*) from public.links_entrega where viaje_id = '${V12}' and revocado_en is null`) !== "0",
+    "«No» cierra la confirmación sin anular el link");
+  await menuLink.click();
+  await seccion.locator("button:has-text('Anular link del chofer…')").click();
+  await seccion.locator("form:has-text('¿Anular el link del chofer?') button[type=submit]").click();
   await pc.waitForSelector("[role=status]:has-text('Link anulado')");
   await chofer.goto(link);
   c.ok((await chofer.locator("main").innerText()).includes("Este link del viaje no sirve"), "Con el link anulado, el chofer ve que no sirve y a quién pedirle otro");
@@ -106,8 +114,12 @@ async function firmar(page, grupo) {
 
   // 8. Una constancia mal cargada se anula con motivo: el auto vuelve a quedar sin entregar
   await pc.goto(`${c.APP}/viajes/${V12}`);
-  pc.once("dialog", (d) => d.accept("Firmó otra persona por error"));
-  await seccion.locator("button:has-text('Anular constancia')").last().click();
+  c.ok((await seccion.locator("button:visible:has-text('Anular constancia')").count()) === 0, "Anular una constancia no queda a un toque: va en el menú ⋯");
+  await seccion.locator("summary[aria-label^='Más opciones de la constancia']").last().click();
+  await seccion.locator("button:has-text('Anular constancia…')").last().click();
+  const confirmar = seccion.locator("form:has-text('¿Anular la constancia')");
+  await confirmar.locator("input[name=motivo]").fill("Firmó otra persona por error");
+  await confirmar.locator("button[type=submit]").click();
   await pc.waitForFunction(() => document.body.innerText.includes("Anulada: Firmó otra persona por error"));
   c.ok(c.sql(`select estado from public.viajes where id = '${V12}'`) === "en_viaje", "Anular una constancia libera el auto y el viaje vuelve a \"En viaje\"");
 
