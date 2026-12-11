@@ -52,7 +52,7 @@ export default async function Mas() {
           </GrupoMenu>
         )}
 
-        <GrupoMenu titulo="Tu celular" className="order-4">
+        <GrupoMenu titulo="Avisos y acceso" className="order-4">
           {gestiona && funciones.has("notificaciones") && <ItemMenu href="/mas/notificaciones" icono="🔔" titulo="Notificaciones" detalle="Avisos de cobros y viajes" />}
           {perfil && <ItemMenu href="/mas/seguridad" icono="🔐" titulo="Face ID y bloqueo" detalle="Entrar sin contraseña" />}
           {gestiona && funciones.has("calendario_google") && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}

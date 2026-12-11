@@ -119,14 +119,14 @@ c.sql(`insert into public.perfiles (user_id, empresa_id, nombre, rol) values
   await adm.goto(`${c.APP}/mas`);
   await c.texto(adm);
   c.ok(!(await adm.getByRole("region", { name: "Cobros, clientes y gastos" }).isVisible()), "Administrativo en la computadora: no aparece un grupo vacío en Más");
-  const [celu, salir] = [await caja(adm, "section[aria-label='Tu celular']"), await caja(adm, "form:has(button:has-text('Cerrar sesión'))")];
+  const [celu, salir] = [await caja(adm, "section[aria-label='Avisos y acceso']"), await caja(adm, "form:has(button:has-text('Cerrar sesión'))")];
   c.ok(Math.abs(celu.x - salir.x) < 2 && salir.y > celu.y, "Cerrar sesión queda debajo, en la misma columna");
   await adm.screenshot({ path: `${c.CAPTURAS}/49-mas-administrativo-1280.png` });
   // Más del dueño: cada columna crece por su lado (sin hueco debajo de «Datos para cobrar»)
   await pc.goto(`${c.APP}/mas`);
   await c.texto(pc);
-  const [cobrosD, celuD, empresaD] = [await caja(pc, "section[aria-label='Cobros, clientes y gastos']"), await caja(pc, "section[aria-label='Tu celular']"), await caja(pc, "section[aria-label='Empresa']")];
-  c.ok(celuD.y - (cobrosD.y + cobrosD.height) < 30 && empresaD.x > cobrosD.x + cobrosD.width, `Dueño: «Tu celular» va justo debajo, sin hueco (${Math.round(celuD.y - (cobrosD.y + cobrosD.height))} px)`);
+  const [cobrosD, celuD, empresaD] = [await caja(pc, "section[aria-label='Cobros, clientes y gastos']"), await caja(pc, "section[aria-label='Avisos y acceso']"), await caja(pc, "section[aria-label='Empresa']")];
+  c.ok(celuD.y - (cobrosD.y + cobrosD.height) < 30 && empresaD.x > cobrosD.x + cobrosD.width, `Dueño: «Avisos y acceso» va justo debajo, sin hueco (${Math.round(celuD.y - (cobrosD.y + cobrosD.height))} px)`);
   await pc.screenshot({ path: `${c.CAPTURAS}/49-mas-dueno-1280.png` });
   await cel.goto(`${c.APP}/mas`);
   c.ok(await cel.getByRole("region", { name: "Cobros, clientes y gastos" }).isVisible(), "En el celular el grupo sigue (Clientes, Gastos, Mantenimiento)");
