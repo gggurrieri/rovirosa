@@ -1,6 +1,7 @@
 import { BarraInferior } from "@/components/BarraInferior";
 import { Bloqueo } from "@/components/Bloqueo";
 import { OfertaLlave } from "@/components/OfertaLlave";
+import { OfertaNotificaciones } from "@/components/OfertaNotificaciones";
 import { MenuLateral } from "@/components/MenuLateral";
 import { scriptBloqueo } from "@/lib/bloqueo";
 import { scriptDesafio } from "@/lib/desafio-llave";
@@ -65,7 +66,10 @@ export default async function LayoutAutenticado({
           {puedeVerOperacion(perfil) ? (
             <>
               {/* Solo justo después de entrar con la contraseña (15 min): agregar una llave más tarde pide la contraseña de nuevo */}
-            {autenticadoHace !== null && autenticadoHace <= 900 && <OfertaLlave userId={userId} autenticadoEn={autenticadoEn} />}
+              {autenticadoHace !== null && autenticadoHace <= 900 && <OfertaLlave userId={userId} autenticadoEn={autenticadoEn} />}
+              {activas.has("notificaciones") && (
+                <OfertaNotificaciones userId={userId} conOfertaLlave={autenticadoHace !== null && autenticadoHace <= 900} esDueno={perfil?.rol === "dueno"} />
+              )}
               <AvisosSoporte avisos={avisos} />
               {children}
             </>

@@ -5,6 +5,7 @@ import { almacen, useEquipo } from "@/components/useLlaves";
 import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
 import { crearClienteNavegador } from "@/lib/supabase/navegador";
 import { Girando } from "@/components/sesion/Girando";
+import { soltarEsteNavegador } from "@/components/soltarPush";
 import { type Desafio, descartarDesafioAnticipado, guardarDesafio, tomarDesafioAnticipado } from "@/lib/desafio-llave";
 // Las piezas de la llave que usa Supabase por dentro (signInWithPasskey), para hacerla en pasos.
 import {
@@ -44,11 +45,22 @@ export const confirmarDesbloqueo = () => fetch("/desbloquear/confirmar", { metho
 const OTRA_PERSONA = "otra_persona";
 const SIN_SESION = "sin_sesion";
 
-/** "Entrar con email y contraseña": cierra la sesión, borra el bloqueo y va al login. */
-function salirAlLogin() {
+/**
+ * "Entrar con email y contraseña": cierra la sesión, borra el bloqueo y va al login. Antes, este
+ * navegador deja de recibir las notificaciones de la cuenta (puede entrar otra persona).
+ */
+async function salirAlLogin() {
+  const endpoint = await soltarEsteNavegador();
   const f = document.createElement("form");
   f.method = "post";
   f.action = "/desbloquear/salir";
+  if (endpoint) {
+    const campo = document.createElement("input");
+    campo.type = "hidden";
+    campo.name = "endpoint_push";
+    campo.value = endpoint;
+    f.appendChild(campo);
+  }
   document.body.appendChild(f);
   f.submit();
 }
@@ -231,7 +243,14 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
         </p>
       )}
       {/* Ruta propia (no una acción de esta página): con el bloqueo vencido, el servidor rechaza las acciones */}
-      <form action="/desbloquear/salir" method="post">
+      <form
+        action="/desbloquear/salir"
+        method="post"
+        onSubmit={(e) => {
+          e.preventDefault();
+          salirAlLogin();
+        }}
+      >
         <button type="submit" className="min-h-11 px-3 text-base font-medium text-sky-100 underline">
           Entrar con email y contraseña
         </button>

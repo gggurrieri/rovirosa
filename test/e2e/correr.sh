@@ -23,7 +23,9 @@ trap liberar EXIT
 liberar
 
 echo "▶ Compilando la app contra el Supabase simulado"
+# La clave pública VAPID es de prueba (la privada no existe acá: «Probar» avisa que falta configurar).
 NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:$PUERTO_SIMULADO" NEXT_PUBLIC_SUPABASE_ANON_KEY="clave-de-prueba" \
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY="BPhElN8L_1oL8NKZ0udyPZGVGIcGFjz7b6gaeANGF0Fk87ClaJOWuh_vKPvG_SDiwR7nQaYCklGhVGOUPAXw7cY" \
   npx next build >"$CAPTURAS/build.log" 2>&1 || { tail -30 "$CAPTURAS/build.log"; exit 1; }
 SUPABASE_SERVICE_ROLE_KEY="clave-servicio-prueba" ORS_API_KEY="clave-ors-prueba" ORS_URL="http://127.0.0.1:$PUERTO_SIMULADO/ors" npx next start -p "$PUERTO_APP" >"$CAPTURAS/app.log" 2>&1 &
 APP_PID=$!

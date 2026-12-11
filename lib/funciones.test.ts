@@ -4,7 +4,8 @@ import { estadoFuncion, FUNCIONES, type FuncionCatalogo, esFuncion, linkChoferUt
 
 describe("funciones", () => {
   it("la lista de TypeScript es la misma que el catálogo de la base", () => {
-    const sql = readFileSync("supabase/migrations/20261228000000_funciones.sql", "utf8");
+    // El catálogo arrancó en 20261228 y cada funcionalidad nueva se suma en su propia migración.
+    const sql = ["20261228000000_funciones.sql", "20270105000000_notificaciones.sql"].map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).join("\n");
     const enBase = [...sql.matchAll(/^\s+\('([a-z_]+)', '/gm)].map((m) => m[1]);
     expect(enBase).toEqual([...FUNCIONES]);
   });
