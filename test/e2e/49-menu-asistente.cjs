@@ -92,7 +92,19 @@ const caja = (page, sel) => page.locator(sel).first().boundingBox();
   c.ok(Math.round(pCel.width) === 375 && pCel.y < 30, "En el celular el asistente sigue ocupando la pantalla (deja lugar al teclado)");
   c.ok((await cel.getByRole("button", { name: "Agrandar ventana" }).isVisible()) === false, "En el celular no hay «Agrandar»");
 
-  for (const pg of [pc, chica, cel]) c.ok(pg.errores.length === 0, `Sin errores de JavaScript (${pg.errores.join(" | ") || "ninguno"})`);
+  // 6. Más del administrativo en la computadora: sin el grupo vacío (todo lo suyo ya está en el menú lateral)
+  const adm = await c.nuevaPagina(navegador, { ancho: 1280 });
+  await c.entrar(adm, "administra@demo.com");
+  await adm.goto(`${c.APP}/mas`);
+  await c.texto(adm);
+  c.ok(!(await adm.getByRole("region", { name: "Cobros, clientes y gastos" }).isVisible()), "Administrativo en la computadora: no aparece un grupo vacío en Más");
+  const [celu, salir] = [await caja(adm, "section[aria-label='Tu celular']"), await caja(adm, "form:has(button:has-text('Cerrar sesión'))")];
+  c.ok(Math.abs(celu.x - salir.x) < 2 && salir.y > celu.y, "Cerrar sesión queda debajo, en la misma columna");
+  await adm.screenshot({ path: `${c.CAPTURAS}/49-mas-administrativo-1280.png` });
+  await cel.goto(`${c.APP}/mas`);
+  c.ok(await cel.getByRole("region", { name: "Cobros, clientes y gastos" }).isVisible(), "En el celular el grupo sigue (Clientes, Gastos, Mantenimiento)");
+
+  for (const pg of [pc, chica, cel, adm]) c.ok(pg.errores.length === 0, `Sin errores de JavaScript (${pg.errores.join(" | ") || "ninguno"})`);
   await navegador.close();
   c.terminar();
 })().catch((e) => {

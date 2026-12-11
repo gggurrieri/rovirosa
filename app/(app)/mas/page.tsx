@@ -40,7 +40,8 @@ export default async function Mas() {
       </section>
 
       {gestiona && (
-        <GrupoMenu titulo="Cobros, clientes y gastos">
+        // Sin «Datos para cobrar» (solo el dueño), todo el grupo ya está en el menú lateral: en la computadora no se muestra vacío.
+        <GrupoMenu titulo="Cobros, clientes y gastos" className={dueno ? "" : "lg:hidden"}>
           <ItemMenu href="/clientes" icono="🧑‍💼" titulo="Clientes" detalle="Fichas, saldos y recordatorios" className="lg:hidden" />
           {funciones.has("gastos") && <ItemMenu href="/gastos" icono="🧾" titulo="Gastos" detalle="Combustible, peajes y viáticos de los viajes" className="lg:hidden" />}
           {funciones.has("mantenimiento") && <ItemMenu href="/mantenimiento" icono="🔧" titulo="Mantenimiento" detalle="Service, vencimientos y reparaciones" className="lg:hidden" />}
@@ -69,7 +70,7 @@ export default async function Mas() {
         {gestiona && funciones.has("calendario_google") && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}
       </GrupoMenu>
 
-      <FormCerrarSesion className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">
+      <FormCerrarSesion className="overflow-hidden lg:col-start-1 rounded-tarjeta bg-superficie shadow-tarjeta">
         <button type="submit" className="flex min-h-14 w-full items-center justify-center text-base font-semibold text-peligro active:bg-peligro-suave">
           Cerrar sesión
         </button>
