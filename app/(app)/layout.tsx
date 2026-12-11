@@ -5,6 +5,7 @@ import { OfertaNotificaciones } from "@/components/OfertaNotificaciones";
 import { MenuLateral } from "@/components/MenuLateral";
 import { scriptBloqueo } from "@/lib/bloqueo";
 import { scriptDesafio } from "@/lib/desafio-llave";
+import { scriptMenu } from "@/lib/menu";
 import { configSupabase } from "@/lib/supabase/config";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { exigirApp } from "@/lib/guardia";
@@ -51,9 +52,11 @@ export default async function LayoutAutenticado({
         // Si quedó bloqueada, pide ya el desafío de la llave (Face ID sale antes).
         <script dangerouslySetInnerHTML={{ __html: scriptDesafio(configSupabase().url, configSupabase().anonKey, true) }} />
       )}
+      {/* Menú abierto o achicado, antes de pintar: sin parpadeo */}
+      <script dangerouslySetInnerHTML={{ __html: scriptMenu() }} />
       <div
         data-contenido-app
-        className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-60"
+        className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] transition-[padding] duration-150 motion-reduce:transition-none lg:pb-0 lg:pl-60 lg:menu-cerrado:pl-16"
       >
         <header className="sticky top-0 z-10 bg-sky-700 px-4 pt-[env(safe-area-inset-top)] text-white shadow lg:hidden">
           <p className="mx-auto flex h-14 max-w-md items-center gap-1.5 truncate text-lg font-semibold">
