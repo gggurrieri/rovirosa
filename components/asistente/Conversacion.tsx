@@ -8,15 +8,21 @@ import { guardarPedido } from "@/lib/asistente-pedidos";
 import { AVISO_BETA, MAX_PREGUNTA, SALUDO_BETA, responderBeta } from "@/lib/asistente-beta";
 import type { Via } from "@/lib/asistente-medicion";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
+import { ZONA_HORARIA } from "@/lib/formato";
+import { IconoAsistente } from "./IconoAsistente";
 import { TEXTO_DICTADO, useDictado } from "./useDictado";
 
 const ESPERA_MS = 1200; // simula lo que tardaría la versión real en buscar
+
+const FORMATO_HORA = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const horaActual = () => FORMATO_HORA.format(new Date());
 
 /** prototipo: respuestas de ejemplo (soporte). beta: guarda la pregunta y lleva a la pantalla real (dueño). */
 export type ModoAsistente = "prototipo" | "beta";
 
 type MensajeAsistente = {
   id: number;
+  hora: string;
   de: "asistente";
   respuesta: Respuesta;
   voto: "si" | "no" | null;
@@ -25,7 +31,7 @@ type MensajeAsistente = {
   /** Id de la medición (solo tipo de respuesta, vía y pantalla), para guardar el voto. */
   consulta?: Promise<number | null>;
 };
-type Mensaje = { id: number; de: "yo"; texto: string } | MensajeAsistente;
+type Mensaje = { id: number; hora: string; de: "yo"; texto: string } | MensajeAsistente;
 
 
 /**
@@ -65,7 +71,7 @@ export function Conversacion({
     if (!limpia || buscando) return;
     setTexto("");
     setBuscando(true);
-    setMensajes((m) => [...m, { id: siguiente.current++, de: "yo", texto: limpia }]);
+    setMensajes((m) => [...m, { id: siguiente.current++, hora: horaActual(), de: "yo", texto: limpia }]);
     campo.current?.blur();
     espera.current = setTimeout(() => {
       const id = siguiente.current++;
@@ -74,7 +80,7 @@ export function Conversacion({
       // Beta: se guarda la pregunta (la pantalla lo avisa), para aprender qué necesita el dueño.
       if (beta) guardarPregunta({ texto: limpia, via, ruta }).catch(() => {});
       const consulta = beta ? undefined : registrarConsulta({ clave: respuesta.clave, via, ruta }).catch(() => null);
-      setMensajes((m) => [...m, { id, de: "asistente", respuesta, voto: null, confirmado: false, nota: null, consulta }]);
+      setMensajes((m) => [...m, { id, hora: horaActual(), de: "asistente", respuesta, voto: null, confirmado: false, nota: null, consulta }]);
       setBuscando(false);
     }, beta ? ESPERA_MS / 2 : ESPERA_MS);
   }
@@ -110,23 +116,30 @@ export function Conversacion({
       className={`flex min-h-0 flex-col bg-superficie ${enPanel ? "flex-1" : "h-[calc(100dvh-21.5rem)] min-h-[17rem] lg:h-[calc(100dvh-16rem)] lg:min-h-[30rem] overflow-hidden rounded-tarjeta border border-borde"}`}
     >
       <div ref={lista} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
-        {beta ? (
-          <div className="flex flex-col gap-1">
-            <p className="text-base text-tinta">{SALUDO_BETA}</p>
-            <p className="text-sm text-tinta-3">{AVISO_BETA}</p>
-          </div>
-        ) : (
-          <p className="text-base text-tinta">¡Hola! Preguntame por tus viajes, cobros y gastos, o pedime que agende un viaje.</p>
-        )}
+        <div>
+          <QuienHabla />
+          {beta ? (
+            <div className="flex flex-col gap-1">
+              <p className="text-base text-tinta">{SALUDO_BETA}</p>
+              <p className="text-sm text-tinta-3">{AVISO_BETA}</p>
+            </div>
+          ) : (
+            <p className="text-base text-tinta">¡Hola! Preguntame por tus viajes, cobros y gastos, o pedime que agende un viaje.</p>
+          )}
+        </div>
 
         {mensajes.map((m) =>
           m.de === "yo" ? (
-            <div key={m.id} className="flex justify-end">
-              <p className="max-w-[85%] rounded-2xl bg-burbuja-yo px-4 py-2.5 text-base break-words text-tinta">{m.texto}</p>
+            // Lo tuyo: globo lleno a la derecha (se distingue sin leer), con la hora abajo.
+            <div key={m.id} className="flex flex-col items-end gap-1">
+              <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primario px-4 py-2.5 text-base break-words text-white">{m.texto}</p>
+              <time className="px-1 text-sm text-tinta-3">{m.hora}</time>
             </div>
           ) : (
-            // Como en Claude: la respuesta va sin globo, a todo el ancho.
+            // La respuesta va sin globo, a todo el ancho (las listas con montos no se aprietan en 375 px),
+            // con el ícono y el nombre arriba para que se sepa quién habla.
             <section key={m.id} aria-label="Respuesta" className="min-w-0">
+              <QuienHabla hora={m.hora} />
               <RespuestaVista
                 r={m.respuesta}
                 conVoto={!beta}
@@ -155,6 +168,8 @@ export function Conversacion({
 
         {buscando && (
           <p className="flex items-center gap-1.5 py-1" role="status">
+            <Avatar />
+            <span className="w-1" aria-hidden="true" />
             <span className="sr-only">Buscando en tus viajes y cobros…</span>
             {[0, 150, 300].map((d) => (
               <span key={d} aria-hidden="true" className="h-2 w-2 animate-bounce rounded-full bg-tinta-3" style={{ animationDelay: `${d}ms` }} />
@@ -396,5 +411,29 @@ function RespuestaVista({
         </div>
       )}
     </div>
+  );
+}
+
+function Avatar() {
+  return (
+    <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tinta text-white">
+      <IconoAsistente tamano={16} chispa="var(--color-acento)" />
+    </span>
+  );
+}
+
+/** Ícono, nombre y hora arriba de lo que dice TrakRoad. */
+function QuienHabla({ hora }: { hora?: string }) {
+  return (
+    <p className="mb-2 flex items-center gap-2 text-sm">
+      <Avatar />
+      <span className="font-semibold text-tinta">TrakRoad</span>
+      {hora && (
+        <>
+          <span aria-hidden="true" className="text-tinta-3">·</span>
+          <time className="text-tinta-3">{hora}</time>
+        </>
+      )}
+    </p>
   );
 }
