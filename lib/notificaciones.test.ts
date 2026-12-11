@@ -185,6 +185,13 @@ describe("textoViajeAgregado", () => {
       cuerpo: "#13 Córdoba → Mendoza y #14 Pilar → Mendoza",
     });
   });
+  it("lo cargado de noche sale a la mañana como «para hoy»", () => {
+    expect(textoViajeAgregado({ viajes: [{ ...v13, cuando: "hoy" }] }).titulo).toBe("🚛 Se agregó un viaje para hoy");
+    expect(textoViajeAgregado({ viajes: [{ ...v13, cuando: "manana" }] }).titulo).toBe("🚛 Se agregó un viaje para mañana");
+    expect(textoViajeAgregado({ viajes: [{ ...v13, cuando: "hoy" }, { ...v13, numero: 14, cuando: "manana" }] }).titulo).toBe(
+      "🚛 Se agregaron 2 viajes para hoy y mañana",
+    );
+  });
 });
 
 describe("textoMantenimiento", () => {

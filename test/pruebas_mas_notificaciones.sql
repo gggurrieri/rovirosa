@@ -388,3 +388,103 @@ begin
 end $$;
 alter table public.controles_mantenimiento add constraint controles_mantenimiento_ultimo_fecha_finita
   check (ultimo_fecha is null or isfinite(ultimo_fecha)) not valid;
+
+-- Viajes sin autor (como postgres): la app anota creado_en y la auditoría con el reloj real, y
+-- acá las corridas usan una fecha fija.
+create function pg_temp.viaje(p_id uuid, p_fecha date, p_origen text) returns uuid language sql as $$
+  select set_config('request.jwt.claim.sub', '', false);
+  insert into public.viajes (id, empresa_id, fecha_salida, origen, destino, unidad_id)
+  values (p_id, '00000000-0000-4000-8000-000000000001', p_fecha, p_origen, 'Mendoza',
+          (select id from public.unidades where nombre = 'Mosquito 1' and empresa_id = '00000000-0000-4000-8000-000000000001'))
+  returning id
+$$;
+grant execute on all functions in schema pg_temp to authenticated;
+
+-- 15. Con «Entró un pago» apagado no se acumula: al prenderlo no llega lo de antes
+do $$
+declare p1 uuid; p2 uuid; s jsonb; d jsonb;
+begin
+  p1 := pg_temp.pago((select e1 from r), (select cliente1 from r), 500000, (select dueno from r), timestamptz '2026-12-01 10:00-03');
+  s := pg_temp.correr(timestamptz '2026-12-01 10:15-03');
+  if exists (select 1 from public.notificaciones where p1 = any (refs) and user_id = (select admin from r)) then raise exception 'FALLA 15: con los pagos apagados se avisó'; end if;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+select public.guardar_preferencias_notificacion(false, true, false, true, true, true, 22, 8) is null as prendio_pagos \gset
+reset role;
+do $$
+declare p2 uuid; s jsonb; d jsonb;
+begin
+  s := pg_temp.correr(timestamptz '2026-12-01 10:30-03');
+  if pg_temp.salida(s, (select admin from r), 'pago_recibido') is not null then raise exception 'FALLA 15: al prender llegó el pago de cuando estaba apagado'; end if;
+  p2 := pg_temp.pago((select e1 from r), (select cliente1 from r), 700000, (select dueno from r), timestamptz '2026-12-01 10:40-03');
+  s := pg_temp.correr(timestamptz '2026-12-01 10:45-03');
+  d := pg_temp.salida(s, (select admin from r), 'pago_recibido');
+  if d is null or jsonb_array_length(d -> 'datos' -> 'pagos') <> 1 then raise exception 'FALLA 15: después de prender, llega solo el nuevo: %', d; end if;
+  raise notice 'OK 15: lo de cuando el aviso estaba apagado no se acumula; lo nuevo sí llega';
+end $$;
+update public.notificaciones set enviado_en = timestamptz '2026-12-01 10:46-03' where enviado_en is null;
+
+-- 16. Un viaje movido a mañana: le llega al dueño, no al que lo movió
+select pg_temp.viaje('77770000-0000-4000-8000-000000000016', date '2026-12-03', 'Tandil') is not null as a16,
+       pg_temp.viaje('77770000-0000-4000-8000-000000000017', date '2026-12-10', 'Azul') is not null as b16 \gset
+select pg_temp.correr(timestamptz '2026-12-02 19:30-03') is not null as aviso_19 \gset
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+select public.editar_viaje('77770000-0000-4000-8000-000000000017', public.version_viaje('77770000-0000-4000-8000-000000000017'),
+                           '{"viaje": {"fecha_salida": "2026-12-03"}}', null) is null as movido \gset
+reset role;
+do $$
+declare s jsonb; d jsonb;
+begin
+  if pg_temp.avisos((select admin from r), 'proximo_viaje') < 1 then raise exception 'FALLA 16: el administrativo tuvo su aviso de las 19'; end if;
+  s := pg_temp.correr(timestamptz '2026-12-02 19:45-03');
+  d := pg_temp.salida(s, (select dueno from r), 'viaje_agregado');
+  if d is null or d -> 'datos' -> 'viajes' -> 0 ->> 'origen' <> 'Azul' or d -> 'datos' -> 'viajes' -> 0 ->> 'cuando' <> 'manana' then
+    raise exception 'FALLA 16: el dueño recibe el viaje movido: %', d;
+  end if;
+  if exists (select 1 from public.notificaciones where user_id = (select admin from r) and tipo = 'viaje_agregado'
+             and '77770000-0000-4000-8000-000000000017' = any (refs)) then
+    raise exception 'FALLA 16: al que lo movió no se le avisa';
+  end if;
+  raise notice 'OK 16: el viaje movido a mañana le llega al dueño y no al que lo movió';
+end $$;
+update public.notificaciones set enviado_en = timestamptz '2026-12-02 19:46-03' where enviado_en is null;
+
+-- 17. Un viaje para mañana cargado en el silencio sale a la mañana, como «para hoy»
+select pg_temp.viaje('77770000-0000-4000-8000-000000000018', date '2026-12-04', 'Junín') is not null as c17 \gset
+select pg_temp.correr(timestamptz '2026-12-03 19:30-03') is not null as aviso_19 \gset
+update public.notificaciones set enviado_en = timestamptz '2026-12-03 19:31-03' where enviado_en is null;
+select pg_temp.viaje('77770000-0000-4000-8000-000000000019', date '2026-12-04', 'Pergamino') is not null as d17 \gset
+do $$
+declare s jsonb; d jsonb;
+begin
+  s := pg_temp.correr(timestamptz '2026-12-03 23:15-03');
+  if pg_temp.salida(s, (select dueno from r), 'viaje_agregado') is not null then raise exception 'FALLA 17: salió en el silencio'; end if;
+  s := pg_temp.correr(timestamptz '2026-12-04 08:15-03');
+  d := pg_temp.salida(s, (select dueno from r), 'viaje_agregado');
+  if d is null or d -> 'datos' -> 'viajes' -> 0 ->> 'origen' <> 'Pergamino' or d -> 'datos' -> 'viajes' -> 0 ->> 'cuando' <> 'hoy'
+     or jsonb_array_length(d -> 'datos' -> 'viajes') <> 1 then
+    raise exception 'FALLA 17: al terminar el silencio sale el de la noche, para hoy: %', d;
+  end if;
+  raise notice 'OK 17: el viaje cargado de noche para el día siguiente sale al terminar el silencio, como «para hoy»';
+end $$;
+
+-- 18. Un reintento de un viaje que ya no sale ese día: queda descartado (no manda datos viejos)
+update public.notificaciones set intentos = 1 where tipo = 'viaje_agregado' and enviado_en is null;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+select public.editar_viaje('77770000-0000-4000-8000-000000000019', public.version_viaje('77770000-0000-4000-8000-000000000019'),
+                           '{"viaje": {"fecha_salida": "2026-12-20"}}', null) is null as movido \gset
+reset role;
+do $$
+declare s jsonb;
+begin
+  s := pg_temp.correr(timestamptz '2026-12-04 08:30-03');
+  if pg_temp.salida(s, (select dueno from r), 'viaje_agregado') is not null then raise exception 'FALLA 18: salió un viaje que ya no es para hoy'; end if;
+  if not exists (select 1 from public.notificaciones where user_id = (select dueno from r) and tipo = 'viaje_agregado'
+                 and descartada_motivo = 'viajes cambiados') then
+    raise exception 'FALLA 18: no quedó descartado';
+  end if;
+  raise notice 'OK 18: un aviso de un viaje que se movió antes de salir queda descartado';
+end $$;

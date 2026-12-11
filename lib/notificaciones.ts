@@ -34,6 +34,7 @@ const datosViajes = z.object({
         destino: z.string(),
         unidad: z.string().nullable().optional(),
         autos: z.number().int().nonnegative(),
+        cuando: z.enum(["hoy", "manana"]).optional(),
       }),
     )
     .min(1),
@@ -137,14 +138,17 @@ export function textoEntregas(datos: unknown): { titulo: string; cuerpo: string 
 /** Un viaje para mañana que apareció después del aviso de las 19. */
 export function textoViajeAgregado(datos: unknown): { titulo: string; cuerpo: string } {
   const { viajes } = datosViajes.parse(datos);
+  // Lo cargado de noche para el día siguiente sale a la mañana: ya es «para hoy».
+  const hoy = viajes.filter((v) => v.cuando === "hoy").length;
+  const para = hoy === 0 ? "para mañana" : hoy === viajes.length ? "para hoy" : "para hoy y mañana";
   if (viajes.length === 1) {
     const v = viajes[0];
     return {
-      titulo: "🚛 Se agregó un viaje para mañana",
+      titulo: `🚛 Se agregó un viaje ${para}`,
       cuerpo: `${ruta(v)} · ${v.unidad || "Sin unidad asignada"} · ${plural(v.autos, "auto", "autos")}`,
     };
   }
-  return { titulo: `🚛 Se agregaron ${viajes.length} viajes para mañana`, cuerpo: lista(viajes.map(ruta)) };
+  return { titulo: `🚛 Se agregaron ${viajes.length} viajes ${para}`, cuerpo: lista(viajes.map(ruta)) };
 }
 
 const control = z.object({

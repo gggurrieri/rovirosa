@@ -266,10 +266,10 @@ Avisos de lo que pasa (migración `20270106000000_mas_notificaciones.sql`):
 
 - **💵 Entró un pago**: cobros que registra **otro** usuario, agrupados por corrida, con el nombre del cliente (y el monto, salvo «No mostrar montos»). Por defecto prendido para el dueño y apagado para el administrativo.
 - **✅ Auto entregado**: constancias que registra el chofer (por su link) u otro usuario. Solo patente, auto y número de viaje: **nunca** nombre ni DNI de quien recibe (Ley 25.326).
-- **🚛 Se agregó un viaje para mañana**: solo si ya salió el aviso de las 19 de ese día; no le avisa a quien lo cargó. Sigue la llave de «Mañana sale un viaje».
+- **🚛 Se agregó un viaje para mañana**: solo si ya salió el aviso de las 19 de ese día; no le avisa a quien lo cargó o lo movió (mira la auditoría). Lo que se carga de noche, en el silencio, sale a la mañana como «para hoy». Sigue la llave de «Mañana sale un viaje».
 - **🔧 Mantenimiento**: una vez por día desde la hora del resumen, cuando un control pasa a próximo o vencido (misma lógica que la pantalla de mantenimiento: los casos compartidos de `test/casos/mantenimiento.json` los prueban Vitest y SQL).
 
-Reglas: nunca se avisa al autor de la acción; cada evento se avisa una sola vez (`notificaciones_eventos`); lo que cae en el horario de silencio se junta y sale al terminar (ventana de 48 h, y nunca de antes de que el usuario activara su primer dispositivo); tope de 8 avisos de estos tipos por usuario y por día; si el pago o la constancia se anulan antes de salir, el aviso queda descartado con motivo (no se borra).
+Reglas: nunca se avisa al autor de la acción; cada evento se avisa una sola vez (`notificaciones_eventos`); lo que cae en el horario de silencio se junta y sale al terminar (ventana de 48 h, y nunca de antes de que el usuario activara su primer dispositivo); tope de 8 avisos de estos tipos por usuario y por día; con un aviso apagado, lo que pasa se da por visto (al prenderlo no llega lo de antes); si antes de salir se anulan los pagos o las constancias, se mueve el viaje o se desactiva el control, el aviso queda descartado con motivo (no se borra).
 
 Pendiente: la versión vieja de `guardar_preferencias_notificacion` (5 parámetros) queda una entrega más por compatibilidad y después se da de baja con otra migración.
 

@@ -463,26 +463,32 @@ begin
   from nuevas n cross join lateral unnest(n.refs) as r(id)
   on conflict do nothing;
 
-  -- Viaje agregado: ya salió el aviso de mañana y apareció otro viaje para mañana (cargado o
-  -- movido). No se avisa el que cargó el mismo usuario después del aviso.
+  -- Viaje agregado: ya salió el aviso de «mañana sale» de ese día y apareció otro viaje para ese
+  -- día (cargado o movido). Mira mañana y también hoy: lo que se cargó de noche para el día
+  -- siguiente (en el silencio o con el tope lleno) sale a la mañana, como «para hoy». No se le
+  -- avisa a quien cargó o tocó el viaje después del aviso.
   with candidatos as (
     select d.empresa_id, d.user_id,
            count(*)::int as n,
-           (array_agg(v.id order by v.numero))[1] as primero,
-           array_agg(v.id order by v.numero) as ids,
+           (array_agg(v.id order by v.fecha_salida, v.numero))[1] as primero,
+           array_agg(v.id order by v.fecha_salida, v.numero) as ids,
            jsonb_agg(jsonb_build_object(
              'numero', v.numero, 'origen', v.origen, 'destino', v.destino, 'unidad', u.nombre,
+             'cuando', case when v.fecha_salida = v_hoy then 'hoy' else 'manana' end,
              'autos', (select count(*) from public.items_viaje it where it.viaje_id = v.id and not it.cancelado))
-             order by v.numero) as lista
+             order by v.fecha_salida, v.numero) as lista
     from dest_notif d
     join public.notificaciones pv on pv.user_id = d.user_id and pv.empresa_id = d.empresa_id
-                                 and pv.tipo = 'proximo_viaje' and pv.clave = (v_hoy + 1)::text and pv.refs is not null
-    join public.viajes v on v.empresa_id = d.empresa_id and v.fecha_salida = v_hoy + 1 and v.estado in ('programado', 'reprogramado')
+                                 and pv.tipo = 'proximo_viaje' and pv.clave in (v_hoy::text, (v_hoy + 1)::text) and pv.refs is not null
+    join public.viajes v on v.empresa_id = d.empresa_id and v.fecha_salida = pv.clave::date and v.estado in ('programado', 'reprogramado')
     left join public.unidades u on u.id = v.unidad_id and u.empresa_id = v.empresa_id
     where d.proximo_viaje and not d.silencio
       and not (v.creado_por is not distinct from d.user_id and v.creado_en > pv.creado_en)
+      and not exists (select 1 from public.auditoria a
+                      where a.tabla = 'viajes' and a.registro_id = v.id and a.empresa_id = d.empresa_id
+                        and a.usuario = d.user_id and a.en > pv.creado_en)
       and not exists (select 1 from public.notificaciones_eventos ev
-                      where ev.user_id = d.user_id and ev.tipo = 'viaje_manana' and ev.ref_id = v.id and ev.variante = (v_hoy + 1)::text)
+                      where ev.user_id = d.user_id and ev.tipo = 'viaje_manana' and ev.ref_id = v.id and ev.variante = pv.clave)
       and (select count(*) from public.notificaciones n2
            where n2.user_id = d.user_id and n2.creado_en >= v_inicio
              and n2.tipo in ('pago_recibido', 'auto_entregado', 'viaje_agregado', 'mantenimiento')) < v_tope
@@ -496,8 +502,8 @@ begin
     returning id, empresa_id, user_id, refs
   )
   insert into public.notificaciones_eventos (empresa_id, user_id, tipo, ref_id, variante, notificacion_id)
-  select n.empresa_id, n.user_id, 'viaje_manana', r.id, (v_hoy + 1)::text, n.id
-  from nuevas n cross join lateral unnest(n.refs) as r(id)
+  select n.empresa_id, n.user_id, 'viaje_manana', v.id, v.fecha_salida::text, n.id
+  from nuevas n join public.viajes v on v.id = any (n.refs) and v.empresa_id = n.empresa_id
   on conflict do nothing;
 
   -- Pagos registrados por otro usuario, juntos en un aviso.
@@ -552,6 +558,23 @@ begin
   from nuevas n cross join lateral unnest(n.refs) as r(id)
   on conflict do nothing;
 
+  -- Con «Entró un pago» o «Auto entregado» apagado, lo que pasa se da por visto (evento sin
+  -- aviso): al prenderlo no llega lo de cuando estaba apagado. El silencio, en cambio, acumula.
+  insert into public.notificaciones_eventos (empresa_id, user_id, tipo, ref_id, notificacion_id)
+  select d.empresa_id, d.user_id, 'pago', p.id, null
+  from dest_notif d
+  join public.pagos p on p.empresa_id = d.empresa_id and p.anulado_en is null and p.creado_en > d.desde
+                     and p.creado_en <= p_ahora and p.creado_por is distinct from d.user_id
+  where not d.pagos
+  on conflict do nothing;
+  insert into public.notificaciones_eventos (empresa_id, user_id, tipo, ref_id, notificacion_id)
+  select d.empresa_id, d.user_id, 'constancia', k.id, null
+  from dest_notif d
+  join public.constancias k on k.empresa_id = d.empresa_id and k.anulada_en is null and k.entregado_en > d.desde
+                           and k.entregado_en <= p_ahora and k.registrado_por is distinct from d.user_id
+  where not d.entregas
+  on conflict do nothing;
+
   -- Mantenimiento: una vez por día desde la hora del resumen, los controles que pasaron a
   -- «próximo» o «vencido» y todavía no se avisaron en ese estado. Se calcula una vez por empresa.
   create temporary table if not exists ctl_notif (
@@ -598,19 +621,34 @@ begin
   from nuevas n join ctl_notif c on c.empresa_id = n.empresa_id and c.control_id = any (n.refs)
   on conflict do nothing;
 
-  -- Lo que ya no tiene sentido mandar: todos los pagos o todas las entregas se anularon.
+  -- Lo que ya no tiene sentido mandar (sobre todo en un reintento): todos los pagos o todas las
+  -- entregas se anularon, los viajes ya no salen hoy ni mañana, o los controles se desactivaron.
   update public.notificaciones n
      set descartada_en = p_ahora,
-         descartada_motivo = case n.tipo when 'pago_recibido' then 'pagos anulados' else 'entregas anuladas' end
-   where n.enviado_en is null and n.descartada_en is null and n.tipo in ('pago_recibido', 'auto_entregado')
+         descartada_motivo = case n.tipo when 'pago_recibido' then 'pagos anulados'
+                                         when 'auto_entregado' then 'entregas anuladas'
+                                         when 'viaje_agregado' then 'viajes cambiados'
+                                         else 'controles desactivados' end
+   where n.enviado_en is null and n.descartada_en is null
+     and n.tipo in ('pago_recibido', 'auto_entregado', 'viaje_agregado', 'mantenimiento')
      and n.vence_en > p_ahora
      and case n.tipo
            when 'pago_recibido' then not exists (select 1 from public.pagos p
                                                  where p.id = any (n.refs) and p.empresa_id = n.empresa_id and p.anulado_en is null)
            -- Una constancia vigente con todos sus autos anulados tampoco tiene qué avisar.
-           else not exists (select 1 from public.constancias k
+           when 'auto_entregado' then not exists (select 1 from public.constancias k
                             join public.constancia_items ci on ci.constancia_id = k.id and ci.empresa_id = k.empresa_id and not ci.anulado
                             where k.id = any (n.refs) and k.empresa_id = n.empresa_id and k.anulada_en is null)
+           -- Un reintento manda los datos de cuando se armó: si ningún viaje sigue programado para
+           -- ese día o el siguiente (se movió o se canceló), el aviso ya no es cierto.
+           when 'viaje_agregado' then not exists (select 1 from public.viajes v
+                            where v.id = any (n.refs) and v.empresa_id = n.empresa_id
+                              and v.estado in ('programado', 'reprogramado')
+                              and v.fecha_salida between (n.creado_en at time zone 'America/Argentina/Buenos_Aires')::date
+                                                     and (n.creado_en at time zone 'America/Argentina/Buenos_Aires')::date + 1)
+           else not exists (select 1 from public.controles_mantenimiento cm
+                            join public.unidades u on u.id = cm.unidad_id and u.empresa_id = cm.empresa_id and u.activa
+                            where cm.id = any (n.refs) and cm.empresa_id = n.empresa_id and cm.activo)
          end;
 
   -- Pendientes (las nuevas y las que fallaron hace poco), de usuarios que siguen activos, con su
@@ -679,3 +717,6 @@ alter table public.unidades add constraint unidades_km_actuales_fecha_finita
 alter table public.viajes add constraint viajes_fechas_finitas
   check ((fecha_salida is null or isfinite(fecha_salida))
      and (fecha_llegada_estimada is null or isfinite(fecha_llegada_estimada))) not valid;
+
+-- Para saber rápido quién tocó un viaje (el aviso de «viaje agregado» no le llega a quien lo movió).
+create index if not exists auditoria_viajes_registro on public.auditoria (registro_id, en) where tabla = 'viajes';
