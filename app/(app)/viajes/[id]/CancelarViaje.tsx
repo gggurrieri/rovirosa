@@ -87,8 +87,12 @@ export function CancelarViaje({
             autoFocus={esOtro}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder={esOtro ? "Ej.: se rompió el carro" : "Ej.: pidió un 20 % menos"}
+            aria-describedby="ayuda-motivo"
             className="h-12 rounded-lg border border-red-200 bg-white px-3 text-base"
           />
+          <span id="ayuda-motivo" className="text-sm text-red-900">
+            No pongas DNI, teléfonos ni otros datos de personas.
+          </span>
         </label>
       )}
 

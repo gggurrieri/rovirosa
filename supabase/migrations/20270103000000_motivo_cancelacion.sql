@@ -6,6 +6,22 @@
 -- permiso). La nueva lleva 5 parámetros, todos obligatorios, para que una llamada de 4 nunca sea
 -- ambigua.
 
+-- {"ARS": 123, "USD": 45}: solo monedas conocidas y enteros no negativos (centavos).
+create or replace function public.montos_validos(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select jsonb_typeof(p) = 'object'
+     and not exists (
+       select 1 from jsonb_each(p) e
+       where e.key not in ('ARS', 'USD') or jsonb_typeof(e.value) <> 'number' or (e.value::text)::numeric <> trunc((e.value::text)::numeric) or (e.value::text)::numeric < 0
+     )
+$$;
+revoke execute on function public.montos_validos(jsonb) from public, anon;
+grant  execute on function public.montos_validos(jsonb) to authenticated;
+
 alter table public.viajes
   add column cancelado_tipo   text check (cancelado_tipo in ('cliente_desistio', 'reprogramado', 'sin_unidad', 'precio', 'clima_ruta', 'otro')),
   add column cancelado_motivo text check (char_length(cancelado_motivo) <= 300),
@@ -13,17 +29,25 @@ alter table public.viajes
   -- Precio de los autos al cancelar, por moneda ({"ARS": 170000000}). Se guarda porque con seña
   -- el precio del auto pasa a ser lo cobrado y se pierde el original.
   add column cancelado_montos jsonb,
-  add constraint viajes_cancelado_tipo_solo_cancelado check (cancelado_tipo is null or estado = 'cancelado'),
+  add constraint viajes_cancelado_solo_cancelado check ((cancelado_tipo, cancelado_motivo, cancelado_en, cancelado_montos) is null or estado = 'cancelado'),
+  add constraint viajes_cancelado_montos_validos check (cancelado_montos is null or public.montos_validos(cancelado_montos)),
   add constraint viajes_cancelado_otro_con_texto check (cancelado_tipo is distinct from 'otro' or nullif(trim(cancelado_motivo), '') is not null);
 
 comment on column public.viajes.cancelado_tipo is 'Motivo elegido al cancelar. Null en viajes cancelados antes de 20270103 (se muestra «Sin dato»).';
 
--- Los datos de la cancelación solo los escribe cancelar_viaje: un update directo no los toca.
+-- Los datos de la cancelación solo los escribe cancelar_viaje: ni un insert ni un update directo los tocan.
 create or replace function public.proteger_cancelacion()
 returns trigger
 language plpgsql
 as $$
 begin
+  if tg_op = 'INSERT' then
+    -- (fila) is null solo es verdadero si las cuatro están vacías.
+    if not ((new.cancelado_tipo, new.cancelado_motivo, new.cancelado_en, new.cancelado_montos) is null) then
+      raise exception 'El motivo de la cancelación no se edita' using errcode = '42501';
+    end if;
+    return new;
+  end if;
   if (new.cancelado_tipo, new.cancelado_motivo, new.cancelado_en, new.cancelado_montos)
      is distinct from (old.cancelado_tipo, old.cancelado_motivo, old.cancelado_en, old.cancelado_montos)
      and coalesce(current_setting('rovirosa.cancelando', true), '') <> 'si' then
@@ -32,7 +56,7 @@ begin
   return new;
 end;
 $$;
-create trigger trg_proteger_cancelacion before update on public.viajes
+create trigger trg_proteger_cancelacion before insert or update on public.viajes
   for each row execute function public.proteger_cancelacion();
 
 create or replace function public.nombre_motivo_cancelacion(p_tipo text)
@@ -50,6 +74,8 @@ as $$
     when 'otro'             then 'Otro'
   end
 $$;
+revoke execute on function public.nombre_motivo_cancelacion(text) from public, anon;
+grant  execute on function public.nombre_motivo_cancelacion(text) to authenticated;
 
 create function public.cancelar_viaje(
   p_viaje_id uuid,
@@ -77,6 +103,8 @@ begin
     raise exception 'El detalle es muy largo (máximo 300 letras)' using errcode = '22023';
   end if;
 
+  -- Bloquea el viaje antes de leer los precios (que nadie los edite en el medio).
+  perform 1 from public.viajes where id = p_viaje_id for update;
   select jsonb_object_agg(moneda, total) into v_montos
   from (select moneda, sum(precio_centavos) as total
         from public.items_viaje where viaje_id = p_viaje_id and not cancelado group by moneda) m;
@@ -116,8 +144,9 @@ as $$
     select tipo, count(*) as viajes from v group by tipo
   ),
   montos as (
-    select v.tipo, m.key as moneda, sum(m.value::bigint) as total
-    from v cross join lateral jsonb_each_text(coalesce(v.cancelado_montos, '{}')) m
+    select v.tipo, m.key as moneda, sum((m.value::text)::bigint) as total
+    from v cross join lateral jsonb_each(coalesce(v.cancelado_montos, '{}')) m
+    where jsonb_typeof(m.value) = 'number'
     group by v.tipo, m.key
   )
   select coalesce(jsonb_agg(jsonb_build_object(

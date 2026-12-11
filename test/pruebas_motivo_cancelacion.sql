@@ -103,7 +103,15 @@ do $$ begin
     'El motivo de la cancelación no se edita', '5');
   perform pg_temp.espera_error($q$update public.viajes set cancelado_montos = '{"ARS": 1}' where id = '88888888-0000-4000-8000-000000000002'$q$,
     'El motivo de la cancelación no se edita', '5b');
-  raise notice 'OK 5: el motivo y la plata de una cancelación no se editan a mano';
+  perform pg_temp.espera_error($q$insert into public.viajes (fecha_salida, origen, destino, estado, cancelado_tipo, cancelado_en, cancelado_montos)
+    values (public.hoy_ar(), 'A', 'B', 'cancelado', 'precio', now(), '{"ARS": 999999999900}')$q$, 'El motivo de la cancelación no se edita', '5c');
+  perform pg_temp.espera_error($q$insert into public.viajes (fecha_salida, origen, destino, estado, cancelado_montos)
+    values (public.hoy_ar(), 'A', 'B', 'cancelado', '{"ARS": "abc"}')$q$, 'El motivo de la cancelación no se edita', '5d');
+  if public.montos_validos('{"ARS": "abc"}') or public.montos_validos('{"ARS": 1.5}') or public.montos_validos('{"EUR": 1}')
+     or public.montos_validos('{"ARS": -1}') or not public.montos_validos('{"ARS": 100, "USD": 0}') then
+    raise exception 'FALLA 5e: montos_validos';
+  end if;
+  raise notice 'OK 5: el motivo y la plata de una cancelación no se editan a mano (ni con update ni con insert) y solo se aceptan montos válidos';
 end $$;
 
 -- Compatibilidad: la función vieja sigue andando mientras se publica el código nuevo (queda sin tipo).
@@ -140,6 +148,15 @@ do $$ begin
 end $$;
 
 reset role;
+do $$ begin
+  if has_function_privilege('anon', 'public.nombre_motivo_cancelacion(text)', 'execute')
+     or has_function_privilege('anon', 'public.cancelaciones_mes(int, int)', 'execute')
+     or has_function_privilege('anon', 'public.cancelar_viaje(uuid, text, text, text, text)', 'execute')
+     or has_function_privilege('anon', 'public.montos_validos(jsonb)', 'execute') then
+    raise exception 'FALLA 10: anon puede ejecutar funciones nuevas';
+  end if;
+  raise notice 'OK 10: anon no ejecuta ninguna función nueva';
+end $$;
 do $$ begin
   if (select estado from public.viajes where id = current_setting('prueba.viaje')::uuid) <> 'programado' then raise exception 'FALLA 8b'; end if;
   raise notice 'OK 9: el viaje de Rovirosa sigue programado';
