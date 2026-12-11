@@ -1,7 +1,6 @@
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
-import { cerrarSesion } from "@/app/login/actions";
-import { CampoEndpointPush } from "@/components/CampoEndpointPush";
+import { FormCerrarSesion } from "@/components/FormCerrarSesion";
 import { GrupoMenu, ItemMenu } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
 import { misFunciones } from "@/lib/datos-funciones";
@@ -70,12 +69,11 @@ export default async function Mas() {
         {gestiona && funciones.has("calendario_google") && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}
       </GrupoMenu>
 
-      <form action={cerrarSesion} className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">
-        <CampoEndpointPush />
+      <FormCerrarSesion className="overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">
         <button type="submit" className="flex min-h-14 w-full items-center justify-center text-base font-semibold text-peligro active:bg-peligro-suave">
           Cerrar sesión
         </button>
-      </form>
+      </FormCerrarSesion>
     </div>
   );
 }

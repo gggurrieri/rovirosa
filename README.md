@@ -260,6 +260,10 @@ Configuración (una vez, sin pegar las claves en ningún chat):
 3. En Supabase, el mismo secreto en el Vault: `select vault.create_secret('<secreto>', 'notificaciones_secreto');`
 4. Volver a publicar. Sin estas variables la app funciona igual y no manda nada.
 
+Cuidados: en Netlify, `VAPID_PRIVATE_KEY` y `NOTIFICACIONES_SECRETO` van solo en el contexto **Production** (y el secreto, solo para **Functions**): así no llegan a los deploy previews de los pull requests. El secreto da acceso a los avisos de todas las empresas: para rotarlo, cambiarlo a la vez en el Vault (`select vault.update_secret(id, '<nuevo>') from vault.secrets where name = 'notificaciones_secreto';`) y en Netlify.
+
+Límites: hasta 5 dispositivos por usuario (el más viejo se da de baja), tandas de 100 avisos por corrida y cada aviso sale como mucho 3 veces. Con un secreto equivocado la base no escribe nada.
+
 ## Arrancar la empresa real (una vez)
 
 `supabase/admin/arrancar_empresa_real.sql` crea la empresa limpia (sin datos de prueba), copia si querés las unidades y choferes de la demo, y pasa tu usuario a la empresa nueva como dueño. No es una migración: se corre a mano en el SQL Editor.

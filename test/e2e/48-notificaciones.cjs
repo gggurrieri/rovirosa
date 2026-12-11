@@ -105,9 +105,9 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
   // 6. Cerrar sesión da de baja este celular
   await p.goto(`${c.APP}/mas`);
   await c.texto(p);
-  await p.waitForFunction(() => document.querySelector("input[name=endpoint_push]")?.value);
   await Promise.all([p.waitForURL(/login/), p.click("button:has-text('Cerrar sesión')")]);
   c.ok(c.sql(`select count(*) from public.suscripciones_push where user_id = '${DUENO}' and baja_en is null`) === "0", "Al cerrar sesión, el celular deja de recibir avisos de esa cuenta");
+  c.ok((await p.evaluate(() => localStorage.getItem("__sub"))) === null, "…y el navegador suelta la suscripción");
 
   // 7. Administrativo: arranca sin el resumen de plata; en este celular (ya usado) aparece inactivo
   await c.entrar(p, "administra@demo.com");

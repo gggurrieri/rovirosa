@@ -47,10 +47,14 @@ export async function enviarNotificacion(n: NotificacionPendiente, enviar: Envia
   return { id: n.id, ok, error: ok || !primerError ? null : primerError.texto, bajas };
 }
 
-/** En tandas, para no abrir cientos de conexiones a la vez. */
-export async function enviarTodas(ns: NotificacionPendiente[], enviar: Enviar, tanda = 20): Promise<ResultadoEnvio[]> {
+/**
+ * En tandas, para no abrir cientos de conexiones a la vez. Con `hasta` (ms de Date.now()), no
+ * arranca otra tanda después de esa hora: la función programada tiene un tiempo máximo, y lo que
+ * quede sin mandar sale en la próxima corrida (la base ya contó el intento).
+ */
+export async function enviarTodas(ns: NotificacionPendiente[], enviar: Enviar, tanda = 20, hasta = Infinity, ahora = Date.now): Promise<ResultadoEnvio[]> {
   const salida: ResultadoEnvio[] = [];
-  for (let i = 0; i < ns.length; i += tanda) salida.push(...(await Promise.all(ns.slice(i, i + tanda).map((n) => enviarNotificacion(n, enviar)))));
+  for (let i = 0; i < ns.length && ahora() < hasta; i += tanda) salida.push(...(await Promise.all(ns.slice(i, i + tanda).map((n) => enviarNotificacion(n, enviar)))));
   return salida;
 }
 
@@ -68,5 +72,5 @@ export async function enviadorWebPush(): Promise<Enviar | null> {
   if (!claves) return null;
   const webpush = await import("web-push");
   const vapidDetails = { subject: claves.asunto, publicKey: claves.publica, privateKey: claves.privada };
-  return (s, cuerpo) => webpush.sendNotification(s, cuerpo, { TTL: 12 * 3600, timeout: 8000, urgency: "normal", vapidDetails });
+  return (s, cuerpo) => webpush.sendNotification(s, cuerpo, { TTL: 12 * 3600, timeout: 5000, urgency: "normal", vapidDetails });
 }

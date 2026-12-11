@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { enviadorWebPush, enviarTodas, type NotificacionPendiente } from "../../lib/push";
 
 const notificar = async () => {
+  const inicio = Date.now();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const secreto = process.env.NOTIFICACIONES_SECRETO;
@@ -26,7 +27,8 @@ const notificar = async () => {
 
   const pendientes = (data.notificaciones ?? []) as NotificacionPendiente[];
   if (pendientes.length === 0) return new Response("nada");
-  const resultados = await enviarTodas(pendientes, enviar);
+  // Las funciones programadas cortan a los 30 s: después de 18 s no se arranca otra tanda.
+  const resultados = await enviarTodas(pendientes, enviar, 20, inicio + 18_000);
   const { data: marcadas, error: errorMarcar } = await supabase.rpc("marcar_notificaciones", { p_secreto: secreto, p_resultados: resultados });
   // Solo cantidades: nunca textos ni direcciones de los dispositivos.
   console.log("notificar", { pendientes: pendientes.length, enviadas: resultados.filter((r) => r.ok).length, marcadas, error: errorMarcar?.code });

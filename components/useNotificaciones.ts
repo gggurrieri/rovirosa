@@ -36,11 +36,17 @@ async function suscripcionActual(): Promise<PushSubscription | null> {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
-/** El endpoint de este navegador (o null), para darlo de baja al cerrar sesión. */
-export async function endpointDeEsteNavegador(): Promise<string | null> {
+/**
+ * Al cerrar sesión: este navegador deja de estar suscripto y devuelve su endpoint (o null) para
+ * darlo de baja también en la base. Nunca frena el cierre de sesión.
+ */
+export async function soltarEsteNavegador(): Promise<string | null> {
   try {
     if (!("serviceWorker" in navigator)) return null;
-    return (await suscripcionActual())?.endpoint ?? null;
+    const sub = await suscripcionActual();
+    if (!sub) return null;
+    await sub.unsubscribe().catch(() => {});
+    return sub.endpoint;
   } catch {
     return null;
   }

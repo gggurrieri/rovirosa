@@ -183,6 +183,7 @@ as $$
 declare
   v_empresa uuid := public.exigir_usuario_notificaciones();
   v_actual  public.suscripciones_push%rowtype;
+  v_id      uuid;
 begin
   if not public.endpoint_push_valido(p_endpoint) then
     raise exception 'Este navegador no es compatible con las notificaciones' using errcode = '22023';
@@ -190,17 +191,25 @@ begin
   select * into v_actual from public.suscripciones_push where endpoint = p_endpoint for update;
   if not found then
     insert into public.suscripciones_push (empresa_id, user_id, endpoint, p256dh, auth, user_agent)
-    values (v_empresa, auth.uid(), p_endpoint, p_p256dh, p_auth, left(p_user_agent, 300));
-    return;
-  end if;
+    values (v_empresa, auth.uid(), p_endpoint, p_p256dh, p_auth, left(p_user_agent, 300))
+    returning id into v_id;
+  else
   -- El mismo navegador con otro usuario: se pasa solo si prueba que es ese navegador (mismas claves).
-  if v_actual.user_id <> auth.uid() and (v_actual.p256dh <> p_p256dh or v_actual.auth <> p_auth) then
-    raise exception 'Este dispositivo ya está registrado. Desactivá las notificaciones y volvé a activarlas.' using errcode = '42501';
+    if v_actual.user_id <> auth.uid() and (v_actual.p256dh <> p_p256dh or v_actual.auth <> p_auth) then
+      raise exception 'Este dispositivo ya está registrado. Desactivá las notificaciones y volvé a activarlas.' using errcode = '42501';
+    end if;
+    update public.suscripciones_push
+       set user_id = auth.uid(), empresa_id = v_empresa, p256dh = p_p256dh, auth = p_auth,
+           user_agent = left(p_user_agent, 300), baja_en = null
+     where id = v_actual.id;
+    v_id := v_actual.id;
   end if;
-  update public.suscripciones_push
-     set user_id = auth.uid(), empresa_id = v_empresa, p256dh = p_p256dh, auth = p_auth,
-         user_agent = left(p_user_agent, 300), baja_en = null
-   where id = v_actual.id;
+  -- Como mucho 5 dispositivos activos por usuario: el más viejo se da de baja.
+  update public.suscripciones_push set baja_en = now()
+   where user_id = auth.uid() and baja_en is null
+     and id not in (select id from public.suscripciones_push
+                     where user_id = auth.uid() and baja_en is null
+                     order by (id = v_id) desc, creado_en desc limit 5);
 end;
 $$;
 revoke execute on function public.suscribir_push(text, text, text, text) from public, anon;
@@ -409,24 +418,39 @@ begin
                     where n.user_id = d.user_id and n.tipo = 'proximo_viaje' and n.clave = (v_hoy + 1)::text)
   on conflict (user_id, tipo, clave) do nothing;
 
-  -- Pendientes (las nuevas y las que fallaron hace poco), de usuarios que siguen activos.
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'id', p.id, 'tipo', p.tipo, 'datos', p.datos, 'url', p.url, 'suscripciones', p.suscripciones)), '[]'::jsonb),
-         count(*)::int
-    into v_salida, v_cantidad
-  from (
-    select n.id, n.tipo, n.datos, n.url,
-           (select jsonb_agg(jsonb_build_object('id', s.id, 'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
-              from public.suscripciones_push s
-             where s.user_id = n.user_id and s.empresa_id = n.empresa_id and s.baja_en is null) as suscripciones
+  -- Pendientes (las nuevas y las que fallaron hace poco), de usuarios que siguen activos, con su
+  -- rol y la funcionalidad prendida (pueden haber cambiado desde que se armó el aviso).
+  -- El intento se cuenta al entregarlas: si la función de Netlify se corta antes de marcar,
+  -- cada aviso sale como mucho 3 veces. Tandas de 100 y hasta 10 dispositivos por aviso.
+  with elegidas as (
+    select n.id
     from public.notificaciones n
     join public.perfiles pf on pf.user_id = n.user_id and pf.empresa_id = n.empresa_id and pf.activo
+                            and pf.rol in ('dueno', 'administrativo')
     where n.enviado_en is null and n.tipo <> 'prueba' and n.intentos < 3 and n.vence_en > p_ahora
+      and public.funcion_activa_en(n.empresa_id, 'notificaciones')
       and exists (select 1 from public.suscripciones_push s
                   where s.user_id = n.user_id and s.empresa_id = n.empresa_id and s.baja_en is null)
     order by n.creado_en
-    limit 500
-  ) p;
+    limit 100
+    for update of n skip locked
+  ), entregadas as (
+    update public.notificaciones n set intentos = n.intentos + 1
+      from elegidas e
+     where n.id = e.id
+    returning n.id, n.user_id, n.empresa_id, n.tipo, n.datos, n.url, n.creado_en
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', m.id, 'tipo', m.tipo, 'datos', m.datos, 'url', m.url,
+           'suscripciones', (select jsonb_agg(jsonb_build_object('id', x.id, 'endpoint', x.endpoint, 'p256dh', x.p256dh, 'auth', x.auth))
+                               from (select s.id, s.endpoint, s.p256dh, s.auth
+                                       from public.suscripciones_push s
+                                      where s.user_id = m.user_id and s.empresa_id = m.empresa_id and s.baja_en is null
+                                      order by s.creado_en desc limit 10) x))
+           order by m.creado_en), '[]'::jsonb),
+         count(*)::int
+    into v_salida, v_cantidad
+  from entregadas m;
 
   return jsonb_build_object('notificaciones', v_salida, 'cantidad', v_cantidad);
 end;
@@ -443,8 +467,8 @@ as $$
 declare
   v_r jsonb;
 begin
+  -- Con un secreto inválido no se escribe nada: nadie puede llenar la base llamando con la clave pública.
   if not public.secreto_notificaciones_valido(p_secreto) then
-    insert into public.notificaciones_corridas (ok) values (false);
     return jsonb_build_object('error', 'no_autorizado');
   end if;
   -- Dos corridas a la vez (o una repetida enseguida) no mandan dos veces.
@@ -475,7 +499,6 @@ declare
   v_n       int := 0;
 begin
   if not public.secreto_notificaciones_valido(p_secreto) then
-    insert into public.notificaciones_corridas (ok) values (false);
     return -1;
   end if;
   if jsonb_typeof(p_resultados) is distinct from 'array' then
@@ -484,9 +507,9 @@ begin
   for v_fila in select value from jsonb_array_elements(p_resultados) limit 1000 loop
     continue when coalesce(v_fila ->> 'id', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
     v_id := (v_fila ->> 'id')::uuid;
+    -- El intento ya se contó al entregarla (preparar_notificaciones).
     update public.notificaciones
        set enviado_en = case when v_fila ->> 'ok' = 'true' then now() end,
-           intentos = intentos + 1,
            ultimo_error = case when v_fila ->> 'ok' = 'true' then null else left(v_fila ->> 'error', 300) end
      where id = v_id and enviado_en is null and tipo <> 'prueba'
     returning user_id into v_usuario;

@@ -219,7 +219,17 @@ do $$ declare x jsonb; begin
 end $$;
 reset role;
 do $$ begin
-  if (select count(*) from public.notificaciones_corridas where not ok) < 4 then raise exception 'FALLA 8i: no quedan los intentos fallidos'; end if;
+  -- Con secretos inválidos no se escribe nada (nadie puede llenar la base con la clave pública).
+  if (select count(*) from public.notificaciones_corridas where not ok) <> 0 then raise exception 'FALLA 8i: escribió intentos fallidos'; end if;
+end $$;
+select set_config('prueba.corridas', (select count(*) from public.notificaciones_corridas)::text, false);
+set role anon;
+do $$ declare i int; begin
+  for i in 1..100 loop perform public.generar_notificaciones('malo' || i); perform public.marcar_notificaciones('malo', '[]'); end loop;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from public.notificaciones_corridas) <> current_setting('prueba.corridas')::bigint then raise exception 'FALLA 8j: 100 intentos malos agrandan la base'; end if;
 end $$;
 
 -- 9. Marcar: lo enviado no se vuelve a mandar; un dispositivo vencido se da de baja (solo del mismo usuario)
@@ -293,4 +303,49 @@ do $$ begin
     raise exception 'FALLA 11b: permisos';
   end if;
   raise notice 'OK 11: el mismo navegador con otro usuario (mismas claves) pasa a su empresa; permisos de anon justos';
+end $$;
+
+-- 12. Topes: 5 dispositivos por usuario; cada aviso sale como mucho 3 veces aunque nunca se marque;
+--     si el usuario deja de ser dueño o administrativo, los avisos pendientes no salen.
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+select public.suscribir_push(pg_temp.ep('admin-rol'), pg_temp.clave('p'), pg_temp.clave('a'), null);
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ declare i int; begin
+  for i in 1..7 loop perform public.suscribir_push(pg_temp.ep('tope-' || i), pg_temp.clave('p'), pg_temp.clave('a'), null); end loop;
+end $$;
+reset role;
+do $$
+declare
+  v_id uuid;
+  i int;
+  veces int := 0;
+begin
+  if (select count(*) from public.suscripciones_push where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' and baja_en is null) <> 5 then
+    raise exception 'FALLA 12: más de 5 dispositivos activos';
+  end if;
+  if (select baja_en from public.suscripciones_push where endpoint = pg_temp.ep('tope-7')) is not null then
+    raise exception 'FALLA 12: dio de baja el último que se activó';
+  end if;
+  insert into public.notificaciones (empresa_id, user_id, tipo, clave, datos, url, vence_en)
+  values ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'resumen_cobros', 'tope',
+          '{"clientes": 1, "vencidos": 0}', '/cobros', now() + interval '1 day')
+  returning id into v_id;
+  for i in 1..5 loop
+    if exists (select 1 from jsonb_array_elements(public.preparar_notificaciones(now()) -> 'notificaciones') e
+                where (e ->> 'id')::uuid = v_id and jsonb_array_length(e -> 'suscripciones') between 1 and 10) then
+      veces := veces + 1;
+    end if;
+  end loop;
+  if veces <> 3 then raise exception 'FALLA 12b: sin marcar salió % veces (esperaba 3)', veces; end if;
+  insert into public.notificaciones (empresa_id, user_id, tipo, clave, datos, url, vence_en)
+  values ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'resumen_cobros', 'rol',
+          '{"clientes": 1, "vencidos": 0}', '/cobros', now() + interval '1 day')
+  returning id into v_id;
+  update public.perfiles set rol = 'chofer' where user_id = 'aaaaaaaa-0000-4000-8000-000000000002';
+  if exists (select 1 from jsonb_array_elements(public.preparar_notificaciones(now()) -> 'notificaciones') e where (e ->> 'id')::uuid = v_id) then
+    raise exception 'FALLA 12c: le mandó la plata a alguien que ya no es dueño ni administrativo';
+  end if;
+  update public.perfiles set rol = 'administrativo' where user_id = 'aaaaaaaa-0000-4000-8000-000000000002';
+  raise notice 'OK 12: hasta 5 dispositivos por usuario; cada aviso sale 3 veces como mucho; un cambio de rol frena lo pendiente';
 end $$;

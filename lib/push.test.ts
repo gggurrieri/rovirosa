@@ -76,4 +76,14 @@ describe("enviarTodas", () => {
     expect(r.every((x) => x.ok)).toBe(true);
     expect(maximo).toBeLessThanOrEqual(3);
   });
+
+  it("no arranca otra tanda pasada la hora límite", async () => {
+    let reloj = 0;
+    const enviar: Enviar = async () => {
+      reloj += 10;
+    };
+    const ns = Array.from({ length: 6 }, (_, i) => ({ ...resumen(), id: `n${i}` }));
+    const r = await enviarTodas(ns, enviar, 2, 15, () => reloj);
+    expect(r.map((x) => x.id)).toEqual(["n0", "n1"]); // la primera tanda ya pasó la hora
+  });
 });
