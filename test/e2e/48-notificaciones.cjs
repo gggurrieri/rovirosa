@@ -1,5 +1,5 @@
-// Notificaciones en el celular: invitación en Inicio, Más → Notificaciones (activar, qué avisar,
-// cómo se ven, silencio, probar, desactivar), baja al cerrar sesión, permisos bloqueados, iPhone
+// Notificaciones en el celular: invitación en Inicio, Más → Notificaciones (activar, qué avisar
+// —cobros, pagos, entregas, viajes y mantenimiento—, cómo se ven, silencio, probar, desactivar), baja al cerrar sesión, permisos bloqueados, iPhone
 // sin instalar, administrativo y empresa con la funcionalidad apagada.
 // El navegador de pruebas no tiene un servicio de push real: se simula PushManager y el permiso.
 const c = require("./comun.cjs");
@@ -73,6 +73,11 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
   c.ok(t.includes("Activas en este celular"), "Este dispositivo: activas");
   c.ok((await activa(p, "Resumen de cobros")) === "true" && (await activa(p, "Mañana sale un viaje")) === "true", "El dueño arranca con el resumen y los viajes");
   c.ok((await activa(p, "No mostrar montos")) === "true" && t.includes("Tenés cobros pendientes de 3 clientes") && !t.includes("$ 4.600.000"), "El dueño arranca sin ver la plata");
+  c.ok(
+    (await activa(p, "Entró un pago")) === "true" && (await activa(p, "Auto entregado")) === "true" && (await activa(p, "Mantenimiento")) === "true",
+    "El dueño arranca con pagos, entregas y mantenimiento",
+  );
+  c.ok(t.includes("Entró un pago") && t.includes("De Juan Pérez") && t.includes("Viaje #12: auto entregado") && t.includes("Mosquito 1: RTO / VTV vence en 10 días"), "Cómo se ven: pago (sin plata), entrega y mantenimiento");
   c.ok(await c.sinScrollHorizontal(p), "Sin scroll horizontal a 375 px");
   await p.screenshot({ path: `${c.CAPTURAS}/48-notificaciones-375.png`, fullPage: true });
 
@@ -82,6 +87,14 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
   c.ok(c.sql(`select ocultar_montos from public.preferencias_notificacion where user_id = '${DUENO}'`) === "f", "Apagar «No mostrar montos» queda guardado");
   t = await c.texto(p);
   c.ok(t.includes("Te deben $ 4.600.000 de 3 clientes · 1 vencido"), "El ejemplo ahora muestra la plata");
+  c.ok(t.includes("$ 1.250.000 de Juan Pérez"), "El ejemplo del pago también muestra la plata");
+  await p.getByRole("switch", { name: /Entró un pago/ }).click();
+  await p.locator("[role=status]:has-text('Guardado')").waitFor();
+  for (let i = 0; i < 20 && c.sql(`select pagos from public.preferencias_notificacion where user_id = '${DUENO}'`) !== "f"; i++) await p.waitForTimeout(150);
+  c.ok(c.sql(`select pagos from public.preferencias_notificacion where user_id = '${DUENO}'`) === "f", "Apagar «Entró un pago» queda guardado");
+  c.ok(!(await c.texto(p)).includes("$ 1.250.000 de Juan Pérez"), "…y su ejemplo desaparece");
+  await p.getByRole("switch", { name: /Entró un pago/ }).click();
+  await p.locator("[role=status]:has-text('Guardado')").waitFor();
   await p.getByRole("combobox", { name: "Silencio desde" }).selectOption("23");
   await p.locator("[role=status]:has-text('Guardado')").waitFor();
   for (let i = 0; i < 20 && c.sql(`select silencio_desde from public.preferencias_notificacion where user_id = '${DUENO}'`) !== "23"; i++) await p.waitForTimeout(150);
@@ -129,6 +142,10 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
   await p.goto(`${c.APP}/mas/notificaciones`);
   t = await c.texto(p);
   c.ok((await activa(p, "Resumen de cobros")) === "false" && (await activa(p, "Mañana sale un viaje")) === "true" && (await activa(p, "No mostrar montos")) === "false", "El administrativo arranca solo con los viajes y con los montos visibles");
+  c.ok(
+    (await activa(p, "Entró un pago")) === "false" && (await activa(p, "Auto entregado")) === "true" && (await activa(p, "Mantenimiento")) === "true",
+    "El administrativo arranca sin los pagos (los registra él) y con entregas y mantenimiento",
+  );
   c.ok(t.includes("Activar notificaciones en este celular"), "La suscripción de otro usuario no cuenta como suya");
   await p.getByRole("button", { name: /Activar notificaciones en este celular/ }).click();
   await p.getByText("Activas en este celular").waitFor();

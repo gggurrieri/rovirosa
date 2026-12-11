@@ -1,13 +1,15 @@
 /**
  * Notificaciones en el celular (Web Push, migración 20270105000000). La base decide QUÉ avisar y
  * a quién (generar_notificaciones); acá se arma el texto que se ve con el celular bloqueado.
- * Nunca lleva nombres de clientes, DNI ni teléfonos. Con «No mostrar montos», la base ya no manda
- * los montos, así que el texto no puede tener plata.
+ * Nunca lleva DNI, teléfonos ni el nombre de quien recibe un auto. El único nombre es el del cliente
+ * que pagó (aviso de pago). Con «No mostrar montos», la base ya no manda los montos, así que el
+ * texto no puede tener plata. Los avisos nuevos (20270106): pagos, entregas, viajes agregados y
+ * mantenimiento.
  */
 import { z } from "zod";
 import { formatearPlata, type Moneda } from "./formato";
 
-export type TipoNotificacion = "resumen_cobros" | "proximo_viaje" | "prueba";
+export type TipoNotificacion = "resumen_cobros" | "proximo_viaje" | "prueba" | "pago_recibido" | "auto_entregado" | "viaje_agregado" | "mantenimiento";
 
 /** Lo que el service worker recibe y muestra. */
 export type ContenidoPush = { titulo: string; cuerpo: string; url: string; tag: string };
@@ -32,6 +34,7 @@ const datosViajes = z.object({
         destino: z.string(),
         unidad: z.string().nullable().optional(),
         autos: z.number().int().nonnegative(),
+        cuando: z.enum(["hoy", "manana"]).optional(),
       }),
     )
     .min(1),
@@ -75,12 +78,120 @@ export function textoProximoViaje(datos: unknown): { titulo: string; cuerpo: str
   return { titulo: `🚛 Mañana salen ${viajes.length} viajes`, cuerpo: resto > 0 ? `${a}, ${b} y ${resto} más` : `${a} y ${b}` };
 }
 
+/** «A y B» / «A, B y 3 más». */
+function lista(items: string[]): string {
+  const [a, b] = items;
+  if (items.length === 1) return a;
+  if (items.length === 2) return `${a} y ${b}`;
+  return `${a}, ${b} y ${items.length - 2} más`;
+}
+
+const corto = (t: string, max = 40) => (t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t);
+
+const datosPagos = z.object({
+  pagos: z
+    .array(
+      z.object({
+        cliente: z.string().min(1),
+        monto: z.number().int().nonnegative().optional(),
+        moneda: z.enum(["ARS", "USD"]).optional(),
+      }),
+    )
+    .min(1),
+});
+
+/** «💵 Entró un pago» / «$ 1.250.000 de Juan Pérez». Sin montos: «De Juan Pérez». */
+export function textoPagos(datos: unknown): { titulo: string; cuerpo: string } {
+  const { pagos } = datosPagos.parse(datos);
+  const clientes = lista([...new Set(pagos.map((p) => corto(p.cliente.trim())))]);
+  const montos: Partial<Record<Moneda, number>> = {};
+  for (const p of pagos) if (p.monto !== undefined && p.moneda) montos[p.moneda] = (montos[p.moneda] ?? 0) + p.monto;
+  const plata = textoMontos(montos);
+  const titulo = pagos.length === 1 ? "💵 Entró un pago" : `💵 Entraron ${pagos.length} pagos`;
+  return { titulo, cuerpo: plata ? `${plata} de ${clientes}` : `De ${clientes}` };
+}
+
+// Sin nombre ni DNI de quien recibe: el esquema descarta cualquier otro campo.
+const auto = z.object({ dominio: z.string().nullish(), marca: z.string().nullish(), modelo: z.string().nullish() });
+const datosEntregas = z.object({
+  entregas: z.array(z.object({ viaje: z.number().int(), autos: z.array(auto).min(1) })).min(1),
+});
+const nombreAuto = (a: z.infer<typeof auto>) => [a.marca, a.modelo].filter(Boolean).join(" ").trim();
+const etiquetaAuto = (a: z.infer<typeof auto>) => corto(a.dominio?.trim() || nombreAuto(a) || "Auto", 30);
+
+/** «✅ Viaje #12: auto entregado» / «AB123CD · Ford Focus». Varios autos o viajes: uno solo con la lista. */
+export function textoEntregas(datos: unknown): { titulo: string; cuerpo: string } {
+  const { entregas } = datosEntregas.parse(datos);
+  const autos = entregas.flatMap((e) => e.autos);
+  if (entregas.length === 1) {
+    const { viaje } = entregas[0];
+    if (autos.length === 1) {
+      const a = autos[0];
+      const cuerpo = a.dominio?.trim() && nombreAuto(a) ? `${corto(a.dominio.trim(), 30)} · ${corto(nombreAuto(a), 30)}` : etiquetaAuto(a);
+      return { titulo: `✅ Viaje #${viaje}: auto entregado`, cuerpo };
+    }
+    return { titulo: `✅ Viaje #${viaje}: ${autos.length} autos entregados`, cuerpo: lista(autos.map(etiquetaAuto)) };
+  }
+  return { titulo: `✅ ${plural(autos.length, "auto entregado", "autos entregados")}`, cuerpo: `Viajes ${lista(entregas.map((e) => `#${e.viaje}`))}` };
+}
+
+/** Un viaje para mañana que apareció después del aviso de las 19. */
+export function textoViajeAgregado(datos: unknown): { titulo: string; cuerpo: string } {
+  const { viajes } = datosViajes.parse(datos);
+  // Lo cargado de noche para el día siguiente sale a la mañana: ya es «para hoy».
+  const hoy = viajes.filter((v) => v.cuando === "hoy").length;
+  const para = hoy === 0 ? "para mañana" : hoy === viajes.length ? "para hoy" : "para hoy y mañana";
+  if (viajes.length === 1) {
+    const v = viajes[0];
+    return {
+      titulo: `🚛 Se agregó un viaje ${para}`,
+      cuerpo: `${ruta(v)} · ${v.unidad || "Sin unidad asignada"} · ${plural(v.autos, "auto", "autos")}`,
+    };
+  }
+  return { titulo: `🚛 Se agregaron ${viajes.length} viajes ${para}`, cuerpo: lista(viajes.map(ruta)) };
+}
+
+const control = z.object({
+  unidad: z.string(),
+  control: z.string(),
+  estado: z.enum(["proximo", "vencido"]),
+  por: z.enum(["km", "dias"]).nullish(),
+  faltan_km: z.number().int().nullish(),
+  faltan_dias: z.number().int().nullish(),
+});
+const datosMantenimiento = z.object({ controles: z.array(control).min(1) });
+const km = new Intl.NumberFormat("es-AR");
+
+function textoControl(c: z.infer<typeof control>): string {
+  const quien = `${corto(c.unidad, 30)}: ${corto(c.control, 30)}`;
+  if (c.estado === "vencido") return `${quien} vencido`;
+  if (c.por === "km" && c.faltan_km != null) return `${quien} en ${km.format(c.faltan_km)} km`;
+  const d = c.faltan_dias ?? 0;
+  return `${quien} ${d <= 0 ? "vence hoy" : d === 1 ? "vence mañana" : `vence en ${d} días`}`;
+}
+
+/** «🔧 Mantenimiento vencido» / «Mosquito 1: RTO / VTV vencido». Varios: uno solo con la lista. */
+export function textoMantenimiento(datos: unknown): { titulo: string; cuerpo: string } {
+  const { controles } = datosMantenimiento.parse(datos);
+  if (controles.length === 1) {
+    const c = controles[0];
+    return { titulo: c.estado === "vencido" ? "🔧 Mantenimiento vencido" : "🔧 Mantenimiento próximo", cuerpo: textoControl(c) };
+  }
+  return { titulo: `🔧 ${controles.length} avisos de mantenimiento`, cuerpo: lista(controles.map(textoControl)) };
+}
+
 /** El contenido de una notificación. Si los datos vienen mal, no se manda (null). */
-export function contenidoPush(n: { tipo: string; datos: unknown; url: string }): ContenidoPush | null {
+export function contenidoPush(n: { id?: string; tipo: string; datos: unknown; url: string }): ContenidoPush | null {
   if (!/^\/[a-z]/.test(n.url)) return null;
+  // Pagos, entregas y viajes agregados: cada aviso es distinto y no reemplaza al anterior en el celular.
+  const propia = (tipo: string) => (n.id ? `${tipo}-${n.id}` : tipo);
   try {
     if (n.tipo === "resumen_cobros") return { ...textoResumenCobros(n.datos), url: n.url, tag: "resumen_cobros" };
     if (n.tipo === "proximo_viaje") return { ...textoProximoViaje(n.datos), url: n.url, tag: "proximo_viaje" };
+    if (n.tipo === "pago_recibido") return { ...textoPagos(n.datos), url: n.url, tag: propia("pago_recibido") };
+    if (n.tipo === "auto_entregado") return { ...textoEntregas(n.datos), url: n.url, tag: propia("auto_entregado") };
+    if (n.tipo === "viaje_agregado") return { ...textoViajeAgregado(n.datos), url: n.url, tag: propia("viaje_agregado") };
+    if (n.tipo === "mantenimiento") return { ...textoMantenimiento(n.datos), url: n.url, tag: "mantenimiento" };
     if (n.tipo === "prueba") return { titulo: "TrakRoad", cuerpo: "✅ Las notificaciones andan en este dispositivo", url: n.url, tag: "prueba" };
   } catch {
     return null;
@@ -96,6 +207,9 @@ export type PreferenciasNotificacion = {
   resumen_cobros: boolean;
   proximo_viaje: boolean;
   ocultar_montos: boolean;
+  pagos: boolean;
+  entregas: boolean;
+  mantenimiento: boolean;
   silencio_desde: number;
   silencio_hasta: number;
 };
@@ -104,6 +218,9 @@ export const PREFERENCIAS_POR_DEFECTO: PreferenciasNotificacion = {
   resumen_cobros: false,
   proximo_viaje: true,
   ocultar_montos: false,
+  pagos: false,
+  entregas: true,
+  mantenimiento: true,
   silencio_desde: 22,
   silencio_hasta: 8,
 };
@@ -113,6 +230,9 @@ export const esquemaPreferencias = z.object({
   resumen_cobros: z.boolean(),
   proximo_viaje: z.boolean(),
   ocultar_montos: z.boolean(),
+  pagos: z.boolean(),
+  entregas: z.boolean(),
+  mantenimiento: z.boolean(),
   silencio_desde: hora,
   silencio_hasta: hora,
 });
@@ -121,7 +241,10 @@ export const esquemaPreferencias = z.object({
 export function ejemplos(ocultarMontos: boolean) {
   const resumen = textoResumenCobros(ocultarMontos ? { clientes: 3, vencidos: 1 } : { clientes: 3, vencidos: 1, montos: { ARS: 460000000 } });
   const viaje = textoProximoViaje({ viajes: [{ numero: 12, origen: "Buenos Aires", destino: "Rosario", unidad: "Mosquito 1", autos: 3 }] });
-  return { resumen, viaje };
+  const pago = textoPagos({ pagos: [ocultarMontos ? { cliente: "Juan Pérez" } : { cliente: "Juan Pérez", monto: 125000000, moneda: "ARS" }] });
+  const entrega = textoEntregas({ entregas: [{ viaje: 12, autos: [{ dominio: "AB123CD", marca: "Ford", modelo: "Focus" }] }] });
+  const mantenimiento = textoMantenimiento({ controles: [{ unidad: "Mosquito 1", control: "RTO / VTV", estado: "proximo", por: "dias", faltan_dias: 10 }] });
+  return { resumen, viaje, pago, entrega, mantenimiento };
 }
 
 /** Qué puede hacer este navegador. iPhone: solo con la app instalada en la pantalla de inicio. */

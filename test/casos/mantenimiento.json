@@ -1,0 +1,160 @@
+{
+  "_nota": "Casos compartidos: los prueban lib/mantenimiento.casos.test.ts (TypeScript) y test/pruebas_mas_notificaciones.sql (km_actual_lecturas y estado_control_calc). Si cambia una regla, tiene que cambiar en los dos lados.",
+  "km": [
+    { "nombre": "sin lecturas no sabe", "lecturas": [], "esperado": null },
+    {
+      "nombre": "toma la última que sube",
+      "lecturas": [
+        { "fecha": "2026-01-01", "km": 100000, "fuente": "ticket" },
+        { "fecha": "2026-01-05", "km": 101000, "fuente": "ticket" }
+      ],
+      "esperado": { "km": 101000, "fecha": "2026-01-05" }
+    },
+    {
+      "nombre": "no depende del orden",
+      "lecturas": [
+        { "fecha": "2026-01-05", "km": 101000, "fuente": "salida" },
+        { "fecha": "2026-01-01", "km": 100000, "fuente": "ticket" }
+      ],
+      "esperado": { "km": 101000, "fecha": "2026-01-05" }
+    },
+    {
+      "nombre": "descarta la que baja y el salto imposible",
+      "lecturas": [
+        { "fecha": "2026-01-01", "km": 100000, "fuente": "ticket" },
+        { "fecha": "2026-01-02", "km": 99000, "fuente": "ticket" },
+        { "fecha": "2026-01-03", "km": 150000, "fuente": "ticket" },
+        { "fecha": "2026-01-04", "km": 102000, "fuente": "regreso" }
+      ],
+      "esperado": { "km": 102000, "fecha": "2026-01-04" }
+    },
+    {
+      "nombre": "acepta mucho recorrido si pasaron muchos días",
+      "lecturas": [
+        { "fecha": "2026-01-01", "km": 100000, "fuente": "ticket" },
+        { "fecha": "2026-03-01", "km": 160000, "fuente": "mantenimiento" }
+      ],
+      "esperado": { "km": 160000, "fecha": "2026-03-01" }
+    },
+    {
+      "nombre": "la corrección manual manda y vuelve a empezar",
+      "lecturas": [
+        { "fecha": "2026-01-01", "km": 100000, "fuente": "ticket" },
+        { "fecha": "2026-01-05", "km": 101000, "fuente": "ticket" },
+        { "fecha": "2026-01-10", "km": 50000, "fuente": "manual" },
+        { "fecha": "2026-01-12", "km": 50500, "fuente": "ticket" }
+      ],
+      "esperado": { "km": 50500, "fecha": "2026-01-12" }
+    },
+    {
+      "nombre": "mismo día: la manual primero y después los km de menor a mayor",
+      "lecturas": [
+        { "fecha": "2026-01-10", "km": 200000, "fuente": "ticket" },
+        { "fecha": "2026-01-10", "km": 50000, "fuente": "manual" },
+        { "fecha": "2026-01-10", "km": 50300, "fuente": "ticket" }
+      ],
+      "esperado": { "km": 50300, "fecha": "2026-01-10" }
+    }
+  ],
+  "controles": [
+    {
+      "nombre": "al día",
+      "control": { "id": "c1", "cada_km": 20000, "cada_meses": 12, "ultimo_fecha": "2026-06-01", "ultimo_km": 100000, "aviso_km": 1500, "aviso_dias": 15 },
+      "mantenimientos": [],
+      "km": 105000,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "ok", "por": null, "proximo_km": 120000, "proxima_fecha": "2027-06-01", "faltan_km": 15000, "faltan_dias": 188 }
+    },
+    {
+      "nombre": "próximo por km",
+      "control": { "id": "c1", "cada_km": 20000, "cada_meses": 12, "ultimo_fecha": "2026-06-01", "ultimo_km": 100000, "aviso_km": 1500, "aviso_dias": 15 },
+      "mantenimientos": [],
+      "km": 119000,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "proximo", "por": "km", "proximo_km": 120000, "proxima_fecha": "2027-06-01", "faltan_km": 1000, "faltan_dias": 188 }
+    },
+    {
+      "nombre": "próximo por días",
+      "control": { "id": "c1", "cada_km": null, "cada_meses": 12, "ultimo_fecha": "2025-12-05", "ultimo_km": null, "aviso_km": 0, "aviso_dias": 15 },
+      "mantenimientos": [],
+      "km": null,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "proximo", "por": "dias", "proximo_km": null, "proxima_fecha": "2026-12-05", "faltan_km": null, "faltan_dias": 10 }
+    },
+    {
+      "nombre": "vencido por fecha",
+      "control": { "id": "c1", "cada_km": null, "cada_meses": 12, "ultimo_fecha": "2025-11-01", "ultimo_km": null, "aviso_km": 0, "aviso_dias": 30 },
+      "mantenimientos": [],
+      "km": 90000,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "vencido", "por": "dias", "proximo_km": null, "proxima_fecha": "2026-11-01", "faltan_km": null, "faltan_dias": -24 }
+    },
+    {
+      "nombre": "vencido por km aunque falten días",
+      "control": { "id": "c1", "cada_km": 20000, "cada_meses": 12, "ultimo_fecha": "2026-06-01", "ultimo_km": 100000, "aviso_km": 1500, "aviso_dias": 15 },
+      "mantenimientos": [],
+      "km": 120500,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "vencido", "por": "km", "proximo_km": 120000, "proxima_fecha": "2027-06-01", "faltan_km": -500, "faltan_dias": 188 }
+    },
+    {
+      "nombre": "vence hoy: todavía es próximo",
+      "control": { "id": "c1", "cada_km": null, "cada_meses": 12, "ultimo_fecha": "2025-11-25", "ultimo_km": null, "aviso_km": 0, "aviso_dias": 30 },
+      "mantenimientos": [],
+      "km": null,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "proximo", "por": "dias", "proximo_km": null, "proxima_fecha": "2026-11-25", "faltan_km": null, "faltan_dias": 0 }
+    },
+    {
+      "nombre": "el último mantenimiento reemplaza al dato inicial y lo anulado no cuenta",
+      "control": { "id": "c1", "cada_km": null, "cada_meses": 12, "ultimo_fecha": "2025-01-01", "ultimo_km": null, "aviso_km": 0, "aviso_dias": 30 },
+      "mantenimientos": [
+        { "control_id": "c1", "fecha": "2026-03-01", "km": null, "anulado_en": null },
+        { "control_id": "c1", "fecha": "2026-10-01", "km": null, "anulado_en": "2026-10-02T10:00:00Z" }
+      ],
+      "km": null,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "ok", "por": null, "proximo_km": null, "proxima_fecha": "2027-03-01", "faltan_km": null, "faltan_dias": 96 }
+    },
+    {
+      "nombre": "los mantenimientos de otro control no cuentan",
+      "control": { "id": "c1", "cada_km": null, "cada_meses": 12, "ultimo_fecha": "2025-12-01", "ultimo_km": null, "aviso_km": 0, "aviso_dias": 15 },
+      "mantenimientos": [{ "control_id": "c2", "fecha": "2026-11-01", "km": 100000, "anulado_en": null }],
+      "km": null,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "proximo", "por": "dias", "proximo_km": null, "proxima_fecha": "2026-12-01", "faltan_km": null, "faltan_dias": 6 }
+    },
+    {
+      "nombre": "sin datos: no hay desde cuándo contar",
+      "control": { "id": "c1", "cada_km": 20000, "cada_meses": null, "ultimo_fecha": null, "ultimo_km": null, "aviso_km": 1500, "aviso_dias": 15 },
+      "mantenimientos": [],
+      "km": 100000,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "sin_datos", "por": null, "proximo_km": null, "proxima_fecha": null, "faltan_km": null, "faltan_dias": null }
+    },
+    {
+      "nombre": "sin datos: por km y sin km actual",
+      "control": { "id": "c1", "cada_km": 20000, "cada_meses": null, "ultimo_fecha": null, "ultimo_km": 100000, "aviso_km": 1500, "aviso_dias": 15 },
+      "mantenimientos": [],
+      "km": null,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "sin_datos", "por": null, "proximo_km": 120000, "proxima_fecha": null, "faltan_km": null, "faltan_dias": null }
+    },
+    {
+      "nombre": "registrado sin km: por km no se calcula, por fecha sí",
+      "control": { "id": "c1", "cada_km": 10000, "cada_meses": 6, "ultimo_fecha": null, "ultimo_km": 50000, "aviso_km": 1000, "aviso_dias": 100 },
+      "mantenimientos": [{ "control_id": "c1", "fecha": "2026-09-01", "km": null, "anulado_en": null }],
+      "km": 70000,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "proximo", "por": "dias", "proximo_km": null, "proxima_fecha": "2027-03-01", "faltan_km": null, "faltan_dias": 96 }
+    },
+    {
+      "nombre": "fin de mes: 31 de agosto + 3 meses es 30 de noviembre",
+      "control": { "id": "c1", "cada_km": null, "cada_meses": 3, "ultimo_fecha": "2026-08-31", "ultimo_km": null, "aviso_km": 0, "aviso_dias": 15 },
+      "mantenimientos": [],
+      "km": null,
+      "hoy": "2026-11-25",
+      "esperado": { "estado": "proximo", "por": "dias", "proximo_km": null, "proxima_fecha": "2026-11-30", "faltan_km": null, "faltan_dias": 5 }
+    }
+  ]
+}

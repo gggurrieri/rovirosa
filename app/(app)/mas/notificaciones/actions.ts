@@ -48,6 +48,9 @@ export async function guardarPreferencias(p: PreferenciasNotificacion): Promise<
     p_resumen_cobros: v.data.resumen_cobros,
     p_proximo_viaje: v.data.proximo_viaje,
     p_ocultar_montos: v.data.ocultar_montos,
+    p_pagos: v.data.pagos,
+    p_entregas: v.data.entregas,
+    p_mantenimiento: v.data.mantenimiento,
     p_silencio_desde: v.data.silencio_desde,
     p_silencio_hasta: v.data.silencio_hasta,
   });

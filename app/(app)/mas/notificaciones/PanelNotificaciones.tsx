@@ -193,6 +193,7 @@ export function PanelNotificaciones({
   const tapados = [
     prefs.resumen_cobros && !llegaConSilencio(horaResumen, prefs.silencio_desde, prefs.silencio_hasta) && "el resumen de cobros",
     prefs.proximo_viaje && !llegaConSilencio(horaViaje, prefs.silencio_desde, prefs.silencio_hasta) && "el aviso de los viajes de mañana",
+    prefs.mantenimiento && !llegaConSilencio(horaResumen, prefs.silencio_desde, prefs.silencio_hasta) && "el de mantenimiento",
   ].filter(Boolean);
 
   return (
@@ -215,11 +216,32 @@ export function PanelNotificaciones({
             onCambiar={(v) => cambiar({ resumen_cobros: v })}
           />
           <Interruptor
+            titulo="💵 Entró un pago"
+            detalle="Cuando otro usuario registra un cobro."
+            activo={prefs.pagos}
+            deshabilitado={guardando}
+            onCambiar={(v) => cambiar({ pagos: v })}
+          />
+          <Interruptor
+            titulo="✅ Auto entregado"
+            detalle="Cuando el chofer u otro usuario registra una entrega."
+            activo={prefs.entregas}
+            deshabilitado={guardando}
+            onCambiar={(v) => cambiar({ entregas: v })}
+          />
+          <Interruptor
             titulo="🚛 Mañana sale un viaje"
-            detalle={`A las ${horaViaje} del día anterior.`}
+            detalle={`A las ${horaViaje} del día anterior, y si después se agrega otro.`}
             activo={prefs.proximo_viaje}
             deshabilitado={guardando}
             onCambiar={(v) => cambiar({ proximo_viaje: v })}
+          />
+          <Interruptor
+            titulo="🔧 Mantenimiento"
+            detalle={`Service, VTV, seguro y otros, cuando se acercan o vencen. Desde las ${horaResumen}.`}
+            activo={prefs.mantenimiento}
+            deshabilitado={guardando}
+            onCambiar={(v) => cambiar({ mantenimiento: v })}
           />
           <Interruptor
             titulo="🔒 No mostrar montos"
@@ -240,8 +262,13 @@ export function PanelNotificaciones({
         <TituloTarjeta>Cómo se ven</TituloTarjeta>
         <div className="flex flex-col gap-2">
           {prefs.resumen_cobros && <Ejemplo {...ej.resumen} />}
+          {prefs.pagos && <Ejemplo {...ej.pago} />}
+          {prefs.entregas && <Ejemplo {...ej.entrega} />}
           {prefs.proximo_viaje && <Ejemplo {...ej.viaje} />}
-          {!prefs.resumen_cobros && !prefs.proximo_viaje && <p className="text-base text-tinta-3">Con todo apagado no te mandamos nada.</p>}
+          {prefs.mantenimiento && <Ejemplo {...ej.mantenimiento} />}
+          {!prefs.resumen_cobros && !prefs.pagos && !prefs.entregas && !prefs.proximo_viaje && !prefs.mantenimiento && (
+            <p className="text-base text-tinta-3">Con todo apagado no te mandamos nada.</p>
+          )}
         </div>
       </Tarjeta>
 
