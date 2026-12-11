@@ -72,16 +72,16 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
   let t = await c.texto(p);
   c.ok(t.includes("Activas en este celular"), "Este dispositivo: activas");
   c.ok((await activa(p, "Resumen de cobros")) === "true" && (await activa(p, "Mañana sale un viaje")) === "true", "El dueño arranca con el resumen y los viajes");
-  c.ok(t.includes("Te deben $ 4.600.000 de 3 clientes · 1 vencido"), "El ejemplo muestra la plata");
+  c.ok((await activa(p, "No mostrar montos")) === "true" && t.includes("Tenés cobros pendientes de 3 clientes") && !t.includes("$ 4.600.000"), "El dueño arranca sin ver la plata");
   c.ok(await c.sinScrollHorizontal(p), "Sin scroll horizontal a 375 px");
   await p.screenshot({ path: `${c.CAPTURAS}/48-notificaciones-375.png`, fullPage: true });
 
   // 3. Cambios con guardado automático
   await p.getByRole("switch", { name: /No mostrar montos/ }).click();
   await p.locator("[role=status]:has-text('Guardado')").waitFor();
-  c.ok(c.sql(`select ocultar_montos from public.preferencias_notificacion where user_id = '${DUENO}'`) === "t", "«No mostrar montos» queda guardado");
+  c.ok(c.sql(`select ocultar_montos from public.preferencias_notificacion where user_id = '${DUENO}'`) === "f", "Apagar «No mostrar montos» queda guardado");
   t = await c.texto(p);
-  c.ok(t.includes("Tenés cobros pendientes de 3 clientes") && !t.includes("$ 4.600.000"), "El ejemplo ya no muestra plata");
+  c.ok(t.includes("Te deben $ 4.600.000 de 3 clientes · 1 vencido"), "El ejemplo ahora muestra la plata");
   await p.getByRole("combobox", { name: "Silencio desde" }).selectOption("23");
   await p.locator("[role=status]:has-text('Guardado')").waitFor();
   for (let i = 0; i < 20 && c.sql(`select silencio_desde from public.preferencias_notificacion where user_id = '${DUENO}'`) !== "23"; i++) await p.waitForTimeout(150);
@@ -128,7 +128,7 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
   await c.entrar(p, "administra@demo.com");
   await p.goto(`${c.APP}/mas/notificaciones`);
   t = await c.texto(p);
-  c.ok((await activa(p, "Resumen de cobros")) === "false" && (await activa(p, "Mañana sale un viaje")) === "true", "El administrativo arranca solo con los viajes");
+  c.ok((await activa(p, "Resumen de cobros")) === "false" && (await activa(p, "Mañana sale un viaje")) === "true" && (await activa(p, "No mostrar montos")) === "false", "El administrativo arranca solo con los viajes y con los montos visibles");
   c.ok(t.includes("Activar notificaciones en este celular"), "La suscripción de otro usuario no cuenta como suya");
   await p.getByRole("button", { name: /Activar notificaciones en este celular/ }).click();
   await p.getByText("Activas en este celular").waitFor();

@@ -37,7 +37,7 @@ export default async function Notificaciones() {
   const inicial: PreferenciasNotificacion = {
     resumen_cobros: p.resumen_cobros ?? perfil?.rol === "dueno",
     proximo_viaje: p.proximo_viaje ?? PREFERENCIAS_POR_DEFECTO.proximo_viaje,
-    ocultar_montos: p.ocultar_montos ?? PREFERENCIAS_POR_DEFECTO.ocultar_montos,
+    ocultar_montos: p.ocultar_montos ?? perfil?.rol === "dueno", // el dueño arranca sin ver la plata
     silencio_desde: p.silencio_desde ?? PREFERENCIAS_POR_DEFECTO.silencio_desde,
     silencio_hasta: p.silencio_hasta ?? PREFERENCIAS_POR_DEFECTO.silencio_hasta,
   };

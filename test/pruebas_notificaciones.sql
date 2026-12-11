@@ -57,13 +57,16 @@ do $$ begin
     'Este navegador no es compatible', '1b');
   if (select count(*) from public.suscripciones_push) <> 1 then raise exception 'FALLA 1: suscripciones %', (select count(*) from public.suscripciones_push); end if;
   if (public.mis_preferencias_notificacion() ->> 'resumen_cobros')::boolean is not true then raise exception 'FALLA 1: el dueño arranca con el resumen'; end if;
-  raise notice 'OK 1: el dueño activa su celular (sin duplicar); direcciones raras o sin https se rechazan';
+  if (public.mis_preferencias_notificacion() ->> 'ocultar_montos')::boolean is not true then raise exception 'FALLA 1: el dueño arranca sin ver la plata'; end if;
+  perform public.guardar_preferencias_notificacion(true, true, false, 22, 8); -- para las pruebas de abajo, con montos
+  raise notice 'OK 1: el dueño activa su celular (sin duplicar) y arranca sin ver la plata; direcciones raras o sin https se rechazan';
 end $$;
 
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
 do $$ begin
   perform public.suscribir_push(pg_temp.ep('admin-pc'), pg_temp.clave('p2'), pg_temp.clave('a2'), 'Chrome');
   if (public.mis_preferencias_notificacion() ->> 'resumen_cobros')::boolean then raise exception 'FALLA 2: el administrativo arranca sin el resumen'; end if;
+  if (public.mis_preferencias_notificacion() ->> 'ocultar_montos')::boolean then raise exception 'FALLA 2: el administrativo arranca viendo los montos'; end if;
   perform pg_temp.espera_error($q$select public.guardar_preferencias_notificacion(true, true, false, 24, 8)$q$, 'Revisá los datos', '2');
   raise notice 'OK 2: el administrativo arranca solo con los viajes; una hora inválida se rechaza';
 end $$;

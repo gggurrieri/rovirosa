@@ -247,7 +247,7 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 Más → **Notificaciones** (dueño y administrativo; se apaga por empresa desde el backoffice). Web Push, gratis, sin servicios pagos:
 
 - **Resumen de cobros** a las 9 (solo si hay plata pendiente; por defecto prendido para el dueño) y **Mañana sale un viaje** a las 19.
-- **No mostrar montos** (la base ni siquiera manda la plata) y **horario de silencio** (22 a 8 por defecto).
+- **No mostrar montos** (la base ni siquiera manda la plata; viene prendido para el dueño y apagado para el administrativo) y **horario de silencio** (22 a 8 por defecto).
 - Inicio invita a activarlas con un toque (no al mismo tiempo que Face ID; «Ahora no» la esconde 30 días). Al cerrar sesión, ese celular deja de recibir avisos de la cuenta.
 - En iPhone andan solo con TrakRoad instalada en la pantalla de inicio (iOS 16.4 o más).
 

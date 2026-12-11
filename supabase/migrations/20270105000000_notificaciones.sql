@@ -240,7 +240,8 @@ as $$
   select jsonb_build_object(
     'resumen_cobros', coalesce(pr.resumen_cobros, pf.rol = 'dueno'),
     'proximo_viaje', coalesce(pr.proximo_viaje, true),
-    'ocultar_montos', coalesce(pr.ocultar_montos, false),
+    -- Por defecto el dueño no ve la plata con el celular bloqueado; el administrativo sí.
+    'ocultar_montos', coalesce(pr.ocultar_montos, pf.rol = 'dueno'),
     'silencio_desde', coalesce(pr.silencio_desde, 22),
     'silencio_hasta', coalesce(pr.silencio_hasta, 8),
     'hora_resumen', coalesce(pr.hora_resumen, 9),
@@ -356,7 +357,7 @@ begin
   truncate destinatarios_notif;
   insert into destinatarios_notif
   select pf.user_id, pf.empresa_id,
-         coalesce(pr.resumen_cobros, pf.rol = 'dueno'), coalesce(pr.proximo_viaje, true), coalesce(pr.ocultar_montos, false),
+         coalesce(pr.resumen_cobros, pf.rol = 'dueno'), coalesce(pr.proximo_viaje, true), coalesce(pr.ocultar_montos, pf.rol = 'dueno'),
          coalesce(pr.silencio_desde, 22), coalesce(pr.silencio_hasta, 8),
          coalesce(pr.hora_resumen, 9), coalesce(pr.hora_proximo_viaje, 19)
   from public.perfiles pf
@@ -449,7 +450,8 @@ begin
            -- «No mostrar montos» prendido después de armar el aviso: tampoco sale la plata.
            'id', m.id, 'tipo', m.tipo,
            'datos', case when coalesce((select pr.ocultar_montos from public.preferencias_notificacion pr
-                                         where pr.user_id = m.user_id and pr.empresa_id = m.empresa_id), false)
+                                         where pr.user_id = m.user_id and pr.empresa_id = m.empresa_id),
+                                       (select pf.rol = 'dueno' from public.perfiles pf where pf.user_id = m.user_id))
                          then m.datos - 'montos' else m.datos end,
            'url', m.url,
            'suscripciones', (select jsonb_agg(jsonb_build_object('id', x.id, 'endpoint', x.endpoint, 'p256dh', x.p256dh, 'auth', x.auth))
