@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { existeViaje, obtenerOpcionesViaje, obtenerViaje, viajeOriginal } from "@/lib/datos-viajes";
 import { armarCambios } from "@/lib/edicion";
+import { TIPOS_CANCELACION } from "@/lib/entregas";
 import { mensajeDeBase } from "@/lib/errores";
 import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -211,6 +212,7 @@ const datosCancelar = z.object({
   viaje_id: z.guid(),
   desde: z.string().max(20),
   anticipo: z.enum(["sena", "a_favor"]).nullable(),
+  tipo: z.enum(TIPOS_CANCELACION, { error: "Elegí el motivo de la cancelación." }),
   motivo: z.string().max(300),
 });
 
@@ -220,9 +222,10 @@ export async function cancelarViaje(_anterior: EstadoFormulario, formData: FormD
     viaje_id: formData.get("viaje_id"),
     desde: formData.get("desde"),
     anticipo: formData.get("anticipo") || null,
+    tipo: formData.get("tipo"),
     motivo: String(formData.get("motivo") ?? ""),
   });
-  if (!validacion.success) return { error: "Revisá los datos y probá de nuevo." };
+  if (!validacion.success) return { error: validacion.error.issues.some((i) => i.path[0] === "tipo") ? "Elegí el motivo de la cancelación." : "Revisá los datos y probá de nuevo." };
   const d = validacion.data;
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("cancelar_viaje", {
@@ -230,6 +233,7 @@ export async function cancelarViaje(_anterior: EstadoFormulario, formData: FormD
     p_desde: d.desde,
     p_anticipo: d.anticipo,
     p_motivo: d.motivo.trim() || null,
+    p_tipo: d.tipo,
   });
   if (error) return { error: mensajeDeBase(error) };
   redirect(`/viajes/${d.viaje_id}?estado=cancelado`);

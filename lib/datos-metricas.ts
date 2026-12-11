@@ -3,6 +3,7 @@
 import { aCentavos, fallo } from "./datos";
 import type { Metricas, Tramo } from "./metricas";
 import { crearClienteServidor } from "./supabase/server";
+import type { TipoCancelacion } from "./entregas";
 import type { Montos } from "./tablero";
 
 const montos = (m: Record<string, unknown> | null | undefined): Montos =>
@@ -41,4 +42,18 @@ export async function obtenerMetricas(meses = 6): Promise<Metricas> {
     vencido: montos(m.vencido),
     dias_cobro_90: m.dias_cobro_90,
   };
+}
+
+export type Cancelaciones = { tipo: TipoCancelacion | "sin_dato"; viajes: number; montos: Montos }[];
+
+/** Viajes cancelados en el mes (por la fecha en que se cancelaron), por motivo, con la plata que representaban. */
+export async function obtenerCancelaciones(anio: number, mes: number): Promise<Cancelaciones> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("cancelaciones_mes", { p_anio: anio, p_mes: mes });
+  if (error) fallo("las cancelaciones", error);
+  return ((data ?? []) as { tipo: TipoCancelacion | "sin_dato"; viajes: number; montos: Record<string, unknown> }[]).map((c) => ({
+    tipo: c.tipo,
+    viajes: Number(c.viajes),
+    montos: montos(c.montos),
+  }));
 }

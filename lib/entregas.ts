@@ -41,9 +41,31 @@ export function textoAnticipo(anticipo: Anticipo, cobrado: Partial<Record<Moneda
     : `Los ${enTexto(cobrado)} quedan a favor de ${cliente} para otro viaje.`;
 }
 
-export function validarCancelacion(d: { tienePagos: boolean; anticipo: Anticipo | null; motivo: string }): string | null {
-  if (!d.tienePagos) return null;
-  if (!d.anticipo) return "Elegí qué pasa con lo cobrado.";
-  if (d.motivo.trim() === "") return "Escribí el motivo de la cancelación.";
+/** Motivos de cancelación: los mismos para todas las empresas (así se pueden comparar). Igual que la base. */
+export const MOTIVOS_CANCELACION = [
+  { tipo: "cliente_desistio", nombre: "El cliente desistió" },
+  { tipo: "reprogramado", nombre: "Se pasa a otra fecha" },
+  { tipo: "sin_unidad", nombre: "No teníamos unidad o chofer" },
+  { tipo: "precio", nombre: "No aceptó el precio" },
+  { tipo: "clima_ruta", nombre: "Clima o ruta" },
+  { tipo: "otro", nombre: "Otro" },
+] as const;
+export type TipoCancelacion = (typeof MOTIVOS_CANCELACION)[number]["tipo"];
+export const TIPOS_CANCELACION = MOTIVOS_CANCELACION.map((m) => m.tipo) as [TipoCancelacion, ...TipoCancelacion[]];
+export const nombreMotivo = (tipo: TipoCancelacion) => MOTIVOS_CANCELACION.find((m) => m.tipo === tipo)!.nombre;
+
+/** Igual que cancelar_viaje() en la base. */
+export function validarCancelacion(d: { tienePagos: boolean; anticipo: Anticipo | null; tipo: TipoCancelacion | null; motivo: string }): string | null {
+  if (d.tienePagos && !d.anticipo) return "Elegí qué pasa con lo cobrado.";
+  if (!d.tipo) return "Elegí el motivo de la cancelación.";
+  if (d.tipo === "otro" && d.motivo.trim() === "") return "Contá el motivo en «Otro».";
   return null;
+}
+
+/** Cómo se lee el motivo en un viaje cancelado. Los viejos no tienen tipo: muestran su texto o «Sin dato». */
+export function textoCancelado(tipo: TipoCancelacion | null, motivo: string | null): string {
+  const detalle = motivo?.trim() || null;
+  if (!tipo) return detalle ?? "Sin dato";
+  if (tipo === "otro") return detalle ?? "Otro";
+  return detalle ? `${nombreMotivo(tipo)}: ${detalle}` : nombreMotivo(tipo);
 }

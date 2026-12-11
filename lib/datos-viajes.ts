@@ -1,5 +1,6 @@
 // Consultas para cargar y seguir viajes. Como siempre, RLS filtra por empresa.
 
+import type { TipoCancelacion } from "./entregas";
 import { aCentavos, fallo } from "./datos";
 import { hoyEnArgentina, type Moneda, sumarDias } from "./formato";
 import type { EstadoCobro } from "./tablero";
@@ -128,6 +129,10 @@ export type DetalleViaje = {
   chofer_id: string | null;
   unidad: string | null;
   chofer: string | null;
+  /** Solo en viajes cancelados (los cancelados antes del 03/01/2027 no tienen tipo). */
+  cancelado_tipo: TipoCancelacion | null;
+  cancelado_motivo: string | null;
+  cancelado_en: string | null;
   autos: AutoDelViaje[];
 };
 
@@ -136,7 +141,7 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
   const [viaje, autos, entregas] = await Promise.all([
     supabase
       .from("viajes")
-      .select("id, numero, fecha_salida, fecha_llegada_estimada, origen, destino, estado, notas, unidad_id, chofer_id, unidades(nombre), choferes(nombre)")
+      .select("id, numero, fecha_salida, fecha_llegada_estimada, origen, destino, estado, notas, unidad_id, chofer_id, cancelado_tipo, cancelado_motivo, cancelado_en, unidades(nombre), choferes(nombre)")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -169,6 +174,9 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
     chofer_id: v.chofer_id,
     unidad: (v.unidades as unknown as { nombre: string } | null)?.nombre ?? null,
     chofer: (v.choferes as unknown as { nombre: string } | null)?.nombre ?? null,
+    cancelado_tipo: (v.cancelado_tipo as TipoCancelacion | null) ?? null,
+    cancelado_motivo: (v.cancelado_motivo as string | null) ?? null,
+    cancelado_en: (v.cancelado_en as string | null) ?? null,
     autos: (autos.data ?? []).map((a) => ({
       item_id: a.id,
       cliente_id: a.cliente_id,

@@ -84,6 +84,8 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   c.ok(await confirmar.isDisabled(), "No deja cancelar sin elegir");
   await page.check("input[name=opcion] >> nth=0");
   c.ok(await confirmar.isDisabled(), "Ni sin motivo");
+  await page.locator("input[name=opcion_motivo]").last().check();
+  c.ok(await confirmar.isDisabled(), "«Otro» pide escribir el motivo");
   await page.fill("input[name=motivo]", "El cliente desistió");
   await page.screenshot({ path: `${c.CAPTURAS}/g2-cancelar.png`, fullPage: true });
   await Promise.all([page.waitForURL(/estado=cancelado/), confirmar.click()]);
@@ -93,6 +95,7 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
 
   await page.goto(`${c.APP}/viajes/${FAVOR}?cancelar=1`);
   await page.check("input[name=opcion] >> nth=1");
+  await page.locator("label", { hasText: /^Se pasa a otra fecha$/ }).click();
   await page.fill("input[name=motivo]", "Se pasa para enero");
   await Promise.all([page.waitForURL(/estado=cancelado/), page.click("button:has-text('Sí, cancelar')")]);
   c.ok(c.sql("select a_favor_centavos from v_pagos where id = '99999999-0000-4000-8000-000000000003'") === "30000000",
