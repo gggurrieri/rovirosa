@@ -46,7 +46,7 @@ export default async function Notificaciones() {
   };
 
   return (
-    <div className="flex flex-col gap-5 lg:max-w-2xl xl:max-w-none">
+    <div className="flex flex-col gap-5 lg:max-w-2xl min-[1400px]:max-w-none xl:menu-cerrado:max-w-none">
       <LinkVolver href="/mas">Más</LinkVolver>
       <h1 className="text-2xl font-bold">Notificaciones</h1>
       <PanelNotificaciones

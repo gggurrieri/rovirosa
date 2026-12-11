@@ -57,15 +57,16 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
   // Abierto solo en la pantalla donde se abrió: al navegar (p. ej. "Ver viaje") se cierra solo.
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
   const [vuelta, setVuelta] = useState(0); // cambia al bloquearse: conversación nueva
+  // En la computadora la ventana es chica (no tapa todo el alto); «Agrandar» la lleva casi a pantalla completa en alto.
+  const [grande, setGrande] = useState(false);
   // Al cambiar de pantalla se cierra (y no se reabre al volver a la misma ruta).
   const [rutaPrevia, setRutaPrevia] = useState(ruta);
   if (ruta !== rutaPrevia) {
     setRutaPrevia(ruta);
     setAbiertoEn(null);
+    setGrande(false);
   }
   const abierto = abiertoEn !== null;
-  // En la computadora la ventana es chica (no tapa todo el alto); «Agrandar» la lleva casi a pantalla completa en alto.
-  const [grande, setGrande] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -91,6 +92,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
     const observador = new MutationObserver(() => {
       if (document.documentElement.dataset.bloqueado === "1") {
         setAbiertoEn(null);
+        setGrande(false);
         setVuelta((v) => v + 1);
         borrarPedidos(); // lo reservado en el prototipo tampoco queda a la vista
       }
@@ -119,6 +121,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
     const foco = document.activeElement;
     if (foco instanceof HTMLElement && panel.current?.contains(foco)) foco.blur();
     setAbiertoEn(null);
+    setGrande(false); // al volver a abrir, arranca chica
     // El ícono vuelve a aparecer al cerrar (en el celular, cuando se cierra el teclado):
     // el foco va ahí apenas está en pantalla.
     requestAnimationFrame(() => boton.current?.focus());
@@ -221,7 +224,6 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
           <button
             type="button"
             onClick={() => setGrande((g) => !g)}
-            aria-pressed={grande}
             aria-label={grande ? "Achicar ventana" : "Agrandar ventana"}
             title={grande ? "Achicar" : "Agrandar"}
             className="hidden h-11 w-11 items-center justify-center rounded-control text-tinta-2 hover:bg-fondo active:bg-fondo lg:flex"
@@ -230,7 +232,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
               <path d={grande ? "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" : "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"} />
             </svg>
           </button>
-          <button type="button" onClick={cerrar} aria-label="Cerrar" title="Cerrar (la conversación queda hasta que cambies de pantalla)" className="flex h-11 w-11 items-center justify-center rounded-control text-2xl text-tinta-2 hover:bg-fondo active:bg-fondo">
+          <button type="button" onClick={cerrar} aria-label="Cerrar" title="Cerrar" className="flex h-11 w-11 items-center justify-center rounded-control text-2xl text-tinta-2 hover:bg-fondo active:bg-fondo">
             <span aria-hidden="true">×</span>
           </button>
         </div>

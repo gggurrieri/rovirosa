@@ -198,7 +198,7 @@ export function PanelNotificaciones({
 
   // Desde 1280 px, dos columnas: a la izquierda qué avisar; a la derecha cómo se ven y el silencio.
   return (
-    <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start">
+    <div className="flex flex-col gap-5 min-[1400px]:grid min-[1400px]:grid-cols-2 min-[1400px]:items-start xl:menu-cerrado:grid xl:menu-cerrado:grid-cols-2 xl:menu-cerrado:items-start">
       <div className="flex flex-col gap-5">
           <Dispositivo activos={activos} />
 

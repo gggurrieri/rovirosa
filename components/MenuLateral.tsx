@@ -56,6 +56,7 @@ export function MenuLateral({
           type="button"
           onClick={alternarMenu}
           aria-expanded={!cerrado}
+          aria-controls="menu-secciones"
           aria-label={cerrado ? "Abrir menú" : "Achicar menú"}
           title={cerrado ? "Abrir menú" : "Achicar menú"}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sky-100 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -65,7 +66,7 @@ export function MenuLateral({
           </svg>
         </button>
       </div>
-      <nav aria-label="Secciones (computadora)">
+      <nav id="menu-secciones" aria-label="Secciones (computadora)">
         <ul className="flex flex-col gap-1 px-3 menu-cerrado:px-2">
           {SECCIONES.filter((s) => (esDueno || !s.soloDueno) && (!s.funcion || funciones.includes(s.funcion))).map(({ href, texto, icono }) => {
             const activa = href === "/" ? ruta === "/" : ruta.startsWith(href);
