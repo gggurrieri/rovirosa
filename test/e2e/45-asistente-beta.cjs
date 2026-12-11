@@ -48,7 +48,8 @@ async function respuesta(donde) {
   await panel.getByRole("button", { name: "Enviar" }).click();
   t = await respuesta(panel);
   c.ok(t.includes("Todavía estoy aprendiendo") && t.includes("Ver cobros"), `Tema conocido: ofrece la pantalla real (${t})`);
-  c.ok(!/\$|\d/.test(t), "No muestra montos ni números inventados");
+  c.ok(/^TrakRoad · \d{2}:\d{2} /.test(t), `La respuesta dice quién habla y a qué hora (${t})`);
+  c.ok(!/\$|\d/.test(t.replace(/^TrakRoad · \d{2}:\d{2} /, "")), "No muestra montos ni números inventados");
   await duenio.screenshot({ path: `${c.CAPTURAS}/45-panel-beta-375.png` });
   c.ok((await panel.getByRole("button", { name: "Me sirvió" }).count()) === 0, "Sin votos en la beta");
   await panel.getByLabel("¿Qué querés saber?").fill("¿Cuántos autos rojos llevé este año?");
