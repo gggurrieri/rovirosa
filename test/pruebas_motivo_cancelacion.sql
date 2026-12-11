@@ -114,17 +114,23 @@ do $$ begin
   raise notice 'OK 5: el motivo y la plata de una cancelación no se editan a mano (ni con update ni con insert) y solo se aceptan montos válidos';
 end $$;
 
--- Compatibilidad: la función vieja sigue andando mientras se publica el código nuevo (queda sin tipo).
+-- 20270104: la función vieja (sin motivo) ya no la puede usar nadie; la nueva anda sin ella.
 do $$ begin
-  perform public.cancelar_viaje('88888888-0000-4000-8000-000000000004', 'programado', null, 'Desde la pantalla vieja');
-  if (select (estado, cancelado_tipo) from public.viajes where id = '88888888-0000-4000-8000-000000000004') is distinct from ('cancelado'::text, null::text) then
-    raise exception 'FALLA 6';
-  end if;
-  raise notice 'OK 6: la función vieja de 4 datos sigue cancelando (queda «Sin dato»)';
+  perform pg_temp.espera_error($q$select public.cancelar_viaje('88888888-0000-4000-8000-000000000004', 'programado', null, 'Desde la pantalla vieja')$q$,
+    'permission denied for function cancelar_viaje', '6');
+  if (select estado from public.viajes where id = '88888888-0000-4000-8000-000000000004') <> 'programado' then raise exception 'FALLA 6: canceló igual'; end if;
+  perform public.cancelar_viaje('88888888-0000-4000-8000-000000000004', 'programado', null, null, 'sin_unidad');
+  perform pg_temp.espera_error($q$select public.cambiar_estado_viaje('88888888-0000-4000-8000-000000000005', 'programado', 'cancelado')$q$,
+    'Para cancelar un viaje usá «Cancelar viaje»', '6b');
+  perform pg_temp.espera_error($q$update public.viajes set estado = 'cancelado' where id = '88888888-0000-4000-8000-000000000005'$q$,
+    'Para cancelar un viaje usá «Cancelar viaje»', '6c');
+  if (select estado from public.viajes where id = '88888888-0000-4000-8000-000000000005') <> 'programado' then raise exception 'FALLA 6d'; end if;
+  raise notice 'OK 6: sin motivo no se cancela: ni con la función vieja, ni cambiando el estado, ni con un update directo';
 end $$;
 
 do $$ declare m jsonb := pg_temp.mes(); begin
-  if jsonb_array_length(m) <> 3
+  if jsonb_array_length(m) <> 4
+     or not m @> '[{"tipo": "sin_unidad", "viajes": 1, "montos": {"ARS": 100000000}}]'
      or not m @> '[{"tipo": "precio", "viajes": 1, "montos": {"ARS": 300000000}}]'
      or not m @> '[{"tipo": "cliente_desistio", "viajes": 1, "montos": {"ARS": 200000000}}]'
      or not m @> '[{"tipo": "otro", "viajes": 1, "montos": {"ARS": 100000000}}]' then
@@ -155,7 +161,11 @@ do $$ begin
      or has_function_privilege('anon', 'public.montos_validos(jsonb)', 'execute') then
     raise exception 'FALLA 10: anon puede ejecutar funciones nuevas';
   end if;
-  raise notice 'OK 10: anon no ejecuta ninguna función nueva';
+  if has_function_privilege('authenticated', 'public.cancelar_viaje(uuid, text, text, text)', 'execute')
+     or has_function_privilege('anon', 'public.cancelar_viaje(uuid, text, text, text)', 'execute') then
+    raise exception 'FALLA 10b: la función vieja sigue con permiso';
+  end if;
+  raise notice 'OK 10: anon no ejecuta ninguna función nueva y la vieja no la ejecuta nadie';
 end $$;
 do $$ begin
   if (select estado from public.viajes where id = current_setting('prueba.viaje')::uuid) <> 'programado' then raise exception 'FALLA 8b'; end if;

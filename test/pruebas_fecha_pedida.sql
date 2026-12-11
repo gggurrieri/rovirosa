@@ -132,7 +132,7 @@ begin
   perform public.crear_viaje(v, public.hoy_ar() + 2, null, 'Pilar', 'Tigre', null, 'ARS', u, null, null,
     jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Cancela (ficticio)'),
       'vehiculo', jsonb_build_object('marca', 'Ford', 'modelo', 'Ka'), 'precio_centavos', 1000, 'fecha_deseada', '2026-12-03')));
-  perform public.cancelar_viaje(v, 'programado', null, 'El cliente lo suspendió');
+  perform public.cancelar_viaje(v, 'programado', null, 'El cliente lo suspendió', 'cliente_desistio');
   item := (select id from public.items_viaje where viaje_id = v);
   perform pg_temp.espera_error(format('select public.editar_viaje(%L, public.version_viaje(%L), %L)', v, v,
     jsonb_build_object('pedidos', jsonb_build_array(jsonb_build_object('item_id', item, 'fecha_deseada', '2026-12-10')))),
