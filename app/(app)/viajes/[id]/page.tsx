@@ -1,4 +1,5 @@
 import { misFunciones } from "@/lib/datos-funciones";
+import { Tour } from "@/components/tour/Tour";
 import { linkChoferUtil } from "@/lib/funciones";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
@@ -61,9 +62,12 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
-      <Link href="/viajes" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
-        ← Viajes
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/viajes" className="inline-flex min-h-toque items-center text-base font-medium text-primario">
+          ← Viajes
+        </Link>
+        <Tour id="viaje" />
+      </div>
 
       {creado && <Aviso>Viaje #{viaje.numero} guardado.</Aviso>}
       {typeof editado === "string" && /^\d+$/.test(editado) && (
@@ -83,7 +87,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
             <span className="font-semibold text-slate-700">#{viaje.numero}</span> · {formatearFecha(viaje.fecha_salida)}
             {viaje.fecha_llegada_estimada && ` → ${formatearFecha(viaje.fecha_llegada_estimada)}`}
           </p>
-          <div className="-my-2 -mr-2 flex items-center gap-1">
+          <div className="-my-2 -mr-2 flex items-center gap-1" data-tour="estado">
             <ChipEstado estado={viaje.estado} />
             {puedeCancelar(viaje.estado) && (
               <MenuMas etiqueta={`Más opciones del viaje #${viaje.numero}`}>
@@ -139,7 +143,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         vehiculos={new Map(viaje.autos.map((a) => [a.item_id, a.vehiculo ?? "auto"]))}
       />
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3" data-tour="autos">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Autos ({viaje.autos.length})</h2>
           {conEntrega && <p className="text-sm font-medium text-slate-600">{progreso.texto}</p>}

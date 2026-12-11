@@ -3,6 +3,7 @@ import { Bloqueo } from "@/components/Bloqueo";
 import { OfertaLlave } from "@/components/OfertaLlave";
 import { OfertaNotificaciones } from "@/components/OfertaNotificaciones";
 import { MenuLateral } from "@/components/MenuLateral";
+import { ProveedorTour } from "@/components/tour/Tour";
 import { scriptBloqueo } from "@/lib/bloqueo";
 import { scriptDesafio } from "@/lib/desafio-llave";
 import { configSupabase } from "@/lib/supabase/config";
@@ -71,7 +72,7 @@ export default async function LayoutAutenticado({
                 <OfertaNotificaciones userId={userId} conOfertaLlave={autenticadoHace !== null && autenticadoHace <= 900} esDueno={perfil?.rol === "dueno"} />
               )}
               <AvisosSoporte avisos={avisos} />
-              {children}
+              <ProveedorTour activo={activas.has("tour")}>{children}</ProveedorTour>
             </>
           ) : (
             <SinAcceso

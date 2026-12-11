@@ -1,4 +1,5 @@
 import { misFunciones } from "@/lib/datos-funciones";
+import { Tour } from "@/components/tour/Tour";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -42,8 +43,11 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
     <div className="flex flex-col gap-6">
       {/* Celular: título y debajo el botón a lo ancho. Computadora: el botón a la derecha del título. */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-2xl font-bold">Cobros</h1>
-        <Boton href="/cobros/nuevo" tamano="accion" className="lg:w-64">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Cobros</h1>
+          <Tour id="cobros" />
+        </div>
+        <Boton href="/cobros/nuevo" tamano="accion" className="lg:w-64" data-tour="registrar-pago">
           Registrar pago
         </Boton>
       </div>
@@ -61,7 +65,7 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
       {usado && <Aviso>Saldo a favor aplicado. Los saldos ya están actualizados.</Aviso>}
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3" data-tour="quien-debe">
           <h2 className="text-lg font-semibold">Quién me debe</h2>
           {clientes.length === 0 ? (
             <EstadoVacio icono="🎉" texto="Nadie te debe nada." />
@@ -135,7 +139,7 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
           )}
         </section>
 
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3" data-tour="ultimos-pagos">
           <h2 className="text-lg font-semibold">Últimos pagos</h2>
           {pagos.length === 0 ? (
             <EstadoVacio
