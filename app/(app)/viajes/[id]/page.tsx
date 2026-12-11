@@ -15,7 +15,7 @@ import { formatearMomento, type LineaHistorial } from "@/lib/historial";
 import { NOMBRE_ESTADO, textoPedido } from "@/lib/viajes";
 import { linkGoogleCalendar } from "@/lib/ics";
 import { urlBase } from "@/lib/url-base";
-import { progresoEntrega, totalCobrado } from "@/lib/entregas";
+import { progresoEntrega, textoCancelado, totalCobrado } from "@/lib/entregas";
 import { puedeCancelar } from "@/lib/viajes";
 import { AccionesEstado } from "./AccionesEstado";
 import { CancelarViaje } from "./CancelarViaje";
@@ -106,6 +106,12 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           {viaje.unidad ?? "Sin unidad"} · {viaje.chofer ?? "sin chofer"}
         </p>
         {viaje.notas && <p className="mt-3 text-base wrap-anywhere whitespace-pre-line text-slate-700">{viaje.notas}</p>}
+        {viaje.estado === "cancelado" && (
+          <p className="mt-3 text-base wrap-anywhere text-tinta-2">
+            <span className="font-semibold text-tinta">Motivo:</span> {textoCancelado(viaje.cancelado_tipo, viaje.cancelado_motivo)}
+            {viaje.cancelado_en && ` · el ${formatearMomento(viaje.cancelado_en).split(" ")[0]}`}
+          </p>
+        )}
       </section>
 
       {/* Se abre desde el ⋯ del encabezado: queda justo debajo, a la vista */}

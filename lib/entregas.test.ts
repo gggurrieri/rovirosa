@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textoAnticipo, progresoEntrega, totalCobrado, validarCancelacion, validarFechaEntrega } from "./entregas";
+import { MOTIVOS_CANCELACION, textoAnticipo, textoCancelado, progresoEntrega, totalCobrado, validarCancelacion, validarFechaEntrega } from "./entregas";
 
 const autos = [
   { estado_cobro: "pendiente", fecha_entrega: "2026-11-20", cobrado_centavos: 0, moneda: "ARS" as const },
@@ -36,10 +36,22 @@ describe("cancelar con anticipo", () => {
     expect(textoAnticipo("a_favor", { ARS: 30000000, USD: 100 }, "Juan")).toBe("Los $ 300.000 y US$ 1 quedan a favor de Juan para otro viaje.");
   });
 
-  it("con pagos pide elegir y motivo; sin pagos, nada", () => {
-    expect(validarCancelacion({ tienePagos: false, anticipo: null, motivo: "" })).toBeNull();
-    expect(validarCancelacion({ tienePagos: true, anticipo: null, motivo: "x" })).toBe("Elegí qué pasa con lo cobrado.");
-    expect(validarCancelacion({ tienePagos: true, anticipo: "sena", motivo: "  " })).toBe("Escribí el motivo de la cancelación.");
-    expect(validarCancelacion({ tienePagos: true, anticipo: "a_favor", motivo: "Desistió" })).toBeNull();
+  it("siempre pide el motivo; «Otro» pide texto; con pagos, además qué pasa con lo cobrado", () => {
+    expect(validarCancelacion({ tienePagos: false, anticipo: null, tipo: null, motivo: "" })).toBe("Elegí el motivo de la cancelación.");
+    expect(validarCancelacion({ tienePagos: false, anticipo: null, tipo: "precio", motivo: "" })).toBeNull();
+    expect(validarCancelacion({ tienePagos: false, anticipo: null, tipo: "otro", motivo: "  " })).toBe("Contá el motivo en «Otro».");
+    expect(validarCancelacion({ tienePagos: false, anticipo: null, tipo: "otro", motivo: "Se rompió el carro" })).toBeNull();
+    expect(validarCancelacion({ tienePagos: true, anticipo: null, tipo: "precio", motivo: "" })).toBe("Elegí qué pasa con lo cobrado.");
+    expect(validarCancelacion({ tienePagos: true, anticipo: "sena", tipo: null, motivo: "" })).toBe("Elegí el motivo de la cancelación.");
+    expect(validarCancelacion({ tienePagos: true, anticipo: "a_favor", tipo: "cliente_desistio", motivo: "" })).toBeNull();
+  });
+
+  it("los motivos tienen nombre y el texto del viaje cancelado se lee bien", () => {
+    expect(MOTIVOS_CANCELACION.map((m) => m.tipo)).toEqual(["cliente_desistio", "reprogramado", "sin_unidad", "precio", "clima_ruta", "otro"]);
+    expect(textoCancelado("precio", null)).toBe("No aceptó el precio");
+    expect(textoCancelado("precio", "pidió 20 % menos")).toBe("No aceptó el precio: pidió 20 % menos");
+    expect(textoCancelado("otro", "Se rompió el carro")).toBe("Se rompió el carro");
+    expect(textoCancelado(null, "El cliente lo suspendió")).toBe("El cliente lo suspendió");
+    expect(textoCancelado(null, null)).toBe("Sin dato");
   });
 });

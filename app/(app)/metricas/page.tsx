@@ -6,8 +6,9 @@ import { BarrasHorizontales } from "@/components/graficos/BarrasHorizontales";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Linea } from "@/components/graficos/Linea";
 import { obtenerSesion } from "@/lib/datos";
-import { obtenerMetricas } from "@/lib/datos-metricas";
-import { formatearPlata } from "@/lib/formato";
+import { type Cancelaciones, obtenerCancelaciones, obtenerMetricas } from "@/lib/datos-metricas";
+import { nombreMotivo } from "@/lib/entregas";
+import { formatearPlata, hoyEnArgentina, type Moneda } from "@/lib/formato";
 import { formatearPlataCorta, NOMBRE_TRAMO, nombreMes } from "@/lib/metricas";
 import { Ganancia } from "./Ganancia";
 
@@ -27,7 +28,13 @@ const corto = (n: number) => formatearPlataCorta(n);
 
 export default async function Metricas() {
   await exigirApp();
-  const [m, { perfil }, funciones] = await Promise.all([obtenerMetricas(6), obtenerSesion(), misFunciones()]);
+  const [anioHoy, mesHoy] = hoyEnArgentina().split("-").map(Number);
+  const [m, { perfil }, funciones, cancelaciones] = await Promise.all([
+    obtenerMetricas(6),
+    obtenerSesion(),
+    misFunciones(),
+    obtenerCancelaciones(anioHoy, mesHoy),
+  ]);
   const meses = m.meses.map((x) => nombreMes(x.mes));
   const actual = m.meses[m.meses.length - 1];
   const sinDatos = m.meses.every((x) => ars(x.facturado) === 0 && ars(x.cobrado) === 0) && ars(m.por_cobrar) === 0;
@@ -140,12 +147,42 @@ export default async function Metricas() {
           </div>
         </>
       )}
+      <ViajesCancelados lista={cancelaciones} mes={nombreMes(`${anioHoy}-${String(mesHoy).padStart(2, "0")}`, true)} />
+
       {funciones.has("ganancia") && <Ganancia meses={m.meses.map((x) => x.mes)} esDueno={perfil?.rol === "dueno"} />}
 
       <Link href="/" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario lg:hidden">
         ← Inicio
       </Link>
     </div>
+  );
+}
+
+/** Por qué se cayeron viajes este mes y cuánta plata representaban (precio de los autos al cancelar). */
+function ViajesCancelados({ lista, mes }: { lista: Cancelaciones; mes: string }) {
+  const total = lista.reduce((t, c) => t + c.viajes, 0);
+  const plata = (m: Cancelaciones[number]["montos"]) =>
+    (Object.entries(m) as [Moneda, number][]).filter(([, c]) => c > 0).map(([mon, c]) => formatearPlata(c, mon)).join(" y ") || "—";
+  return (
+    <Tarjeta titulo={`Viajes cancelados en ${mes.split(" ")[0]}`} ayuda="Por qué se cayeron y cuánta plata representaban (el precio de sus autos).">
+      {total === 0 ? (
+        <p className="text-base text-slate-600">Este mes no se canceló ningún viaje.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-slate-100">
+          {lista.map((c) => (
+            <li key={c.tipo} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+              <span className="text-base">
+                {c.tipo === "sin_dato" ? "Sin dato" : nombreMotivo(c.tipo)}{" "}
+                <span className="text-slate-600">
+                  · {c.viajes} {c.viajes === 1 ? "viaje" : "viajes"}
+                </span>
+              </span>
+              <span className="text-base font-semibold tabular-nums">{plata(c.montos)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Tarjeta>
   );
 }
 

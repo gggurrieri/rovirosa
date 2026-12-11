@@ -131,8 +131,16 @@ const c = require("./comun.cjs");
   c.ok((await page.locator("#cancelar").count()) === 0, "Cancelar no está a la vista: va en el menú ⋯");
   await page.click("summary[aria-label^='Más opciones del viaje']");
   await Promise.all([page.waitForURL(/cancelar=1/), page.click("a:has-text('Cancelar viaje…')")]);
+  c.ok(await page.locator("button:has-text('Sí, cancelar')").isDisabled(), "Sin motivo no deja cancelar");
+  await page.click("label:has-text('No aceptó el precio')");
   await Promise.all([page.waitForURL(/estado=cancelado/), page.click("text=Sí, cancelar")]);
   c.ok(c.porCobrar() === antesCancelar - 50_000_000 && (await c.texto(page)).includes("Cancelado"), "Cancelar saca el viaje de lo por cobrar");
+  c.ok((await c.texto(page)).includes("Motivo: No aceptó el precio") &&
+    c.sql(`select cancelado_tipo from viajes where id = '${viajeAna}'`) === "precio", "El motivo elegido queda en el viaje y se lee en el detalle");
+  await page.goto(`${c.APP}/metricas`);
+  const cancelados = await page.getByRole("region", { name: /^Viajes cancelados en/ }).innerText();
+  c.ok(cancelados.includes("No aceptó el precio") && cancelados.includes("1 viaje") && cancelados.includes("$ 500.000"),
+    `Métricas muestra el motivo con la plata que representaba (${cancelados.replace(/\s+/g, " ")})`);
   await page.goto(`${c.APP}/viajes/${c.sql("select id from viajes where numero = 1")}`);
   c.ok((await page.locator("summary[aria-label^='Más opciones del viaje']").count()) === 0, "Un viaje ya entregado no ofrece cancelar");
   c.ok(page.errores.length === 0, `Sin errores de JavaScript ${page.errores.join(" ")}`);
