@@ -242,6 +242,24 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia 
 - **Dónde se guardan**: Storage, bucket privado `fotos-autos`, una carpeta por empresa. Topes: 1 MB por foto, 12 sin confirmar por auto y 300 por link. Espacio: unas 100 fotos por viaje × 15 viajes ≈ 200 MB por mes; **el plan gratis de Supabase trae 1 GB de Storage**, así que alcanza para unos 4 meses. Pasar al plan pago antes de eso (está previsto con el primer cliente que pague).
 - La entrega desde la app (dueño o administración) sigue sin fotos.
 
+## Notificaciones en el celular
+
+Más → **Notificaciones** (dueño y administrativo; se apaga por empresa desde el backoffice). Web Push, gratis, sin servicios pagos:
+
+- **Resumen de cobros** a las 9 (solo si hay plata pendiente; por defecto prendido para el dueño) y **Mañana sale un viaje** a las 19.
+- **No mostrar montos** (la base ni siquiera manda la plata) y **horario de silencio** (22 a 8 por defecto).
+- Inicio invita a activarlas con un toque (no al mismo tiempo que Face ID; «Ahora no» la esconde 30 días). Al cerrar sesión, ese celular deja de recibir avisos de la cuenta.
+- En iPhone andan solo con TrakRoad instalada en la pantalla de inicio (iOS 16.4 o más).
+
+Cómo funciona: la función programada `netlify/functions/notificar.mts` corre cada 15 minutos de 9 a 23 h. Entra a la base con la clave pública más un **secreto compartido** (nunca con la clave de servicio): `generar_notificaciones` decide qué avisar a quién, la función lo manda con `web-push` y `marcar_notificaciones` anota cómo salió (los dispositivos borrados se dan de baja solos).
+
+Configuración (una vez, sin pegar las claves en ningún chat):
+
+1. Generar las claves VAPID: `npx web-push generate-vapid-keys`.
+2. En Netlify: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `NOTIFICACIONES_SECRETO` (al menos 32 caracteres al azar, por ejemplo `openssl rand -hex 32`).
+3. En Supabase, el mismo secreto en el Vault: `select vault.create_secret('<secreto>', 'notificaciones_secreto');`
+4. Volver a publicar. Sin estas variables la app funciona igual y no manda nada.
+
 ## Arrancar la empresa real (una vez)
 
 `supabase/admin/arrancar_empresa_real.sql` crea la empresa limpia (sin datos de prueba), copia si querés las unidades y choferes de la demo, y pasa tu usuario a la empresa nueva como dueño. No es una migración: se corre a mano en el SQL Editor.

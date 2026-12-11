@@ -9,7 +9,7 @@ import { crearClienteServidor } from "./supabase/server";
 export const misFunciones = cache(async (): Promise<ReadonlySet<Funcion>> => {
   const { data, error } = await (await crearClienteServidor()).rpc("mis_funciones");
   // Si la consulta falla, no se esconde nada: la base igual no deja guardar lo apagado.
-  if (error || !Array.isArray(data)) return new Set<Funcion>(["recordatorios", "gastos", "combustible", "ganancia", "mantenimiento", "constancia", "fotos", "calendario_google"]);
+  if (error || !Array.isArray(data)) return new Set<Funcion>(["recordatorios", "gastos", "combustible", "ganancia", "mantenimiento", "constancia", "fotos", "calendario_google", "notificaciones"]);
   return new Set((data as string[]).filter(esFuncion));
 });
 

@@ -1,0 +1,263 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Aviso, Boton, Tarjeta } from "@/components/ui";
+import { Interruptor } from "@/components/ui/Interruptor";
+import { useNotificaciones } from "@/components/useNotificaciones";
+import { sistemaDe } from "@/lib/bloqueo";
+import { ejemplos, type PreferenciasNotificacion } from "@/lib/notificaciones";
+import { guardarPreferencias, probar } from "./actions";
+
+const nada = () => () => {};
+const HORAS = Array.from({ length: 24 }, (_, h) => h);
+
+/** «este celular» en pantallas táctiles, «esta computadora» con mouse. */
+function useEquipoTexto() {
+  return useSyncExternalStore(
+    nada,
+    () => (window.matchMedia?.("(pointer: coarse)").matches ? "este celular" : "esta computadora"),
+    () => "este celular",
+  );
+}
+
+function useSistema() {
+  return useSyncExternalStore(nada, () => sistemaDe(navigator.userAgent), () => "otro" as const);
+}
+
+function TituloTarjeta({ children }: { children: React.ReactNode }) {
+  return <h2 className="mb-2 text-lg font-semibold text-tinta">{children}</h2>;
+}
+
+function Dispositivo({ activos }: { activos: string[] }) {
+  const { estado, endpoint, error, activar, desactivar } = useNotificaciones(activos);
+  const equipo = useEquipoTexto();
+  const sistema = useSistema();
+  const [ocupado, setOcupado] = useState(false);
+  const [prueba, setPrueba] = useState<{ ok: boolean; texto: string } | null>(null);
+  const otros = activos.filter((e) => e !== (estado === "activo" ? endpoint : null)).length;
+
+  const correr = async (f: () => Promise<unknown>) => {
+    setOcupado(true);
+    setPrueba(null);
+    try {
+      await f();
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  let cuerpo: React.ReactNode;
+  if (estado === "cargando") cuerpo = <p className="text-base text-tinta-3">Revisando {equipo}…</p>;
+  else if (estado === "iphone_sin_instalar")
+    cuerpo = (
+      <div className="flex flex-col gap-3">
+        <Aviso tono="info">En iPhone, las notificaciones andan solo con TrakRoad instalada en la pantalla de inicio.</Aviso>
+        <Boton href="/mas/instalar" variante="secundario" tamano="accion" ancho>
+          📲 Instalar TrakRoad
+        </Boton>
+      </div>
+    );
+  else if (estado === "no")
+    cuerpo = <p className="text-base text-tinta-2">Este navegador no puede recibir notificaciones. Abrí TrakRoad en Chrome (Android) o instalala en el iPhone.</p>;
+  else if (estado === "denegado")
+    cuerpo = (
+      <div className="flex flex-col gap-3">
+        <p className="text-base text-tinta-2">Las notificaciones están bloqueadas en {equipo}. Para habilitarlas:</p>
+        <p className="rounded-control bg-fondo px-4 py-3 text-base text-tinta">
+          {sistema === "ios"
+            ? "Ajustes → Notificaciones → TrakRoad → Permitir notificaciones."
+            : sistema === "android"
+              ? "Tocá el candado al lado de la dirección (o ⋮ → Configuración del sitio) → Notificaciones → Permitir."
+              : "Hacé clic en el candado al lado de la dirección → Notificaciones → Permitir."}
+        </p>
+        <Boton variante="secundario" ancho onClick={() => location.reload()}>
+          Ya lo habilité
+        </Boton>
+      </div>
+    );
+  else if (estado === "inactivo")
+    cuerpo = (
+      <div className="flex flex-col gap-2">
+        <Boton tamano="accion" ancho enviando={ocupado} textoEnviando="Esperando permiso…" onClick={() => correr(activar)}>
+          🔔 Activar notificaciones en {equipo}
+        </Boton>
+        <p className="text-sm text-tinta-3">Te llegan aunque la app esté cerrada.</p>
+      </div>
+    );
+  else
+    cuerpo = (
+      <div className="flex flex-col gap-3">
+        <p className="text-base font-semibold text-exito-fuerte">✅ Activas en {equipo}.</p>
+        <Boton
+          variante="secundario"
+          ancho
+          enviando={ocupado}
+          textoEnviando="Mandando…"
+          onClick={() =>
+            correr(async () => {
+              const r = await probar();
+              setPrueba(r.ok ? { ok: true, texto: "Listo: te mandamos una de prueba. Si no la ves, revisá que el celular no esté en No molestar." } : { ok: false, texto: r.error });
+            })
+          }
+        >
+          Mandarme una de prueba
+        </Boton>
+        <Boton variante="texto" onClick={() => correr(desactivar)} disabled={ocupado}>
+          Desactivar en {equipo}
+        </Boton>
+      </div>
+    );
+
+  return (
+    <Tarjeta aria-label="Este dispositivo">
+      <TituloTarjeta>Este dispositivo</TituloTarjeta>
+      <div className="flex flex-col gap-3">
+        {cuerpo}
+        {error && <Aviso tono="error">{error}</Aviso>}
+        {prueba && <Aviso tono={prueba.ok ? "exito" : "error"}>{prueba.texto}</Aviso>}
+        {otros > 0 && (
+          <p className="text-sm text-tinta-3">
+            {estado === "activo" ? "También están activas en " : "Están activas en "}
+            {otros === 1 ? "1 dispositivo más" : `${otros} dispositivos más`}.
+          </p>
+        )}
+      </div>
+    </Tarjeta>
+  );
+}
+
+function Ejemplo({ titulo, cuerpo }: { titulo: string; cuerpo: string }) {
+  return (
+    <div className="flex gap-3 rounded-control bg-fondo p-3">
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primario text-sm font-bold text-white">
+        T
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs text-tinta-3">TrakRoad · ahora</p>
+        <p className="text-base font-semibold text-tinta">{titulo}</p>
+        <p className="text-sm text-tinta-2">{cuerpo}</p>
+      </div>
+    </div>
+  );
+}
+
+export function PanelNotificaciones({
+  inicial,
+  activos,
+  horaResumen,
+  horaViaje,
+}: {
+  inicial: PreferenciasNotificacion;
+  activos: string[];
+  horaResumen: number;
+  horaViaje: number;
+}) {
+  const [prefs, setPrefs] = useState(inicial);
+  const [guardado, setGuardado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirmado = useRef(inicial);
+  const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (reloj.current && clearTimeout(reloj.current)), []);
+
+  async function cambiar(cambio: Partial<PreferenciasNotificacion>) {
+    const nuevo = { ...prefs, ...cambio };
+    setPrefs(nuevo);
+    setError(null);
+    setGuardado(false);
+    const r = await guardarPreferencias(nuevo);
+    if (!r.ok) {
+      setPrefs(confirmado.current); // vuelve a lo último guardado
+      setError("No se pudo guardar. Revisá la conexión y probá de nuevo.");
+      return;
+    }
+    confirmado.current = nuevo;
+    setGuardado(true);
+    if (reloj.current) clearTimeout(reloj.current);
+    reloj.current = setTimeout(() => setGuardado(false), 2000);
+  }
+
+  const ej = ejemplos(prefs.ocultar_montos);
+
+  return (
+    <>
+      <Dispositivo activos={activos} />
+
+      <Tarjeta aria-label="Qué avisar">
+        <div className="flex items-baseline justify-between gap-3">
+          <TituloTarjeta>Qué avisar</TituloTarjeta>
+          <p role="status" className="text-sm font-medium text-exito-fuerte">
+            {guardado ? "Guardado" : ""}
+          </p>
+        </div>
+        <div className="flex flex-col divide-y divide-borde">
+          <Interruptor
+            titulo="💸 Resumen de cobros"
+            detalle={`A las ${horaResumen}, una vez por día. Solo si hay plata pendiente.`}
+            activo={prefs.resumen_cobros}
+            onCambiar={(v) => cambiar({ resumen_cobros: v })}
+          />
+          <Interruptor
+            titulo="🚛 Mañana sale un viaje"
+            detalle={`A las ${horaViaje} del día anterior.`}
+            activo={prefs.proximo_viaje}
+            onCambiar={(v) => cambiar({ proximo_viaje: v })}
+          />
+          <Interruptor
+            titulo="🔒 No mostrar montos"
+            detalle="Para que no se vea la plata con el celular bloqueado."
+            activo={prefs.ocultar_montos}
+            onCambiar={(v) => cambiar({ ocultar_montos: v })}
+          />
+        </div>
+        {error && (
+          <div className="mt-3">
+            <Aviso tono="error">{error}</Aviso>
+          </div>
+        )}
+      </Tarjeta>
+
+      <Tarjeta aria-label="Cómo se ven">
+        <TituloTarjeta>Cómo se ven</TituloTarjeta>
+        <div className="flex flex-col gap-2">
+          {prefs.resumen_cobros && <Ejemplo {...ej.resumen} />}
+          {prefs.proximo_viaje && <Ejemplo {...ej.viaje} />}
+          {!prefs.resumen_cobros && !prefs.proximo_viaje && <p className="text-base text-tinta-3">Con todo apagado no te mandamos nada.</p>}
+        </div>
+      </Tarjeta>
+
+      <Tarjeta aria-label="Horario de silencio">
+        <TituloTarjeta>Horario de silencio</TituloTarjeta>
+        <p className="flex flex-wrap items-center gap-2 text-base text-tinta-2">
+          No te mandamos nada desde las
+          <select
+            aria-label="Silencio desde"
+            value={prefs.silencio_desde}
+            onChange={(e) => cambiar({ silencio_desde: Number(e.target.value) })}
+            className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
+          >
+            {HORAS.map((h) => (
+              <option key={h} value={h}>
+                {h} h
+              </option>
+            ))}
+          </select>
+          hasta las
+          <select
+            aria-label="Silencio hasta"
+            value={prefs.silencio_hasta}
+            onChange={(e) => cambiar({ silencio_hasta: Number(e.target.value) })}
+            className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
+          >
+            {HORAS.map((h) => (
+              <option key={h} value={h}>
+                {h} h
+              </option>
+            ))}
+          </select>
+          .
+        </p>
+        {prefs.silencio_desde === prefs.silencio_hasta && <p className="mt-2 text-sm text-tinta-3">Con la misma hora en los dos, no hay horario de silencio.</p>}
+      </Tarjeta>
+    </>
+  );
+}

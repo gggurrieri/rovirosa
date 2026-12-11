@@ -35,8 +35,16 @@ export async function iniciarSesion(_anterior: EstadoLogin, formData: FormData):
   redirect("/");
 }
 
-export async function cerrarSesion() {
+export async function cerrarSesion(formData?: FormData) {
   const supabase = await crearClienteServidor();
+  // Este celular deja de recibir notificaciones de esta cuenta (si las tenía activas).
+  const endpoint = formData?.get("endpoint_push");
+  if (typeof endpoint === "string" && endpoint && endpoint.length <= 1000) {
+    await supabase.rpc("desuscribir_push", { p_endpoint: endpoint }).then(
+      () => {},
+      () => {},
+    );
+  }
   await supabase.auth.signOut();
   (await cookies()).delete(COOKIE_BLOQUEO);
   // "salida": quien cierra sesión no quiere que el login le pida Face ID solo.
