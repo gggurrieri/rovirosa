@@ -128,11 +128,13 @@ const c = require("./comun.cjs");
   // Cancelar un viaje sin pagos
   const antesCancelar = c.porCobrar();
   await page.goto(`${c.APP}/viajes/${viajeAna}`);
-  await page.click("text=Cancelar viaje");
+  c.ok((await page.locator("#cancelar").count()) === 0, "Cancelar no está a la vista: va en el menú ⋯");
+  await page.click("summary[aria-label^='Más opciones del viaje']");
+  await Promise.all([page.waitForURL(/cancelar=1/), page.click("a:has-text('Cancelar viaje…')")]);
   await Promise.all([page.waitForURL(/estado=cancelado/), page.click("text=Sí, cancelar")]);
   c.ok(c.porCobrar() === antesCancelar - 50_000_000 && (await c.texto(page)).includes("Cancelado"), "Cancelar saca el viaje de lo por cobrar");
   await page.goto(`${c.APP}/viajes/${c.sql("select id from viajes where numero = 1")}`);
-  c.ok(!(await c.texto(page)).includes("Cancelar viaje"), "Un viaje ya entregado no ofrece cancelar");
+  c.ok((await page.locator("summary[aria-label^='Más opciones del viaje']").count()) === 0, "Un viaje ya entregado no ofrece cancelar");
   c.ok(page.errores.length === 0, `Sin errores de JavaScript ${page.errores.join(" ")}`);
 
   // Otra empresa

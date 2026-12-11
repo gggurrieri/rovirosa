@@ -5,13 +5,15 @@ import { notFound } from "next/navigation";
 import { COLOR_MOTIVO, NOMBRE_MOTIVO } from "@/lib/calendario";
 import { obtenerBloqueo } from "@/lib/datos-calendario";
 import { formatearFecha } from "@/lib/formato";
+import { MenuMas } from "@/components/MenuMas";
 import { FormularioAnular } from "./FormularioAnular";
 
 export const metadata: Metadata = { title: "Bloqueo · TrakRoad" };
 
-export default async function Bloqueo({ params }: PageProps<"/calendario/bloqueos/[id]">) {
+export default async function Bloqueo({ params, searchParams }: PageProps<"/calendario/bloqueos/[id]">) {
   await exigirApp();
   const { id } = await params;
+  const { anular } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const b = await obtenerBloqueo(id);
   if (!b) notFound();
@@ -21,9 +23,23 @@ export default async function Bloqueo({ params }: PageProps<"/calendario/bloqueo
         ← Calendario
       </Link>
       <section className={`rounded-2xl border-l-8 bg-white p-5 shadow-sm ${COLOR_MOTIVO[b.motivo].borde}`}>
-        <h1 className="text-2xl font-bold">
-          {NOMBRE_MOTIVO[b.motivo]} · {b.quien}
-        </h1>
+        <div className="flex items-start justify-between gap-2">
+          <h1 className="text-2xl font-bold">
+            {NOMBRE_MOTIVO[b.motivo]} · {b.quien}
+          </h1>
+          {!b.anulado_en && (
+            <MenuMas etiqueta="Más opciones del bloqueo" className="-mt-1 -mr-2 shrink-0">
+              <Link
+                href={`/calendario/bloqueos/${b.id}?anular=1`}
+                replace
+                scroll={false}
+                className="flex min-h-toque items-center rounded-lg px-3 text-base font-medium text-peligro hover:bg-peligro-suave"
+              >
+                Anular bloqueo…
+              </Link>
+            </MenuMas>
+          )}
+        </div>
         <p className="mt-1 text-base text-slate-700">
           Del {formatearFecha(b.desde)} al {formatearFecha(b.hasta)}
         </p>
@@ -38,7 +54,7 @@ export default async function Bloqueo({ params }: PageProps<"/calendario/bloqueo
           </Link>
         )}
       </section>
-      {!b.anulado_en && <FormularioAnular id={b.id} />}
+      {!b.anulado_en && anular === "1" && <FormularioAnular id={b.id} />}
     </div>
   );
 }

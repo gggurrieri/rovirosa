@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChipEstado } from "@/components/ChipEstado";
+import { MenuMas } from "@/components/MenuMas";
 import { Boton } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
 import { obtenerHistorial } from "@/lib/datos-historial";
@@ -38,7 +39,7 @@ const COBRO: Record<string, { texto: string; clases: string }> = {
 export default async function DetalleViaje({ params, searchParams }: PageProps<"/viajes/[id]">) {
   await exigirApp();
   const { id } = await params;
-  const { creado, estado: cambio, editado, entregado, entrega_deshecha } = await searchParams;
+  const { creado, estado: cambio, editado, entregado, entrega_deshecha, cancelar } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
   const [viaje, { perfil }, funciones] = await Promise.all([obtenerViaje(id), obtenerSesion(), misFunciones()]);
   if (!viaje) notFound();
@@ -82,7 +83,21 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
             <span className="font-semibold text-slate-700">#{viaje.numero}</span> · {formatearFecha(viaje.fecha_salida)}
             {viaje.fecha_llegada_estimada && ` → ${formatearFecha(viaje.fecha_llegada_estimada)}`}
           </p>
-          <ChipEstado estado={viaje.estado} />
+          <div className="-my-2 -mr-2 flex items-center gap-1">
+            <ChipEstado estado={viaje.estado} />
+            {puedeCancelar(viaje.estado) && (
+              <MenuMas etiqueta={`Más opciones del viaje #${viaje.numero}`}>
+                <Link
+                  href={`/viajes/${viaje.id}?cancelar=1`}
+                  replace
+                  scroll={false}
+                  className="flex min-h-toque items-center rounded-lg px-3 text-base font-medium text-peligro hover:bg-peligro-suave"
+                >
+                  Cancelar viaje…
+                </Link>
+              </MenuMas>
+            )}
+          </div>
         </div>
         <h1 className="mt-2 text-2xl font-bold break-words">
           {viaje.origen} → {viaje.destino}
@@ -92,6 +107,11 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         </p>
         {viaje.notas && <p className="mt-3 text-base wrap-anywhere whitespace-pre-line text-slate-700">{viaje.notas}</p>}
       </section>
+
+      {/* Se abre desde el ⋯ del encabezado: queda justo debajo, a la vista */}
+      {cancelar === "1" && puedeCancelar(viaje.estado) && (
+        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
+      )}
 
       <AccionesEstado
         viajeId={viaje.id}
@@ -197,9 +217,6 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           </Boton>
         )}
       </section>
-      {puedeCancelar(viaje.estado) && (
-        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
-      )}
 
       {historial && <Historial lineas={historial} />}
     </div>
