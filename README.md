@@ -262,6 +262,8 @@ Configuración (una vez, sin pegar las claves en ningún chat):
 
 Cuidados: en Netlify, `VAPID_PRIVATE_KEY` y `NOTIFICACIONES_SECRETO` van solo en el contexto **Production** (y el secreto, solo para **Functions**): así no llegan a los deploy previews de los pull requests. El secreto da acceso a los avisos de todas las empresas: para rotarlo, cambiarlo a la vez en el Vault (`select vault.update_secret(id, '<nuevo>') from vault.secrets where name = 'notificaciones_secreto';`) y en Netlify.
 
+Pendiente para una próxima entrega: un viaje cargado para mañana después del aviso de las 19 no genera otro aviso (sale uno por día).
+
 Límites: hasta 5 dispositivos por usuario (el más viejo se da de baja), tandas de 100 avisos por corrida y cada aviso sale como mucho 3 veces. Con un secreto equivocado la base no escribe nada.
 
 ## Arrancar la empresa real (una vez)

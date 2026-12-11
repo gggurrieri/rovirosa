@@ -427,8 +427,13 @@ begin
     from public.notificaciones n
     join public.perfiles pf on pf.user_id = n.user_id and pf.empresa_id = n.empresa_id and pf.activo
                             and pf.rol in ('dueno', 'administrativo')
+    left join public.preferencias_notificacion pr on pr.user_id = n.user_id and pr.empresa_id = n.empresa_id
     where n.enviado_en is null and n.tipo <> 'prueba' and n.intentos < 3 and n.vence_en > p_ahora
       and public.funcion_activa_en(n.empresa_id, 'notificaciones')
+      -- Un reintento respeta las preferencias de ahora: el aviso apagado o el silencio no salen.
+      and case n.tipo when 'resumen_cobros' then coalesce(pr.resumen_cobros, pf.rol = 'dueno')
+                      when 'proximo_viaje' then coalesce(pr.proximo_viaje, true) else false end
+      and not public.en_silencio(v_hora, coalesce(pr.silencio_desde, 22), coalesce(pr.silencio_hasta, 8))
       and exists (select 1 from public.suscripciones_push s
                   where s.user_id = n.user_id and s.empresa_id = n.empresa_id and s.baja_en is null)
     order by n.creado_en
@@ -441,7 +446,12 @@ begin
     returning n.id, n.user_id, n.empresa_id, n.tipo, n.datos, n.url, n.creado_en
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-           'id', m.id, 'tipo', m.tipo, 'datos', m.datos, 'url', m.url,
+           -- «No mostrar montos» prendido después de armar el aviso: tampoco sale la plata.
+           'id', m.id, 'tipo', m.tipo,
+           'datos', case when coalesce((select pr.ocultar_montos from public.preferencias_notificacion pr
+                                         where pr.user_id = m.user_id and pr.empresa_id = m.empresa_id), false)
+                         then m.datos - 'montos' else m.datos end,
+           'url', m.url,
            'suscripciones', (select jsonb_agg(jsonb_build_object('id', x.id, 'endpoint', x.endpoint, 'p256dh', x.p256dh, 'auth', x.auth))
                                from (select s.id, s.endpoint, s.p256dh, s.auth
                                        from public.suscripciones_push s

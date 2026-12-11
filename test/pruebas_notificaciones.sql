@@ -329,10 +329,10 @@ begin
   end if;
   insert into public.notificaciones (empresa_id, user_id, tipo, clave, datos, url, vence_en)
   values ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'resumen_cobros', 'tope',
-          '{"clientes": 1, "vencidos": 0}', '/cobros', now() + interval '1 day')
+          '{"clientes": 1, "vencidos": 0}', '/cobros', (select manana from r) + interval '1 day')
   returning id into v_id;
   for i in 1..5 loop
-    if exists (select 1 from jsonb_array_elements(public.preparar_notificaciones(now()) -> 'notificaciones') e
+    if exists (select 1 from jsonb_array_elements(public.preparar_notificaciones((select manana from r)) -> 'notificaciones') e
                 where (e ->> 'id')::uuid = v_id and jsonb_array_length(e -> 'suscripciones') between 1 and 10) then
       veces := veces + 1;
     end if;
@@ -340,12 +340,33 @@ begin
   if veces <> 3 then raise exception 'FALLA 12b: sin marcar salió % veces (esperaba 3)', veces; end if;
   insert into public.notificaciones (empresa_id, user_id, tipo, clave, datos, url, vence_en)
   values ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'resumen_cobros', 'rol',
-          '{"clientes": 1, "vencidos": 0}', '/cobros', now() + interval '1 day')
+          '{"clientes": 1, "vencidos": 0}', '/cobros', (select manana from r) + interval '1 day')
   returning id into v_id;
   update public.perfiles set rol = 'chofer' where user_id = 'aaaaaaaa-0000-4000-8000-000000000002';
-  if exists (select 1 from jsonb_array_elements(public.preparar_notificaciones(now()) -> 'notificaciones') e where (e ->> 'id')::uuid = v_id) then
+  if exists (select 1 from jsonb_array_elements(public.preparar_notificaciones((select manana from r)) -> 'notificaciones') e where (e ->> 'id')::uuid = v_id) then
     raise exception 'FALLA 12c: le mandó la plata a alguien que ya no es dueño ni administrativo';
   end if;
   update public.perfiles set rol = 'administrativo' where user_id = 'aaaaaaaa-0000-4000-8000-000000000002';
   raise notice 'OK 12: hasta 5 dispositivos por usuario; cada aviso sale 3 veces como mucho; un cambio de rol frena lo pendiente';
+end $$;
+
+-- 13. Un reintento respeta las preferencias de ahora: «no mostrar montos» saca la plata y un aviso apagado no sale
+do $$
+declare
+  v_id uuid;
+  x jsonb;
+begin
+  insert into public.notificaciones (empresa_id, user_id, tipo, clave, datos, url, vence_en)
+  values ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'resumen_cobros', 'reintento',
+          '{"clientes": 1, "vencidos": 0, "montos": {"ARS": 500000}}', '/cobros', (select manana from r) + interval '1 day')
+  returning id into v_id;
+  update public.preferencias_notificacion set ocultar_montos = true, silencio_desde = 22, silencio_hasta = 8, resumen_cobros = true
+   where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+  select e into x from jsonb_array_elements(public.preparar_notificaciones((select manana from r)) -> 'notificaciones') e where (e ->> 'id')::uuid = v_id;
+  if x is null or x -> 'datos' ? 'montos' then raise exception 'FALLA 13: el reintento lleva la plata (%)', x; end if;
+  update public.preferencias_notificacion set resumen_cobros = false where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+  if exists (select 1 from jsonb_array_elements(public.preparar_notificaciones((select manana from r)) -> 'notificaciones') e where (e ->> 'id')::uuid = v_id) then
+    raise exception 'FALLA 13b: salió un aviso que el usuario apagó';
+  end if;
+  raise notice 'OK 13: un reintento respeta «no mostrar montos» y los avisos apagados';
 end $$;

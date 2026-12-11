@@ -1,7 +1,7 @@
 "use client";
 
 import { cerrarSesion } from "@/app/login/actions";
-import { soltarEsteNavegador } from "@/components/useNotificaciones";
+import { soltarEsteNavegador } from "@/components/soltarPush";
 
 /**
  * Formulario de «Cerrar sesión». Antes de salir, este navegador deja de recibir las notificaciones

@@ -14,7 +14,7 @@ export const claveOfertaNotificaciones = (userId: string) => `trakroad_oferta_no
  * En Inicio: «¿Querés que te avisemos cuando te deben plata?» (un toque). Solo si este navegador
  * puede y todavía no se preguntó; «Ahora no» la esconde 30 días. Nunca junto con la de Face ID.
  */
-export function OfertaNotificaciones({ userId, conOfertaLlave }: { userId: string; conOfertaLlave: boolean }) {
+export function OfertaNotificaciones({ userId, conOfertaLlave, esDueno }: { userId: string; conOfertaLlave: boolean; esDueno: boolean }) {
   const enInicio = usePathname() === "/";
   const { estado, error, activar } = useNotificaciones([]);
   const corresponde = useSyncExternalStore(
@@ -45,8 +45,9 @@ export function OfertaNotificaciones({ userId, conOfertaLlave }: { userId: strin
 
   return (
     <section aria-label="Activar notificaciones" className="mb-5 rounded-tarjeta bg-superficie p-4 shadow-tarjeta">
-      <p className="text-base font-semibold text-tinta">🔔 ¿Querés que te avisemos cuando te deben plata?</p>
-      <p className="mt-1 text-sm text-tinta-3">Un resumen a las 9 y los viajes del día siguiente.</p>
+      {/* El administrativo arranca sin el resumen de plata (lo prende en Más → Notificaciones). */}
+      <p className="text-base font-semibold text-tinta">{esDueno ? "🔔 ¿Querés que te avisemos cuando te deben plata?" : "🔔 ¿Querés que te avisemos de los viajes de mañana?"}</p>
+      <p className="mt-1 text-sm text-tinta-3">{esDueno ? "Un resumen a las 9 y los viajes del día siguiente." : "A las 19, los viajes que salen al día siguiente."}</p>
       {error && (
         <p role="alert" className="mt-2 text-sm text-peligro-fuerte">
           {error}

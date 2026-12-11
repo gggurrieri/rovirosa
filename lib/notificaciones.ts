@@ -43,7 +43,8 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 const plataRedonda = (centavos: number, moneda: Moneda) => formatearPlata(Math.round(centavos / 100) * 100, moneda);
 
 function textoMontos(m: Partial<Record<Moneda, number>>): string | null {
-  const partes = (["ARS", "USD"] as const).filter((k) => (m[k] ?? 0) > 0).map((k) => plataRedonda(m[k] ?? 0, k));
+  // Menos de medio peso (o dólar) redondea a 0: no se muestra «$ 0».
+  const partes = (["ARS", "USD"] as const).filter((k) => Math.round((m[k] ?? 0) / 100) > 0).map((k) => plataRedonda(m[k] ?? 0, k));
   return partes.length ? partes.join(" y ") : null;
 }
 
@@ -69,9 +70,9 @@ export function textoProximoViaje(datos: unknown): { titulo: string; cuerpo: str
       cuerpo: `${v.origen} → ${v.destino} · ${v.unidad || "Sin unidad asignada"} · ${plural(v.autos, "auto", "autos")}`,
     };
   }
-  const primeros = viajes.slice(0, 2).map(ruta).join(", ");
+  const [a, b] = viajes.slice(0, 2).map(ruta);
   const resto = viajes.length - 2;
-  return { titulo: `🚛 Mañana salen ${viajes.length} viajes`, cuerpo: resto > 0 ? `${primeros} y ${resto} más` : primeros.replace(", ", " y ") };
+  return { titulo: `🚛 Mañana salen ${viajes.length} viajes`, cuerpo: resto > 0 ? `${a}, ${b} y ${resto} más` : `${a} y ${b}` };
 }
 
 /** El contenido de una notificación. Si los datos vienen mal, no se manda (null). */
@@ -128,4 +129,19 @@ export type SoportePush = "si" | "iphone_sin_instalar" | "no";
 export function soportePush(e: { tienePush: boolean; esIOS: boolean; instalada: boolean }): SoportePush {
   if (e.esIOS && !e.instalada) return "iphone_sin_instalar";
   return e.tienePush ? "si" : "no";
+}
+
+/** Igual que en_silencio() en la base: desde = hasta es sin silencio; puede cruzar la medianoche. */
+export function enSilencio(hora: number, desde: number, hasta: number): boolean {
+  if (desde === hasta) return false;
+  return desde < hasta ? hora >= desde && hora < hasta : hora >= desde || hora < hasta;
+}
+
+/**
+ * ¿Un aviso que sale desde `hora` puede llegar hoy? La función programada corre de 9 a 23 h y
+ * manda en la primera corrida fuera del silencio. Si el silencio tapa todas, no llega nunca.
+ */
+export function llegaConSilencio(hora: number, desde: number, hasta: number): boolean {
+  for (let h = Math.max(hora, 9); h <= 23; h++) if (!enSilencio(h, desde, hasta)) return true;
+  return false;
 }

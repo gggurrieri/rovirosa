@@ -68,7 +68,7 @@ export default async function LayoutAutenticado({
               {/* Solo justo después de entrar con la contraseña (15 min): agregar una llave más tarde pide la contraseña de nuevo */}
               {autenticadoHace !== null && autenticadoHace <= 900 && <OfertaLlave userId={userId} autenticadoEn={autenticadoEn} />}
               {activas.has("notificaciones") && (
-                <OfertaNotificaciones userId={userId} conOfertaLlave={autenticadoHace !== null && autenticadoHace <= 900} />
+                <OfertaNotificaciones userId={userId} conOfertaLlave={autenticadoHace !== null && autenticadoHace <= 900} esDueno={perfil?.rol === "dueno"} />
               )}
               <AvisosSoporte avisos={avisos} />
               {children}

@@ -36,21 +36,6 @@ async function suscripcionActual(): Promise<PushSubscription | null> {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
-/**
- * Al cerrar sesión: este navegador deja de estar suscripto y devuelve su endpoint (o null) para
- * darlo de baja también en la base. Nunca frena el cierre de sesión.
- */
-export async function soltarEsteNavegador(): Promise<string | null> {
-  try {
-    if (!("serviceWorker" in navigator)) return null;
-    const sub = await suscripcionActual();
-    if (!sub) return null;
-    await sub.unsubscribe().catch(() => {});
-    return sub.endpoint;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * @param activos endpoints que la base tiene activos para este usuario: si este navegador tiene una
@@ -113,7 +98,7 @@ export function useNotificaciones(activos: string[]) {
     const sub = await suscripcionActual().catch(() => null);
     const ep = sub?.endpoint ?? endpoint;
     if (ep) {
-      const r = await desuscribir(ep);
+      const r = await desuscribir(ep).catch(() => ({ ok: false as const, error: "No se pudo desactivar. Revisá la conexión y probá de nuevo." }));
       if (!r.ok) return setError(r.error);
     }
     await sub?.unsubscribe().catch(() => {});

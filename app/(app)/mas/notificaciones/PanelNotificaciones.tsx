@@ -5,7 +5,7 @@ import { Aviso, Boton, Tarjeta } from "@/components/ui";
 import { Interruptor } from "@/components/ui/Interruptor";
 import { useNotificaciones } from "@/components/useNotificaciones";
 import { sistemaDe } from "@/lib/bloqueo";
-import { ejemplos, type PreferenciasNotificacion } from "@/lib/notificaciones";
+import { ejemplos, llegaConSilencio, type PreferenciasNotificacion } from "@/lib/notificaciones";
 import { guardarPreferencias, probar } from "./actions";
 
 const nada = () => () => {};
@@ -41,6 +41,8 @@ function Dispositivo({ activos }: { activos: string[] }) {
     setPrueba(null);
     try {
       await f();
+    } catch {
+      setPrueba({ ok: false, texto: "No se pudo. Revisá la conexión y probá de nuevo." });
     } finally {
       setOcupado(false);
     }
@@ -155,17 +157,28 @@ export function PanelNotificaciones({
   const [prefs, setPrefs] = useState(inicial);
   const [guardado, setGuardado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
   const confirmado = useRef(inicial);
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (reloj.current && clearTimeout(reloj.current)), []);
 
+  // Un cambio por vez (mientras guarda, los controles quedan quietos): lo que se ve es lo guardado.
   async function cambiar(cambio: Partial<PreferenciasNotificacion>) {
-    const nuevo = { ...prefs, ...cambio };
+    if (guardando) return;
+    const nuevo = { ...confirmado.current, ...cambio };
     setPrefs(nuevo);
     setError(null);
     setGuardado(false);
-    const r = await guardarPreferencias(nuevo);
-    if (!r.ok) {
+    setGuardando(true);
+    let ok = false;
+    try {
+      ok = (await guardarPreferencias(nuevo)).ok;
+    } catch {
+      ok = false; // sin conexión: la acción ni llegó al servidor
+    } finally {
+      setGuardando(false);
+    }
+    if (!ok) {
       setPrefs(confirmado.current); // vuelve a lo último guardado
       setError("No se pudo guardar. Revisá la conexión y probá de nuevo.");
       return;
@@ -177,6 +190,10 @@ export function PanelNotificaciones({
   }
 
   const ej = ejemplos(prefs.ocultar_montos);
+  const tapados = [
+    prefs.resumen_cobros && !llegaConSilencio(horaResumen, prefs.silencio_desde, prefs.silencio_hasta) && "el resumen de cobros",
+    prefs.proximo_viaje && !llegaConSilencio(horaViaje, prefs.silencio_desde, prefs.silencio_hasta) && "el aviso de los viajes de mañana",
+  ].filter(Boolean);
 
   return (
     <>
@@ -192,20 +209,23 @@ export function PanelNotificaciones({
         <div className="flex flex-col divide-y divide-borde">
           <Interruptor
             titulo="💸 Resumen de cobros"
-            detalle={`A las ${horaResumen}, una vez por día. Solo si hay plata pendiente.`}
+            detalle={`Desde las ${horaResumen}, una vez por día. Solo si hay plata pendiente.`}
             activo={prefs.resumen_cobros}
+            deshabilitado={guardando}
             onCambiar={(v) => cambiar({ resumen_cobros: v })}
           />
           <Interruptor
             titulo="🚛 Mañana sale un viaje"
             detalle={`A las ${horaViaje} del día anterior.`}
             activo={prefs.proximo_viaje}
+            deshabilitado={guardando}
             onCambiar={(v) => cambiar({ proximo_viaje: v })}
           />
           <Interruptor
             titulo="🔒 No mostrar montos"
             detalle="Para que no se vea la plata con el celular bloqueado."
             activo={prefs.ocultar_montos}
+            deshabilitado={guardando}
             onCambiar={(v) => cambiar({ ocultar_montos: v })}
           />
         </div>
@@ -232,6 +252,7 @@ export function PanelNotificaciones({
           <select
             aria-label="Silencio desde"
             value={prefs.silencio_desde}
+            disabled={guardando}
             onChange={(e) => cambiar({ silencio_desde: Number(e.target.value) })}
             className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
           >
@@ -245,6 +266,7 @@ export function PanelNotificaciones({
           <select
             aria-label="Silencio hasta"
             value={prefs.silencio_hasta}
+            disabled={guardando}
             onChange={(e) => cambiar({ silencio_hasta: Number(e.target.value) })}
             className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
           >
@@ -257,6 +279,11 @@ export function PanelNotificaciones({
           .
         </p>
         {prefs.silencio_desde === prefs.silencio_hasta && <p className="mt-2 text-sm text-tinta-3">Con la misma hora en los dos, no hay horario de silencio.</p>}
+        {tapados.length > 0 && (
+          <div className="mt-3">
+            <Aviso tono="advertencia">Con este horario no te llega {tapados.join(" ni ")}.</Aviso>
+          </div>
+        )}
       </Tarjeta>
     </>
   );

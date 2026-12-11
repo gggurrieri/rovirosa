@@ -88,6 +88,21 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
   c.ok(c.sql(`select silencio_desde from public.preferencias_notificacion where user_id = '${DUENO}'`) === "23", "El silencio queda guardado");
   c.ok(c.sql(`select count(*) from public.auditoria where tabla = 'preferencias_notificacion'`) !== "0", "Los cambios quedan en la auditoría");
 
+  // 3b. Sin conexión: el interruptor vuelve atrás y avisa (no queda mostrando algo que no se guardó)
+  await p.context().setOffline(true);
+  await p.getByRole("switch", { name: /Mañana sale un viaje/ }).click();
+  await p.locator("[role=alert]:has-text('No se pudo guardar')").waitFor();
+  c.ok((await activa(p, "Mañana sale un viaje")) === "true", "Sin conexión: el interruptor vuelve a como estaba");
+  await p.context().setOffline(false);
+  c.ok(c.sql(`select proximo_viaje from public.preferencias_notificacion where user_id = '${DUENO}'`) === "t", "…y en la base sigue igual");
+
+  // 3c. Un silencio que tapa la hora del aviso lo advierte
+  await p.getByRole("combobox", { name: "Silencio desde" }).selectOption("18");
+  await p.locator("[role=alert]:has-text('Con este horario no te llega el aviso de los viajes de mañana')").waitFor();
+  c.ok(true, "Avisa que con ese silencio no llega el aviso de los viajes");
+  await p.getByRole("combobox", { name: "Silencio desde" }).selectOption("23");
+  await p.locator("[role=status]:has-text('Guardado')").waitFor();
+
   // 4. «Probar» sin claves en el servidor avisa y no rompe
   await p.getByRole("button", { name: "Mandarme una de prueba" }).click();
   await p.locator("[role=alert]:has-text('todavía no están configuradas')").waitFor();

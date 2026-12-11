@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contenidoPush, ejemplos, endpointPermitido, soportePush, suscripcionVencida, textoProximoViaje, textoResumenCobros } from "./notificaciones";
+import { contenidoPush, ejemplos, enSilencio, llegaConSilencio, endpointPermitido, soportePush, suscripcionVencida, textoProximoViaje, textoResumenCobros } from "./notificaciones";
 
 describe("textoResumenCobros", () => {
   it("arma el resumen con plata, clientes y vencidos", () => {
@@ -82,5 +82,29 @@ describe("varios", () => {
   it("los ejemplos sin montos no tienen plata", () => {
     expect(ejemplos(true).resumen.cuerpo).not.toContain("$");
     expect(ejemplos(false).resumen.cuerpo).toContain("$ 4.600.000");
+  });
+});
+
+describe("casos de QA", () => {
+  it("un origen con coma no rompe la lista de viajes", () => {
+    const v = (numero: number, origen: string) => ({ numero, origen, destino: "Rosario", unidad: null, autos: 1 });
+    expect(textoProximoViaje({ viajes: [v(1, "José C. Paz, Bs. As."), v(2, "Pilar")] }).cuerpo).toBe("#1 José C. Paz, Bs. As. → Rosario y #2 Pilar → Rosario");
+  });
+  it("un saldo de centavos no dice «$ 0»", () => {
+    expect(textoResumenCobros({ clientes: 1, montos: { USD: 49 } }).cuerpo).toBe("Tenés cobros pendientes de 1 cliente");
+    expect(textoResumenCobros({ clientes: 1, montos: { ARS: 49, USD: 10000 } }).cuerpo).toBe("Te deben US$ 100 de 1 cliente");
+  });
+  it("silencio como en la base", () => {
+    expect(enSilencio(23, 22, 8)).toBe(true);
+    expect(enSilencio(7, 22, 8)).toBe(true);
+    expect(enSilencio(8, 22, 8)).toBe(false);
+    expect(enSilencio(12, 5, 5)).toBe(false);
+    expect(enSilencio(13, 12, 14)).toBe(true);
+  });
+  it("avisa si el silencio tapa el aviso todo el día", () => {
+    expect(llegaConSilencio(19, 22, 8)).toBe(true);
+    expect(llegaConSilencio(19, 18, 8)).toBe(false);
+    expect(llegaConSilencio(9, 9, 12)).toBe(true); // llega a las 12
+    expect(llegaConSilencio(9, 0, 0)).toBe(true);
   });
 });
