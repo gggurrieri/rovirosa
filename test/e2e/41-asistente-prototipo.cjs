@@ -246,7 +246,8 @@ const VOZ_FALSA = () => {
   const lateral = pc.getByRole("dialog", { name: "Preguntale a TrakRoad" });
   await lateral.waitFor();
   const caja = await lateral.boundingBox();
-  c.ok(Math.round(caja.width) === 400 && Math.round(caja.x) === 880, `En la computadora es un panel lateral de 400 px (${caja.x}, ${caja.width})`);
+  // Ventana flotante abajo a la derecha, con 24 px de margen (los tamaños se prueban en 49-menu-asistente)
+  c.ok(Math.round(caja.width) === 400 && Math.round(caja.x + caja.width) === 1280 - 24, `En la computadora es una ventana de 400 px abajo a la derecha (${caja.x}, ${caja.width})`);
   c.ok((await pc.evaluate(() => document.activeElement?.id)) === "pregunta-panel", "En la computadora, el foco va al campo");
   await lateral.getByRole("button", { name: "¿Qué viajes salen mañana?" }).click();
   t = await respuesta(lateral);

@@ -37,7 +37,7 @@ export function AvisoVersionNueva() {
 
   if (!nueva) return null;
   return (
-    <div role="status" className="fixed inset-x-0 top-0 z-40 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:left-60">
+    <div role="status" className="fixed inset-x-0 top-0 z-40 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:left-60 lg:menu-cerrado:left-16">
       <button
         type="button"
         onClick={() => window.location.reload()}

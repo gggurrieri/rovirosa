@@ -196,122 +196,126 @@ export function PanelNotificaciones({
     prefs.mantenimiento && !llegaConSilencio(horaResumen, prefs.silencio_desde, prefs.silencio_hasta) && "el de mantenimiento",
   ].filter(Boolean);
 
+  // Desde 1280 px, dos columnas: a la izquierda qué avisar; a la derecha cómo se ven y el silencio.
   return (
-    <>
-      <Dispositivo activos={activos} />
+    <div className="flex flex-col gap-5 min-[1400px]:grid min-[1400px]:grid-cols-2 min-[1400px]:items-start xl:menu-cerrado:grid xl:menu-cerrado:grid-cols-2 xl:menu-cerrado:items-start">
+      <div className="flex flex-col gap-5">
+          <Dispositivo activos={activos} />
 
-      <Tarjeta aria-label="Qué avisar">
-        <div className="flex items-baseline justify-between gap-3">
-          <TituloTarjeta>Qué avisar</TituloTarjeta>
-          <p role="status" className="text-sm font-medium text-exito-fuerte">
-            {guardado ? "Guardado" : ""}
-          </p>
-        </div>
-        <div className="flex flex-col divide-y divide-borde">
-          <Interruptor
-            titulo="💸 Resumen de cobros"
-            detalle={`Desde las ${horaResumen}, una vez por día. Solo si hay plata pendiente.`}
-            activo={prefs.resumen_cobros}
-            deshabilitado={guardando}
-            onCambiar={(v) => cambiar({ resumen_cobros: v })}
-          />
-          <Interruptor
-            titulo="💵 Entró un pago"
-            detalle="Cuando otro usuario registra un cobro."
-            activo={prefs.pagos}
-            deshabilitado={guardando}
-            onCambiar={(v) => cambiar({ pagos: v })}
-          />
-          <Interruptor
-            titulo="✅ Auto entregado"
-            detalle="Cuando el chofer u otro usuario registra una entrega."
-            activo={prefs.entregas}
-            deshabilitado={guardando}
-            onCambiar={(v) => cambiar({ entregas: v })}
-          />
-          <Interruptor
-            titulo="🚛 Mañana sale un viaje"
-            detalle={`A las ${horaViaje} del día anterior, y si después se agrega otro.`}
-            activo={prefs.proximo_viaje}
-            deshabilitado={guardando}
-            onCambiar={(v) => cambiar({ proximo_viaje: v })}
-          />
-          <Interruptor
-            titulo="🔧 Mantenimiento"
-            detalle={`Service, VTV, seguro y otros, cuando se acercan o vencen. Desde las ${horaResumen}.`}
-            activo={prefs.mantenimiento}
-            deshabilitado={guardando}
-            onCambiar={(v) => cambiar({ mantenimiento: v })}
-          />
-          <Interruptor
-            titulo="🔒 No mostrar montos"
-            detalle="Para que no se vea la plata con el celular bloqueado."
-            activo={prefs.ocultar_montos}
-            deshabilitado={guardando}
-            onCambiar={(v) => cambiar({ ocultar_montos: v })}
-          />
-        </div>
-        {error && (
-          <div className="mt-3">
-            <Aviso tono="error">{error}</Aviso>
-          </div>
-        )}
-      </Tarjeta>
+          <Tarjeta aria-label="Qué avisar">
+            <div className="flex items-baseline justify-between gap-3">
+              <TituloTarjeta>Qué avisar</TituloTarjeta>
+              <p role="status" className="text-sm font-medium text-exito-fuerte">
+                {guardado ? "Guardado" : ""}
+              </p>
+            </div>
+            <div className="flex flex-col divide-y divide-borde">
+              <Interruptor
+                titulo="💸 Resumen de cobros"
+                detalle={`Desde las ${horaResumen}, una vez por día. Solo si hay plata pendiente.`}
+                activo={prefs.resumen_cobros}
+                deshabilitado={guardando}
+                onCambiar={(v) => cambiar({ resumen_cobros: v })}
+              />
+              <Interruptor
+                titulo="💵 Entró un pago"
+                detalle="Cuando otro usuario registra un cobro."
+                activo={prefs.pagos}
+                deshabilitado={guardando}
+                onCambiar={(v) => cambiar({ pagos: v })}
+              />
+              <Interruptor
+                titulo="✅ Auto entregado"
+                detalle="Cuando el chofer u otro usuario registra una entrega."
+                activo={prefs.entregas}
+                deshabilitado={guardando}
+                onCambiar={(v) => cambiar({ entregas: v })}
+              />
+              <Interruptor
+                titulo="🚛 Mañana sale un viaje"
+                detalle={`A las ${horaViaje} del día anterior, y si después se agrega otro.`}
+                activo={prefs.proximo_viaje}
+                deshabilitado={guardando}
+                onCambiar={(v) => cambiar({ proximo_viaje: v })}
+              />
+              <Interruptor
+                titulo="🔧 Mantenimiento"
+                detalle={`Service, VTV, seguro y otros, cuando se acercan o vencen. Desde las ${horaResumen}.`}
+                activo={prefs.mantenimiento}
+                deshabilitado={guardando}
+                onCambiar={(v) => cambiar({ mantenimiento: v })}
+              />
+              <Interruptor
+                titulo="🔒 No mostrar montos"
+                detalle="Para que no se vea la plata con el celular bloqueado."
+                activo={prefs.ocultar_montos}
+                deshabilitado={guardando}
+                onCambiar={(v) => cambiar({ ocultar_montos: v })}
+              />
+            </div>
+            {error && (
+              <div className="mt-3">
+                <Aviso tono="error">{error}</Aviso>
+              </div>
+            )}
+          </Tarjeta>
+      </div>
+      <div className="flex flex-col gap-5">
+          <Tarjeta aria-label="Cómo se ven">
+            <TituloTarjeta>Cómo se ven</TituloTarjeta>
+            <div className="flex flex-col gap-2">
+              {prefs.resumen_cobros && <Ejemplo {...ej.resumen} />}
+              {prefs.pagos && <Ejemplo {...ej.pago} />}
+              {prefs.entregas && <Ejemplo {...ej.entrega} />}
+              {prefs.proximo_viaje && <Ejemplo {...ej.viaje} />}
+              {prefs.mantenimiento && <Ejemplo {...ej.mantenimiento} />}
+              {!prefs.resumen_cobros && !prefs.pagos && !prefs.entregas && !prefs.proximo_viaje && !prefs.mantenimiento && (
+                <p className="text-base text-tinta-3">Con todo apagado no te mandamos nada.</p>
+              )}
+            </div>
+          </Tarjeta>
 
-      <Tarjeta aria-label="Cómo se ven">
-        <TituloTarjeta>Cómo se ven</TituloTarjeta>
-        <div className="flex flex-col gap-2">
-          {prefs.resumen_cobros && <Ejemplo {...ej.resumen} />}
-          {prefs.pagos && <Ejemplo {...ej.pago} />}
-          {prefs.entregas && <Ejemplo {...ej.entrega} />}
-          {prefs.proximo_viaje && <Ejemplo {...ej.viaje} />}
-          {prefs.mantenimiento && <Ejemplo {...ej.mantenimiento} />}
-          {!prefs.resumen_cobros && !prefs.pagos && !prefs.entregas && !prefs.proximo_viaje && !prefs.mantenimiento && (
-            <p className="text-base text-tinta-3">Con todo apagado no te mandamos nada.</p>
-          )}
-        </div>
-      </Tarjeta>
-
-      <Tarjeta aria-label="Horario de silencio">
-        <TituloTarjeta>Horario de silencio</TituloTarjeta>
-        <p className="flex flex-wrap items-center gap-2 text-base text-tinta-2">
-          No te mandamos nada desde las
-          <select
-            aria-label="Silencio desde"
-            value={prefs.silencio_desde}
-            disabled={guardando}
-            onChange={(e) => cambiar({ silencio_desde: Number(e.target.value) })}
-            className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
-          >
-            {HORAS.map((h) => (
-              <option key={h} value={h}>
-                {h} h
-              </option>
-            ))}
-          </select>
-          hasta las
-          <select
-            aria-label="Silencio hasta"
-            value={prefs.silencio_hasta}
-            disabled={guardando}
-            onChange={(e) => cambiar({ silencio_hasta: Number(e.target.value) })}
-            className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
-          >
-            {HORAS.map((h) => (
-              <option key={h} value={h}>
-                {h} h
-              </option>
-            ))}
-          </select>
-          .
-        </p>
-        {prefs.silencio_desde === prefs.silencio_hasta && <p className="mt-2 text-sm text-tinta-3">Con la misma hora en los dos, no hay horario de silencio.</p>}
-        {tapados.length > 0 && (
-          <div className="mt-3">
-            <Aviso tono="advertencia">Con este horario no te llega {tapados.join(" ni ")}.</Aviso>
-          </div>
-        )}
-      </Tarjeta>
-    </>
+          <Tarjeta aria-label="Horario de silencio">
+            <TituloTarjeta>Horario de silencio</TituloTarjeta>
+            <p className="flex flex-wrap items-center gap-2 text-base text-tinta-2">
+              No te mandamos nada desde las
+              <select
+                aria-label="Silencio desde"
+                value={prefs.silencio_desde}
+                disabled={guardando}
+                onChange={(e) => cambiar({ silencio_desde: Number(e.target.value) })}
+                className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
+              >
+                {HORAS.map((h) => (
+                  <option key={h} value={h}>
+                    {h} h
+                  </option>
+                ))}
+              </select>
+              hasta las
+              <select
+                aria-label="Silencio hasta"
+                value={prefs.silencio_hasta}
+                disabled={guardando}
+                onChange={(e) => cambiar({ silencio_hasta: Number(e.target.value) })}
+                className="min-h-toque rounded-control border border-borde-campo bg-superficie px-2 text-base text-tinta"
+              >
+                {HORAS.map((h) => (
+                  <option key={h} value={h}>
+                    {h} h
+                  </option>
+                ))}
+              </select>
+              .
+            </p>
+            {prefs.silencio_desde === prefs.silencio_hasta && <p className="mt-2 text-sm text-tinta-3">Con la misma hora en los dos, no hay horario de silencio.</p>}
+            {tapados.length > 0 && (
+              <div className="mt-3">
+                <Aviso tono="advertencia">Con este horario no te llega {tapados.join(" ni ")}.</Aviso>
+              </div>
+            )}
+          </Tarjeta>
+      </div>
+    </div>
   );
 }

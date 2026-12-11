@@ -45,7 +45,8 @@ const FOCO = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]
 /**
  * Ícono (globo con chispa) abajo a la derecha en las pantallas de la app. Lo decide el layout en el servidor:
  * prototipo para soporte; beta para el dueño de una empresa con la beta prendida. Abre el asistente: en el celular un panel desde abajo que tapa la
- * pantalla; en la computadora un panel lateral de 400 px que deja ver la pantalla de atrás.
+ * pantalla; en la computadora una ventana flotante abajo a la derecha (400 × 620 px, se puede agrandar)
+ * que deja ver y usar la pantalla de atrás.
  * La conversación queda en memoria mientras se navega (el panel no se desmonta); se borra al
  * bloquearse la app o al recargar. No se guarda nada.
  */
@@ -56,11 +57,14 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
   // Abierto solo en la pantalla donde se abrió: al navegar (p. ej. "Ver viaje") se cierra solo.
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
   const [vuelta, setVuelta] = useState(0); // cambia al bloquearse: conversación nueva
+  // En la computadora la ventana es chica (no tapa todo el alto); «Agrandar» la lleva casi a pantalla completa en alto.
+  const [grande, setGrande] = useState(false);
   // Al cambiar de pantalla se cierra (y no se reabre al volver a la misma ruta).
   const [rutaPrevia, setRutaPrevia] = useState(ruta);
   if (ruta !== rutaPrevia) {
     setRutaPrevia(ruta);
     setAbiertoEn(null);
+    setGrande(false);
   }
   const abierto = abiertoEn !== null;
   const boton = useRef<HTMLButtonElement>(null);
@@ -88,6 +92,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
     const observador = new MutationObserver(() => {
       if (document.documentElement.dataset.bloqueado === "1") {
         setAbiertoEn(null);
+        setGrande(false);
         setVuelta((v) => v + 1);
         borrarPedidos(); // lo reservado en el prototipo tampoco queda a la vista
       }
@@ -116,6 +121,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
     const foco = document.activeElement;
     if (foco instanceof HTMLElement && panel.current?.contains(foco)) foco.blur();
     setAbiertoEn(null);
+    setGrande(false); // al volver a abrir, arranca chica
     // El ícono vuelve a aparecer al cerrar (en el celular, cuando se cierra el teclado):
     // el foco va ahí apenas está en pantalla.
     requestAnimationFrame(() => boton.current?.focus());
@@ -197,7 +203,9 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
               }
             : undefined
         }
-        className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-0 z-40 flex flex-col rounded-t-2xl bg-superficie shadow-2xl lg:inset-x-auto lg:top-0 lg:right-0 lg:w-[400px] lg:rounded-none lg:border-l lg:border-borde"
+        className={`fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl bg-superficie shadow-2xl lg:inset-x-auto lg:top-auto lg:right-6 lg:bottom-6 lg:rounded-2xl lg:border lg:border-borde ${
+          grande ? "lg:h-[calc(100dvh-3rem)] lg:w-[560px]" : "lg:h-[min(620px,calc(100dvh-3rem))] lg:w-[400px]"
+        }`}
       >
         <div className="flex items-center gap-2 border-b border-borde bg-superficie px-4 py-2 lg:py-3">
           <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tinta text-white">
@@ -213,7 +221,18 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
               <p className="truncate text-sm text-advertencia-fuerte">Prototipo · datos de ejemplo</p>
             )}
           </div>
-          <button type="button" onClick={cerrar} aria-label="Cerrar" className="flex h-11 w-11 items-center justify-center rounded-control text-2xl text-tinta-2 active:bg-fondo">
+          <button
+            type="button"
+            onClick={() => setGrande((g) => !g)}
+            aria-label={grande ? "Achicar ventana" : "Agrandar ventana"}
+            title={grande ? "Achicar" : "Agrandar"}
+            className="hidden h-11 w-11 items-center justify-center rounded-control text-tinta-2 hover:bg-fondo active:bg-fondo lg:flex"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+              <path d={grande ? "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" : "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"} />
+            </svg>
+          </button>
+          <button type="button" onClick={cerrar} aria-label="Cerrar" title="Cerrar" className="flex h-11 w-11 items-center justify-center rounded-control text-2xl text-tinta-2 hover:bg-fondo active:bg-fondo">
             <span aria-hidden="true">×</span>
           </button>
         </div>

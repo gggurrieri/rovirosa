@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { scriptMenu } from "@/lib/menu";
 import { RegistrarApp } from "@/components/RegistrarApp";
 import "./globals.css";
 
@@ -37,6 +38,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             __html: `addEventListener("DOMContentLoaded",function(){document.documentElement.dataset.cargada="1"});addEventListener("touchstart",function(){},{passive:true})`,
           }}
         />
+        {/* Menú lateral abierto o achicado, antes de pintar (sin parpadeo). Va acá y no en el layout de la app:
+            al entrar desde /login la navegación es interna y un script agregado por React no se ejecuta. */}
+        <script dangerouslySetInnerHTML={{ __html: scriptMenu() }} />
         {children}
         <RegistrarApp />
       </body>

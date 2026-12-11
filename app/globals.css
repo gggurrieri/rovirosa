@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Menú de la computadora achicado a la barra de íconos (<html data-menu="cerrado">, ver lib/menu.ts). */
+@custom-variant menu-cerrado (html[data-menu="cerrado"] &);
+
 /*
  * Sistema de diseño de TrakRoad: tokens. Los colores van por ROL (principal, éxito, peligro…),
  * no por tono: así una empresa podría tener su color sin tocar las pantallas.
