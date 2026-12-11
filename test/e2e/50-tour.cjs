@@ -83,6 +83,7 @@ async function dentroDePantalla(page) {
   await pc.screenshot({ path: `${c.CAPTURAS}/50-viajes-1280.png` });
   titulos = await recorrer(pc);
   c.ok(titulos.join("|") === "Cargá un viaje|Encontrá rápido|Tus viajes|Llevalo a Excel", `Viajes (compu): ${titulos.join(" · ")}`);
+  await globo(pc).getByRole("button", { name: "Listo" }).click();
   // El atajo «/» del buscador no se lleva el foco con el tour abierto
   await pc.getByRole("button", { name: "Cómo funciona esta pantalla" }).click();
   await pc.keyboard.press("/");
