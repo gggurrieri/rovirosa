@@ -4,6 +4,12 @@ const c = require("./comun.cjs");
 
 const EMPRESA = "00000000-0000-4000-8000-000000000001";
 const globo = (page) => page.locator("[data-tour-globo]");
+/** Lo guardado para un tour en este dispositivo (la clave termina con el id del usuario). */
+const guardado = (page, prefijo) =>
+  page.evaluate((p) => {
+    const k = Object.keys(localStorage).find((x) => x.startsWith(p + "."));
+    return k ? localStorage.getItem(k) : null;
+  }, prefijo);
 
 /** Recorre el tour abierto con «Siguiente» y devuelve los títulos de los pasos. */
 async function recorrer(page) {
@@ -42,7 +48,7 @@ async function dentroDePantalla(page) {
   c.ok(titulos[0] === "Tu día de un vistazo" && titulos.at(-1) === "Cuando tengas dudas", `Inicio: ${titulos.join(" · ")}`);
   await globo(pc).getByRole("button", { name: "Listo" }).click();
   c.ok(await globo(pc).isHidden(), "«Listo» lo cierra");
-  c.ok((await pc.evaluate(() => localStorage.getItem("trakroad.tour.inicio.computadora"))) !== null, "Queda visto en esta computadora");
+  c.ok((await guardado(pc, "trakroad.tour.inicio.computadora")) !== null, "Queda visto en esta computadora");
   await pc.reload();
   await c.texto(pc);
   await pc.waitForTimeout(1200);
@@ -61,6 +67,15 @@ async function dentroDePantalla(page) {
   c.ok(await globo(pc).isHidden(), "Esc lo cierra");
   c.ok((await pc.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Cómo funciona esta pantalla", "El foco vuelve al «?»");
 
+  // Clic en lo oscuro: el foco sigue en el globo, Esc cierra y lo de atrás queda inactivo
+  await pc.getByRole("button", { name: "Cómo funciona esta pantalla" }).click();
+  await pc.mouse.click(5, 700);
+  c.ok(await globo(pc).evaluate((g) => g.contains(document.activeElement)), "Clic afuera: el foco sigue en el globo");
+  c.ok(await pc.evaluate(() => document.querySelector("main")?.closest("[inert]") !== null), "Lo de atrás queda inactivo (inert)");
+  await pc.keyboard.press("Escape");
+  c.ok(await globo(pc).isHidden(), "Después del clic afuera, Esc igual cierra");
+  c.ok(await pc.evaluate(() => document.querySelectorAll("[inert]").length === 0), "Al cerrar, la pantalla vuelve a responder");
+
   // 2. Viajes en la computadora: incluye Excel
   await pc.goto(`${c.APP}/viajes`);
   await c.texto(pc);
@@ -68,13 +83,18 @@ async function dentroDePantalla(page) {
   await pc.screenshot({ path: `${c.CAPTURAS}/50-viajes-1280.png` });
   titulos = await recorrer(pc);
   c.ok(titulos.join("|") === "Cargá un viaje|Encontrá rápido|Tus viajes|Llevalo a Excel", `Viajes (compu): ${titulos.join(" · ")}`);
-  await globo(pc).getByRole("button", { name: "Saltar" }).click().catch(() => globo(pc).getByRole("button", { name: "Listo" }).click());
+  // El atajo «/» del buscador no se lleva el foco con el tour abierto
+  await pc.getByRole("button", { name: "Cómo funciona esta pantalla" }).click();
+  await pc.keyboard.press("/");
+  c.ok(await globo(pc).evaluate((g) => g.contains(document.activeElement)), "«/» no saca el foco del tour");
+  await globo(pc).getByRole("button", { name: "Saltar" }).click();
   c.ok(await globo(pc).isHidden(), "Se cierra");
 
   // 3. Celular: Cobros con «Recordar», el globo no se sale y no tapa la barra de abajo de forma rara
   const cel = await c.nuevaPagina(navegador, { ancho: 375, tour: true });
   await c.entrar(cel, "dueno@demo.com");
-  await cel.evaluate(() => localStorage.setItem("trakroad.tour.inicio.celular", "x"));
+  // Inicio ya visto (un valor de la versión anterior cuenta como todo visto)
+  await cel.evaluate(() => localStorage.setItem("trakroad.tour.inicio.celular.aaaaaaaa-0000-4000-8000-000000000001", "x"));
   await cel.goto(`${c.APP}/cobros`);
   await c.texto(cel);
   await globo(cel).waitFor({ timeout: 5000 });
@@ -85,8 +105,8 @@ async function dentroDePantalla(page) {
   c.ok(await dentroDePantalla(cel), "Paso 2 también entra en la pantalla");
   await cel.screenshot({ path: `${c.CAPTURAS}/50-cobros-375-paso2.png` });
   await globo(cel).getByRole("button", { name: "Saltar" }).click();
-  c.ok((await cel.evaluate(() => localStorage.getItem("trakroad.tour.cobros.celular"))) !== null, "«Saltar» también lo da por visto");
-  c.ok((await cel.evaluate(() => localStorage.getItem("trakroad.tour.cobros.computadora"))) === null, "Lo del celular no cuenta para la computadora");
+  c.ok((await guardado(cel, "trakroad.tour.cobros.celular")) !== null, "«Saltar» también lo da por visto");
+  c.ok((await guardado(cel, "trakroad.tour.cobros.computadora")) === null, "Lo del celular no cuenta para la computadora");
 
   // Viajes en el celular: sin el paso de Excel (no está en pantalla)
   await cel.goto(`${c.APP}/viajes`);
@@ -94,6 +114,16 @@ async function dentroDePantalla(page) {
   await globo(cel).waitFor({ timeout: 5000 });
   titulos = await recorrer(cel);
   c.ok(!titulos.includes("Llevalo a Excel") && titulos.length === 3, `Viajes (celular) sin Excel: ${titulos.join(" · ")}`);
+  await globo(cel).getByRole("button", { name: "Listo" }).click();
+  // Un paso que aparece después (p. ej. la lista, con la cuenta recién empezada) se ofrece solo
+  await cel.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.startsWith("trakroad.tour.viajes.celular."));
+    localStorage.setItem(k, JSON.stringify(["Cargá un viaje", "Encontrá rápido"]));
+  });
+  await cel.reload();
+  await c.texto(cel);
+  await globo(cel).waitFor({ timeout: 5000 });
+  c.ok((await globo(cel).innerText()).includes("Paso 1 de 1") && (await globo(cel).locator("#tour-titulo").innerText()) === "Tus viajes", "Solo ofrece el paso nuevo");
   await globo(cel).getByRole("button", { name: "Listo" }).click();
 
   // 4. Detalle de un viaje en curso, en el celular
@@ -107,12 +137,11 @@ async function dentroDePantalla(page) {
   // Cambiar de pantalla a la mitad: no queda visto
   await cel.goto(`${c.APP}/viajes/${viaje}`);
   await c.texto(cel);
-  await cel.evaluate(() => localStorage.removeItem("trakroad.tour.viaje.celular"));
+  await cel.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("trakroad.tour.viaje.celular.")).forEach((k) => localStorage.removeItem(k)));
   await cel.reload();
   await globo(cel).waitFor({ timeout: 5000 });
-  await cel.getByRole("link", { name: "← Viajes" }).click({ force: true }).catch(() => {});
   await cel.goto(`${c.APP}/cobros`);
-  c.ok((await cel.evaluate(() => localStorage.getItem("trakroad.tour.viaje.celular"))) === null, "Si se va a la mitad, queda sin ver");
+  c.ok((await guardado(cel, "trakroad.tour.viaje.celular")) === null, "Si se va a la mitad, queda sin ver");
   c.ok(await c.sinScrollHorizontal(cel), "Sin scroll horizontal a 375");
 
   // 5. Apagado desde el backoffice: ni «?» ni tour

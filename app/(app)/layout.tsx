@@ -72,7 +72,7 @@ export default async function LayoutAutenticado({
                 <OfertaNotificaciones userId={userId} conOfertaLlave={autenticadoHace !== null && autenticadoHace <= 900} esDueno={perfil?.rol === "dueno"} />
               )}
               <AvisosSoporte avisos={avisos} />
-              <ProveedorTour activo={activas.has("tour")}>{children}</ProveedorTour>
+              <ProveedorTour activo={activas.has("tour")} usuario={userId}>{children}</ProveedorTour>
             </>
           ) : (
             <SinAcceso

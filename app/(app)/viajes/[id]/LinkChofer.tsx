@@ -20,7 +20,7 @@ export function LinkChofer({ viajeId, hayLink }: { viajeId: string; hayLink: boo
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1">
+      <div data-tour="link-chofer" className="flex items-center gap-1">
         <form action={pedir} className="flex-1">
           <input type="hidden" name="viaje_id" value={viajeId} />
           <button

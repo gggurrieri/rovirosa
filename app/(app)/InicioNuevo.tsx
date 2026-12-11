@@ -82,7 +82,7 @@ export function InicioNuevo({
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-x-8 lg:gap-y-6">
       <header className="flex flex-col gap-4 lg:col-span-2">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 break-words">
           <h1 className="text-2xl font-bold text-balance">
             {saludo(horaEnArgentina())}
             {pila && `, ${pila}`}

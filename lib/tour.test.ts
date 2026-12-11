@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claveTour, textoPaso, TOURS, ubicarTarjeta } from "./tour";
+import { claveTour, pasosNuevos, pasosVistos, textoPaso, TOURS, ubicarTarjeta } from "./tour";
 
 describe("tour", () => {
   it("cada pantalla tiene de 3 a 5 pasos, con títulos cortos y textos de una o dos líneas", () => {
@@ -52,5 +52,23 @@ describe("tour", () => {
     it("en un celular angosto, la tarjeta usa el ancho con margen", () => {
       expect(ubicarTarjeta({ top: 100, bottom: 200, left: 16 }, { ancho: 351, alto: 180 }, { ancho: 375, alto: 667 }).left).toBe(12);
     });
+  });
+});
+
+describe("pasos ya vistos", () => {
+  it("lee la lista guardada y trata lo viejo como todo visto", () => {
+    expect(pasosVistos(null)).toEqual(new Set());
+    expect(pasosVistos('["Tus viajes"]')).toEqual(new Set(["Tus viajes"]));
+    expect(pasosVistos("2026-12-11T10:00:00.000Z")).toBe("todos");
+    expect(pasosVistos("{}")).toBe("todos");
+  });
+  it("ofrece solo lo nuevo en pantalla", () => {
+    const enPantalla = [{ titulo: "Cargá un viaje" }, { titulo: "Tus viajes" }];
+    expect(pasosNuevos(enPantalla, new Set(["Cargá un viaje"]))).toEqual([{ titulo: "Tus viajes" }]);
+    expect(pasosNuevos(enPantalla, "todos")).toEqual([]);
+    expect(pasosNuevos(enPantalla, new Set())).toHaveLength(2);
+  });
+  it("la clave separa a cada persona", () => {
+    expect(claveTour("cobros", false, "u1")).toBe("trakroad.tour.cobros.celular.u1");
   });
 });

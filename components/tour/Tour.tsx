@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ANCHO_COMPUTADORA, claveTour, type IdTour, type PasoTour, textoPaso, TOURS, ubicarTarjeta } from "@/lib/tour";
+import { createPortal } from "react-dom";
+import { ANCHO_COMPUTADORA, claveTour, type IdTour, type PasoTour, pasosNuevos, pasosVistos, textoPaso, TOURS, ubicarTarjeta } from "@/lib/tour";
 
 /** Si la empresa tiene el tour prendido (funcionalidad «tour» del backoffice). Lo pone el layout. */
-const TourActivo = createContext(false);
+const TourActivo = createContext<{ activo: boolean; usuario: string }>({ activo: false, usuario: "" });
 
-export function ProveedorTour({ activo, children }: { activo: boolean; children: React.ReactNode }) {
-  return <TourActivo.Provider value={activo}>{children}</TourActivo.Provider>;
+export function ProveedorTour({ activo, usuario, children }: { activo: boolean; usuario: string; children: React.ReactNode }) {
+  return <TourActivo.Provider value={{ activo, usuario }}>{children}</TourActivo.Provider>;
 }
 
 const esComputadora = () => window.matchMedia(`(min-width: ${ANCHO_COMPUTADORA}px)`).matches;
@@ -19,7 +20,13 @@ function visible(el: Element) {
 /** Lo primero visible que coincide (en la compu y en el celular hay versiones distintas de algunas partes). */
 const buscar = (selector: string) => [...document.querySelectorAll(selector)].find(visible) ?? null;
 
-type Paso = { paso: PasoTour; el: Element; texto: string };
+type Paso = { paso: PasoTour; el: Element; texto: string; titulo: string };
+
+/** Alguien está escribiendo: el tour no le saca el foco ni le cierra el teclado del celular. */
+function escribiendo() {
+  const a = document.activeElement as HTMLElement | null;
+  return !!a && (a.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(a.tagName));
+}
 
 /**
  * El «?» de la pantalla y su tour. Arranca solo la primera vez en este dispositivo (salvo `auto={false}`:
@@ -27,51 +34,80 @@ type Paso = { paso: PasoTour; el: Element; texto: string };
  * la mitad, queda sin ver y vuelve a aparecer la próxima vez. Con la empresa sin tour, no muestra nada.
  */
 export function Tour({ id, auto = true }: { id: IdTour; auto?: boolean }) {
-  const activo = useContext(TourActivo);
+  const { activo, usuario } = useContext(TourActivo);
   const [pasos, setPasos] = useState<Paso[] | null>(null);
   const [i, setI] = useState(0);
   const ayuda = useRef<HTMLButtonElement>(null);
+  // Celular o compu se decide al abrir: si se rota a mitad del tour, se guarda en el que se vio.
+  const clave = useRef("");
+  const devolverFoco = useRef(false);
 
-  const empezar = useCallback(() => {
-    const lista: Paso[] = [];
-    for (const paso of TOURS[id] as PasoTour[]) {
-      const el = buscar(paso.selector);
-      if (el) lista.push({ paso, el, texto: textoPaso(paso, Boolean(paso.extra && buscar(paso.extra.selector))) });
+  const leerVistos = (k: string) => {
+    try {
+      return pasosVistos(localStorage.getItem(k));
+    } catch {
+      return null; // sin almacenamiento
     }
-    if (lista.length === 0) return;
-    setI(0);
-    setPasos(lista);
-  }, [id]);
+  };
+
+  /** Arma los pasos que están en pantalla; `soloNuevos` deja los que esta persona todavía no vio. */
+  const empezar = useCallback(
+    (soloNuevos = false) => {
+      if (buscar("#panel-asistente")) return; // el asistente taparía lo señalado
+      clave.current = claveTour(id, esComputadora(), usuario);
+      let lista: Paso[] = [];
+      for (const paso of TOURS[id] as PasoTour[]) {
+        const el = buscar(paso.selector);
+        if (el) lista.push({ paso, el, titulo: paso.titulo, texto: textoPaso(paso, Boolean(paso.extra && buscar(paso.extra.selector))) });
+      }
+      if (soloNuevos) {
+        const vistos = leerVistos(clave.current);
+        lista = vistos === null ? [] : pasosNuevos(lista, vistos); // sin almacenamiento aparecería siempre: solo con «?»
+      }
+      // Inicio reordena sus bloques en el celular: los pasos siguen el orden en que se ven, y «?» al final.
+      if (id === "inicio") {
+        const arriba = (p: Paso) => (p.paso.selector === "[data-tour-ayuda]" ? Infinity : p.el.getBoundingClientRect().top);
+        lista.sort((a, b) => arriba(a) - arriba(b));
+      }
+      if (lista.length === 0) return;
+      setI(0);
+      setPasos(lista);
+    },
+    [id, usuario],
+  );
 
   const cerrar = useCallback(
     (visto: boolean) => {
-      if (visto) {
+      if (visto && pasos) {
+        const antes = leerVistos(clave.current);
+        const todos = antes === "todos" ? (TOURS[id] as PasoTour[]).map((p) => p.titulo) : [...(antes ?? [])];
+        const vistos = [...new Set([...todos, ...pasos.map((p) => p.titulo)])];
         try {
-          localStorage.setItem(claveTour(id, esComputadora()), new Date().toISOString());
+          localStorage.setItem(clave.current, JSON.stringify(vistos));
         } catch {
-          // Sin almacenamiento: se cierra igual (y no arranca solo, ver abajo)
+          // Sin almacenamiento: se cierra igual
         }
       }
+      devolverFoco.current = true;
       setPasos(null);
-      if (ayuda.current && visible(ayuda.current)) ayuda.current.focus();
     },
-    [id],
+    [id, pasos],
   );
 
-  // La primera vez en este dispositivo arranca solo, cuando la pantalla ya se acomodó.
+  // Al cerrar, el foco vuelve a «?» (después de que la pantalla deja de estar inactiva).
+  useEffect(() => {
+    if (pasos || !devolverFoco.current) return;
+    devolverFoco.current = false;
+    if (ayuda.current && visible(ayuda.current)) ayuda.current.focus();
+  }, [pasos]);
+
+  // Arranca solo con los pasos que esta persona todavía no vio, cuando la pantalla ya se acomodó.
   useEffect(() => {
     if (!activo || !auto) return;
-    let visto: string | null;
-    try {
-      visto = localStorage.getItem(claveTour(id, esComputadora()));
-    } catch {
-      return; // sin almacenamiento aparecería en cada visita: solo con «?»
-    }
-    if (visto) return;
     const t = setTimeout(() => {
       if (document.documentElement.dataset.bloqueado === "1") return;
-      if (buscar("#panel-asistente") || buscar("[role='dialog'][aria-modal='true']")) return; // no se encima con otra ventana
-      empezar();
+      if (buscar("[role='dialog'][aria-modal='true']") || escribiendo()) return; // no se encima con otra ventana
+      empezar(true);
     }, 700);
     return () => clearTimeout(t);
   }, [activo, auto, id, empezar]);
@@ -93,7 +129,7 @@ export function Tour({ id, auto = true }: { id: IdTour; auto?: boolean }) {
         ref={ayuda}
         type="button"
         data-tour-ayuda
-        onClick={empezar}
+        onClick={() => empezar()}
         aria-label="Cómo funciona esta pantalla"
         title="Cómo funciona esta pantalla"
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-borde-campo bg-superficie text-lg font-bold text-primario hover:bg-fondo active:bg-fondo"
@@ -134,6 +170,7 @@ function Globo({
 }) {
   const tarjeta = useRef<HTMLDivElement>(null);
   const principal = useRef<HTMLButtonElement>(null);
+  const capa = useRef<HTMLDivElement>(null);
   const [caja, setCaja] = useState<Caja | null>(null);
   const [lugar, setLugar] = useState<{ top: number; left: number } | null>(null);
 
@@ -176,25 +213,41 @@ function Globo({
     principal.current?.focus({ preventScroll: true });
   }, []);
 
-  function teclado(e: React.KeyboardEvent) {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      cerrar(true);
-    } else if (e.key === "Tab" && tarjeta.current) {
-      // El foco no se escapa de la tarjeta mientras está abierta
-      const botones = [...tarjeta.current.querySelectorAll<HTMLButtonElement>("button")];
-      const actual = botones.indexOf(document.activeElement as HTMLButtonElement);
-      const proximo = e.shiftKey ? (actual <= 0 ? botones.length - 1 : actual - 1) : actual === botones.length - 1 ? 0 : actual + 1;
-      e.preventDefault();
-      botones[proximo]?.focus();
+  // Lo de atrás queda inactivo (inert): ni el teclado, ni los atajos, ni el lector de pantalla llegan.
+  useEffect(() => {
+    const raiz = capa.current;
+    if (!raiz) return;
+    const apagados = [...document.body.children].filter((el) => el !== raiz && !el.hasAttribute("inert"));
+    apagados.forEach((el) => el.setAttribute("inert", ""));
+    return () => apagados.forEach((el) => el.removeAttribute("inert"));
+  }, []);
+
+  // Teclas escuchadas en todo el documento: Esc cierra y Tab no sale de la tarjeta, esté donde esté el foco.
+  useEffect(() => {
+    function teclado(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        cerrar(true);
+      } else if (e.key === "Tab" && tarjeta.current) {
+        const botones = [...tarjeta.current.querySelectorAll<HTMLButtonElement>("button")];
+        const actual = botones.indexOf(document.activeElement as HTMLButtonElement);
+        const proximo = e.shiftKey ? (actual <= 0 ? botones.length - 1 : actual - 1) : actual === botones.length - 1 ? 0 : actual + 1;
+        e.preventDefault();
+        botones[proximo]?.focus();
+      } else if (!tarjeta.current?.contains(document.activeElement)) {
+        e.stopPropagation(); // atajos de la pantalla (p. ej. «/» en Viajes) quedan quietos
+      }
     }
-  }
+    document.addEventListener("keydown", teclado, true);
+    return () => document.removeEventListener("keydown", teclado, true);
+  }, [cerrar]);
 
   const ancho = "w-[min(22rem,calc(100vw-1.5rem))]";
-  return (
-    <div className="fixed inset-0 z-[60]" onKeyDown={teclado}>
+  return createPortal(
+    <div ref={capa} className="fixed inset-0 z-[60]">
       {/* Tapa la pantalla (no se toca nada de atrás) y deja «el agujero» sobre lo señalado */}
-      <div aria-hidden="true" className="absolute inset-0" />
+      <div aria-hidden="true" className="absolute inset-0" onMouseDown={(e) => e.preventDefault()} onClick={() => principal.current?.focus()} />
       {caja && (
         <div
           aria-hidden="true"
@@ -248,6 +301,7 @@ function Globo({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

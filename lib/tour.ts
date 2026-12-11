@@ -24,7 +24,7 @@ export const TOURS = {
     {
       selector: "#atencion",
       titulo: "Lo que no puede esperar",
-      texto: "Viajes que no salieron, clientes para reclamar por WhatsApp y a quién llamar. Si no aparece nada, está todo al día.",
+      texto: "Viajes que no salieron, cobros para reclamar y a quién llamar. Si no aparece nada, está todo al día.",
     },
     {
       selector: "section[aria-label='Plata']",
@@ -34,12 +34,12 @@ export const TOURS = {
     {
       selector: "section[aria-label='Resultados del mes']",
       titulo: "Cómo viene el mes",
-      texto: "Facturado, cobrado y la plata vieja que se recuperó. Con las flechas mirás otros meses.",
+      texto: "Lo facturado, lo cobrado y la plata vieja que se recuperó en el mes. Con las flechas mirás otros meses.",
     },
     {
       selector: "[data-tour-ayuda]",
       titulo: "Cuando tengas dudas",
-      texto: "Tocá «?» arriba de cada pantalla y te la explicamos de nuevo.",
+      texto: "Donde veas «?», tocalo y te explicamos esa pantalla de nuevo.",
     },
   ],
   viajes: [
@@ -68,27 +68,27 @@ export const TOURS = {
     {
       selector: "[data-tour='estado']",
       titulo: "En qué está",
-      texto: "Programado → En retiro → En viaje → Entregado → Cerrado.",
+      texto: "Programado → En retiro → En viaje → Entregado → Cerrado. Si cambia la fecha queda Reprogramado, y si no se hace, Cancelado.",
     },
     {
       selector: "section[aria-label='Acción principal']",
       titulo: "El próximo paso",
-      texto: "Deslizá para avisar que empezó el viaje o para marcar la entrega. Un gesto y listo.",
+      texto: "Acá está lo que sigue según el estado: empezar el viaje, entregar los autos o cerrarlo.",
     },
     {
-      selector: "section[aria-label='Entregas con firma']",
+      selector: "[data-tour='link-chofer']",
       titulo: "El link del chofer",
-      texto: "Mandáselo por WhatsApp: el chofer saca las fotos, entrega con firma y carga los gastos. No necesita usuario y no ve precios.",
+      texto: "Armalo y mandáselo por WhatsApp: el chofer completa lo suyo desde el celular, sin usuario y sin ver precios.",
     },
     {
       selector: "[data-tour='autos']",
       titulo: "Cada auto, su cobro",
-      texto: "Precio, cobrado y saldo por auto, aunque sean de clientes distintos. Desde acá registrás el pago.",
+      texto: "Precio, cobrado y saldo por auto, aunque sean de clientes distintos. Si falta cobrar, desde acá registrás el pago.",
     },
     {
       selector: "section[aria-label='Más acciones del viaje']",
       titulo: "Si algo cambia",
-      texto: "Editá el viaje: cada cambio queda en el historial con quién, qué y cuándo.",
+      texto: "Editá el viaje sin miedo: cada cambio queda registrado con quién, qué y cuándo.",
     },
   ],
   cobros: [
@@ -116,8 +116,33 @@ export type IdTour = keyof typeof TOURS;
 /** A partir de este ancho el tour es el de la computadora (el mismo corte que el menú lateral). */
 export const ANCHO_COMPUTADORA = 1024;
 
-/** Qué tours ya vio esta persona, en este dispositivo: el del celular y el de la compu son distintos. */
-export const claveTour = (id: IdTour, computadora: boolean) => `trakroad.tour.${id}.${computadora ? "computadora" : "celular"}`;
+/**
+ * Qué pasos de un tour ya vio esta persona en este dispositivo (el del celular y el de la compu son
+ * distintos). Con el usuario en la clave, en una compu compartida cada uno ve el suyo.
+ */
+export const claveTour = (id: IdTour, computadora: boolean, usuario = "") =>
+  `trakroad.tour.${id}.${computadora ? "computadora" : "celular"}${usuario ? `.${usuario}` : ""}`;
+
+/** Lo guardado → títulos vistos. Un valor que no es una lista (versión vieja) cuenta como «todo visto». */
+export function pasosVistos(guardado: string | null): Set<string> | "todos" {
+  if (!guardado) return new Set();
+  try {
+    const v: unknown = JSON.parse(guardado);
+    if (Array.isArray(v)) return new Set(v.filter((x): x is string => typeof x === "string"));
+  } catch {
+    // no es JSON
+  }
+  return "todos";
+}
+
+/**
+ * Qué pasos ofrecer solos al entrar: los que están en pantalla y todavía no se vieron. Así, quien
+ * entró con la cuenta vacía ve después «Tus viajes» o «Recordar» cuando aparecen.
+ */
+export function pasosNuevos<T extends { titulo: string }>(enPantalla: T[], vistos: Set<string> | "todos"): T[] {
+  if (vistos === "todos") return [];
+  return enPantalla.filter((p) => !vistos.has(p.titulo));
+}
 
 /** El texto del paso, con la frase extra solo si su parte está en pantalla. */
 export const textoPaso = (paso: PasoTour, conExtra: boolean) => (paso.extra && conExtra ? `${paso.texto} ${paso.extra.texto}` : paso.texto);
