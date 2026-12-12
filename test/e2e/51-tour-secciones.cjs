@@ -39,6 +39,10 @@ async function recorrer(page) {
 
 (async () => {
   const navegador = await c.abrirNavegador();
+  // Un gasto de hoy, así Gastos muestra la lista (y su paso del tour)
+  c.sql(`insert into public.gastos (id, empresa_id, viaje_id, unidad_id, tipo, fecha, monto_centavos, registrado_por)
+         select gen_random_uuid(), v.empresa_id, v.id, v.unidad_id, 'peaje', (now() at time zone 'America/Argentina/Buenos_Aires')::date, 450000, 'aaaaaaaa-0000-4000-8000-000000000001'
+         from public.viajes v where v.empresa_id = '00000000-0000-4000-8000-000000000001' and v.unidad_id is not null order by v.numero desc limit 1`);
   for (const ancho of [1280, 375]) {
     const page = await c.nuevaPagina(navegador, { ancho, tour: true });
     await c.entrar(page, "dueno@demo.com");
@@ -59,6 +63,7 @@ async function recorrer(page) {
       await page.screenshot({ path: `${c.CAPTURAS}/51${ruta.replaceAll("/", "-")}-${ancho}.png` });
       const { titulos, todoAdentro } = await recorrer(page);
       c.ok(titulos.length >= 2 && (!primero || titulos[0] === primero), `${ruta} (${ancho}): ${titulos.join(" · ")}`);
+      if (ruta === "/gastos") c.ok(titulos.includes("Revisá cada gasto"), `Gastos (${ancho}): explica la lista de gastos`);
       c.ok(todoAdentro, `${ruta} (${ancho}): cada paso entra en la pantalla y señala algo visible`);
       c.ok(await globo(page).isHidden(), `${ruta} (${ancho}): «Listo» lo cierra`);
       c.ok(await c.sinScrollHorizontal(page), `${ruta} (${ancho}): sin scroll horizontal`);

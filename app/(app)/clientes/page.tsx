@@ -34,7 +34,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
         <h1 className="text-2xl font-bold">
           Clientes <span className="text-base font-normal text-slate-600">({clientes.length})</span>
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <Boton href="/clientes/nuevo" tamano="compacto">
             + Nuevo cliente
           </Boton>

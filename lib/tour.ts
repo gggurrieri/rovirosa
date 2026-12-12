@@ -179,12 +179,12 @@ export const TOURS = {
     {
       selector: "[data-tour='unidades-mantenimiento']",
       titulo: "Cada unidad",
-      texto: "Sus km, lo próximo que le toca y lo gastado en el año. Los km salen solos de los tickets de combustible y de los viajes.",
+      texto: "Sus km, lo próximo que le toca y lo gastado en el año.",
     },
     {
       selector: "[data-tour='aviso-mantenimiento']",
       titulo: "Los avisos",
-      texto: "Cuando algo vence o está por vencer, aparece acá y en Inicio.",
+      texto: "Cuando algo vence o está por vencer, aparece acá. Al dueño también le avisa en Inicio.",
     },
     {
       selector: "[data-tour='unidades-mantenimiento'] a",
@@ -209,29 +209,29 @@ export const TOURS = {
       texto: "Los 5 clientes que más deben. Tocá uno para registrar su pago.",
     },
     {
-      selector: "section[aria-label='Ganancia'] > div:first-child",
+      selector: "section[aria-label='Ganancia por mes']",
       titulo: "Ganancia real",
-      texto: "Lo que dejó cada mes después de gastos, chofer, mantenimiento y costos fijos.",
+      texto: "Lo que dejó cada mes después de gastos, chofer, mantenimiento y costos fijos. En rojo, los meses con pérdida.",
     },
   ],
   configuracion: [
     {
-      selector: "main a[href='/configuracion/tarifas']",
+      selector: "main li > a[href='/configuracion/tarifas']",
       titulo: "Tarifas",
       texto: "El precio de cada ruta, para no escribirlo en cada viaje. Se pueden importar desde Excel.",
     },
     {
-      selector: "main a[href='/configuracion/unidades']",
+      selector: "main li > a[href='/configuracion/unidades']",
       titulo: "Unidades y choferes",
-      texto: "Los camiones, la camioneta y quién maneja. Lo que dejás de usar se desactiva, no se borra.",
+      texto: "Los camiones y la camioneta; abajo, los choferes. Lo que dejás de usar se desactiva, no se borra.",
     },
     {
-      selector: "main a[href='/configuracion/empresa']",
+      selector: "main li > a[href='/configuracion/empresa']",
       titulo: "Tu empresa",
       texto: "Los datos de la empresa y a los cuántos días un cobro pasa a vencido.",
     },
     {
-      selector: "main a[href='/mas/datos-cobro']",
+      selector: "main li > a[href='/mas/datos-cobro']",
       titulo: "Datos para cobrar",
       texto: "El alias y el CBU que van en los recordatorios por WhatsApp.",
     },
@@ -243,22 +243,22 @@ export const TOURS = {
       texto: "Con qué usuario entraste y con qué rol.",
     },
     {
-      selector: "main a[href='/mas/seguridad']",
+      selector: "main li > a[href='/mas/seguridad']",
       titulo: "Entrá con Face ID",
       texto: "Sin contraseña, y elegí cuándo se bloquea la app si no la usás.",
     },
     {
-      selector: "main a[href='/mas/notificaciones']",
+      selector: "main li > a[href='/mas/notificaciones']",
       titulo: "Avisos al celular",
       texto: "Elegí qué avisos te llegan: cobros vencidos, viajes que salen y más.",
     },
     {
-      selector: "main a[href='/mas/usuarios']",
+      selector: "main li > a[href='/mas/usuarios']",
       titulo: "Tu equipo",
       texto: "Invitá a la oficina o desactivá un usuario. Nada se borra.",
     },
     {
-      selector: "main a[href='/mas/exportar']",
+      selector: "main li > a[href='/mas/exportar']",
       titulo: "Tus datos son tuyos",
       texto: "Bajá todo en planillas de Excel cuando quieras.",
     },
