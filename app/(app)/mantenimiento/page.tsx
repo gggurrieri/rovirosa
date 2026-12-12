@@ -6,6 +6,7 @@ import { Chip, EncabezadoPagina } from "@/components/ui";
 import { datosMantenimiento } from "@/lib/datos-mantenimiento";
 import { formatearPlata, hoyEnArgentina } from "@/lib/formato";
 import { cuandoToca, estadoControl, kmActual, NOMBRE_ESTADO } from "@/lib/mantenimiento";
+import { Tour } from "@/components/tour/Tour";
 
 export const metadata: Metadata = { title: "Mantenimiento · TrakRoad" };
 
@@ -30,12 +31,12 @@ export default async function Mantenimiento() {
 
   return (
     <div className="flex flex-col gap-4">
-      <EncabezadoPagina titulo="Mantenimiento" />
+      <EncabezadoPagina titulo="Mantenimiento" acciones={<Tour id="mantenimiento" />} />
       <p className="max-w-3xl text-base text-tinta-2">Service, vencimientos y reparaciones de cada unidad. Los km salen solos de los tickets de combustible y de los viajes.</p>
       {unidades.length === 0 ? (
         <p className="rounded-tarjeta bg-superficie p-4 text-base text-tinta-3 shadow-tarjeta">No hay unidades activas.</p>
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul data-tour="unidades-mantenimiento" className="grid gap-3 lg:grid-cols-2">
           {unidades.map(({ u, km, controles, gastado }) => {
             const urgente = controles[0];
             const avisos = controles.filter((x) => x.e.estado === "vencido" || x.e.estado === "proximo").length;
@@ -47,7 +48,11 @@ export default async function Mantenimiento() {
                 >
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-lg font-semibold break-words">{u.nombre}</span>
-                    {urgente && avisos > 0 && <Chip tono={TONO_ESTADO[urgente.e.estado]}>{avisos === 1 ? `1 aviso` : `${avisos} avisos`}</Chip>}
+                    {urgente && avisos > 0 && (
+                      <span data-tour="aviso-mantenimiento">
+                        <Chip tono={TONO_ESTADO[urgente.e.estado]}>{avisos === 1 ? `1 aviso` : `${avisos} avisos`}</Chip>
+                      </span>
+                    )}
                   </span>
                   <span className="text-base text-tinta-2 tabular-nums">{km ? `${new Intl.NumberFormat("es-AR").format(km.km)} km` : "Km sin datos"}</span>
                   {urgente ? (

@@ -4,6 +4,7 @@ import { GrupoMenu, ItemMenu } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
 import { misFunciones } from "@/lib/datos-funciones";
 import { obtenerChoferesConfig, obtenerEmpresaConfig, obtenerTarifasConfig, obtenerUnidadesConfig } from "@/lib/datos-configuracion";
+import { Tour } from "@/components/tour/Tour";
 
 export const metadata: Metadata = { title: "Configuración · TrakRoad" };
 
@@ -19,9 +20,12 @@ export default async function Configuracion() {
   ]);
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
-      <div className="lg:col-span-2">
-        <h1 className="text-2xl font-bold">Configuración</h1>
-        <p className="mt-1 text-base text-tinta-3">Los datos de tu empresa: lo que usan los viajes, los cobros y las alertas.</p>
+      <div className="flex items-start justify-between gap-3 lg:col-span-2">
+        <div>
+          <h1 className="text-2xl font-bold">Configuración</h1>
+          <p className="mt-1 text-base text-tinta-3">Los datos de tu empresa: lo que usan los viajes, los cobros y las alertas.</p>
+        </div>
+        <Tour id="configuracion" />
       </div>
       <GrupoMenu titulo="Viajes">
         <ItemMenu href="/configuracion/tarifas" icono="💲" titulo="Tarifas" detalle={`${tarifas.filter((t) => t.activa).length} rutas activas · importar desde Excel`} />

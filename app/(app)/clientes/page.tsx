@@ -7,6 +7,7 @@ import { obtenerClientesResumen } from "@/lib/datos-clientes";
 import { formatearFecha } from "@/lib/formato";
 import { haceCuanto, posiblesDuplicados } from "@/lib/recordatorio";
 import { tieneMonto } from "@/lib/tablero";
+import { Tour } from "@/components/tour/Tour";
 
 export const metadata: Metadata = { title: "Clientes · TrakRoad" };
 
@@ -33,9 +34,12 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
         <h1 className="text-2xl font-bold">
           Clientes <span className="text-base font-normal text-slate-600">({clientes.length})</span>
         </h1>
-        <Boton href="/clientes/nuevo" tamano="compacto">
-          + Nuevo cliente
-        </Boton>
+        <div className="ml-auto flex items-center gap-2">
+          <Boton href="/clientes/nuevo" tamano="compacto">
+            + Nuevo cliente
+          </Boton>
+          <Tour id="clientes" />
+        </div>
       </div>
 
       <form className="flex flex-col gap-3 lg:flex-row lg:items-center" action="/clientes">
@@ -69,7 +73,7 @@ export default async function Clientes({ searchParams }: PageProps<"/clientes">)
       {clientes.length === 0 ? (
         <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">No hay clientes con ese filtro.</p>
       ) : (
-        <ul className="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3">
+        <ul data-tour="lista-clientes" className="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3">
           {clientes.map((c) => (
             <li key={c.id}>
               <Link href={`/clientes/${c.id}`} className={`block h-full rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50 ${tieneMonto(c.vencido) ? "border-l-4 border-red-600" : ""}`}>

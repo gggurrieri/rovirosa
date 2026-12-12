@@ -7,6 +7,7 @@ import { armarFila, COLOR_MOTIVO, estadoDelDia, type MotivoBloqueo, NOMBRE_MOTIV
 import { obtenerAgenda } from "@/lib/datos-calendario";
 import { formatearFecha, hoyEnArgentina, sumarDias } from "@/lib/formato";
 import { Grilla } from "./Grilla";
+import { Tour } from "@/components/tour/Tour";
 
 export const metadata: Metadata = { title: "Calendario · TrakRoad" };
 
@@ -31,10 +32,13 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">
-        <span className="lg:hidden">¿Quién está libre?</span>
-        <span className="hidden lg:inline">Calendario</span>
-      </h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">
+          <span className="lg:hidden">¿Quién está libre?</span>
+          <span className="hidden lg:inline">Calendario</span>
+        </h1>
+        <Tour id="calendario" />
+      </div>
       {soporte && <PedidosAsistente compacto />}
       {sp.bloqueo && (
         <p role="status" className={`rounded-xl px-4 py-3 text-base font-medium ${choquesBloqueo.length ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-900"}`}>
@@ -73,7 +77,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
           </form>
         </nav>
         <p className="text-base text-slate-600">{dia === hoy ? "Hoy" : formatearFecha(dia)}</p>
-        <ul className="flex flex-col gap-2">
+        <ul data-tour="calendario" className="flex flex-col gap-2">
           {delDia.unidades.map((u) => {
             const e = estadoDelDia(u.id, dia, delDia.viajes, delDia.bloqueos);
             const tono =
@@ -154,7 +158,9 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
           </section>
         )}
 
+        <div data-tour="calendario">
         <Grilla dias={rango.dias} hoy={hoy} unidades={agenda.unidades} viajes={agenda.viajes} bloqueos={agenda.bloqueos} />
+        </div>
         <p className="text-sm text-slate-600">
           Tocá un día libre para cargar un viaje en esa unidad. ⚠ = viaje sin llegada estimada (ocupa solo el día de salida). Los bloqueos van
           rayados, con un color por motivo:

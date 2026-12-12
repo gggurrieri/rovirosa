@@ -109,6 +109,160 @@ export const TOURS = {
       texto: "Cada pago tiene su recibo para mandarle al cliente. Si te equivocaste, se anula con un motivo y no se borra.",
     },
   ],
+  clientes: [
+    {
+      selector: "main a[href='/clientes/nuevo']",
+      titulo: "Sumá un cliente",
+      texto: "Con el nombre y el WhatsApp alcanza. También lo podés crear al cargar un viaje.",
+    },
+    {
+      selector: "nav[aria-label='Ver']",
+      titulo: "Los que te deben",
+      texto: "Con «Con deuda» ves primero a quien más te debe. Los inactivos no se borran: quedan guardados.",
+    },
+    {
+      selector: "[data-tour='lista-clientes']",
+      titulo: "La ficha de cada uno",
+      texto: "Tocá un cliente para ver sus viajes, pagos y saldo. El borde rojo marca que tiene plata vencida.",
+    },
+  ],
+  gastos: [
+    {
+      selector: "section[aria-label='Resumen de gastos']",
+      titulo: "Cuánto se gastó",
+      texto: "Combustible, peajes y viáticos de las fechas elegidas. «Sin revisar» y «Sin foto» te dicen qué falta controlar.",
+    },
+    {
+      selector: "[data-tour='combustible']",
+      titulo: "Combustible bajo control",
+      texto: "Cuando el viaje termina, compara lo cargado contra lo esperado para esa ruta y esa unidad.",
+    },
+    {
+      selector: "[data-tour='lista-gastos']",
+      titulo: "Revisá cada gasto",
+      texto: "Los carga el chofer desde su link o la oficina desde el viaje. Aprobalo, observalo con una nota o anulalo con motivo.",
+    },
+    {
+      selector: "main a[href='/gastos/costos-fijos']",
+      titulo: "Costos fijos",
+      texto: "Seguro, patente, GPS: se cargan una vez y se descuentan de la ganancia de cada mes.",
+    },
+  ],
+  calendario: [
+    {
+      selector: "nav[aria-label='Día']",
+      titulo: "Elegí el día",
+      texto: "Hoy, mañana o cualquier fecha.",
+    },
+    {
+      selector: "[data-tour='calendario']",
+      titulo: "Quién está libre",
+      texto: "Cada unidad, día por día: sus viajes, sus bloqueos y lo que queda libre para cargar un viaje.",
+    },
+    {
+      selector: "nav[aria-label='Vista']",
+      titulo: "Dos semanas o el mes",
+      texto: "Cambiá la vista y movete con las flechas.",
+    },
+    {
+      selector: "section[aria-label='Choques']",
+      titulo: "Choques",
+      texto: "Si un viaje cae sobre un bloqueo o sobre otro viaje, aparece acá para reasignarlo.",
+    },
+    {
+      selector: "main a[href^='/calendario/bloquear']",
+      titulo: "Bloqueá una unidad",
+      texto: "Service, VTV o el franco de un chofer: así nadie le carga un viaje encima.",
+    },
+  ],
+  mantenimiento: [
+    {
+      selector: "[data-tour='unidades-mantenimiento']",
+      titulo: "Cada unidad",
+      texto: "Sus km, lo próximo que le toca y lo gastado en el año.",
+    },
+    {
+      selector: "[data-tour='aviso-mantenimiento']",
+      titulo: "Los avisos",
+      texto: "Cuando algo vence o está por vencer, aparece acá. Al dueño también le avisa en Inicio.",
+    },
+    {
+      selector: "[data-tour='unidades-mantenimiento'] a",
+      titulo: "Entrá a una unidad",
+      texto: "Armá su plan (service, VTV, seguro) y registrá lo que se hizo, con la foto de la factura.",
+    },
+  ],
+  metricas: [
+    {
+      selector: "section[aria-label='Resumen']",
+      titulo: "La foto de la cobranza",
+      texto: "Lo recuperado este mes, lo que falta cobrar, lo vencido y cuántos días tardan en pagarte.",
+    },
+    {
+      selector: "section[aria-label='Recuperado por mes']",
+      titulo: "Plata recuperada",
+      texto: "Lo que entró de autos que ya estaban vencidos: la plata que se rescató, mes a mes.",
+    },
+    {
+      selector: "section[aria-label='Quién debe más']",
+      titulo: "A quién llamar",
+      texto: "Los 5 clientes que más deben. Tocá uno para registrar su pago.",
+    },
+    {
+      selector: "section[aria-label='Ganancia por mes']",
+      titulo: "Ganancia real",
+      texto: "Lo que dejó cada mes después de gastos, chofer, mantenimiento y costos fijos. En rojo, los meses con pérdida.",
+    },
+  ],
+  configuracion: [
+    {
+      selector: "main li > a[href='/configuracion/tarifas']",
+      titulo: "Tarifas",
+      texto: "El precio de cada ruta, para no escribirlo en cada viaje. Se pueden importar desde Excel.",
+    },
+    {
+      selector: "main li > a[href='/configuracion/unidades']",
+      titulo: "Unidades y choferes",
+      texto: "Los camiones y la camioneta; abajo, los choferes. Lo que dejás de usar se desactiva, no se borra.",
+    },
+    {
+      selector: "main li > a[href='/configuracion/empresa']",
+      titulo: "Tu empresa",
+      texto: "Los datos de la empresa y a los cuántos días un cobro pasa a vencido.",
+    },
+    {
+      selector: "main li > a[href='/mas/datos-cobro']",
+      titulo: "Datos para cobrar",
+      texto: "El alias y el CBU que van en los recordatorios por WhatsApp.",
+    },
+  ],
+  mas: [
+    {
+      selector: "section[aria-label='Tu cuenta']",
+      titulo: "Tu cuenta",
+      texto: "Con qué usuario entraste y con qué rol.",
+    },
+    {
+      selector: "main li > a[href='/mas/seguridad']",
+      titulo: "Entrá con Face ID",
+      texto: "Sin contraseña, y elegí cuándo se bloquea la app si no la usás.",
+    },
+    {
+      selector: "main li > a[href='/mas/notificaciones']",
+      titulo: "Avisos al celular",
+      texto: "Elegí qué avisos te llegan: cobros vencidos, viajes que salen y más.",
+    },
+    {
+      selector: "main li > a[href='/mas/usuarios']",
+      titulo: "Tu equipo",
+      texto: "Invitá a la oficina o desactivá un usuario. Nada se borra.",
+    },
+    {
+      selector: "main li > a[href='/mas/exportar']",
+      titulo: "Tus datos son tuyos",
+      texto: "Bajá todo en planillas de Excel cuando quieras.",
+    },
+  ],
 } satisfies Record<string, PasoTour[]>;
 
 export type IdTour = keyof typeof TOURS;
