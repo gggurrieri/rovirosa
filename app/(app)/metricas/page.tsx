@@ -11,6 +11,7 @@ import { nombreMotivo } from "@/lib/entregas";
 import { formatearPlata, hoyEnArgentina, type Moneda } from "@/lib/formato";
 import { formatearPlataCorta, NOMBRE_TRAMO, nombreMes } from "@/lib/metricas";
 import { Ganancia } from "./Ganancia";
+import { Tour } from "@/components/tour/Tour";
 
 export const metadata: Metadata = { title: "Métricas · TrakRoad" };
 
@@ -42,9 +43,12 @@ export default async function Metricas() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
         <h1 className="text-2xl font-bold">Métricas</h1>
         <p className="text-base text-slate-600">Cobranza{funciones.has("ganancia") ? " y ganancia" : ""} de los últimos 6 meses, en pesos.</p>
+        </div>
+        <Tour id="metricas" />
       </div>
 
       {sinDatos ? (

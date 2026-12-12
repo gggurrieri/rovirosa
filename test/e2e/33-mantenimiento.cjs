@@ -91,6 +91,8 @@ const n = (x) => new Intl.NumberFormat("es-AR").format(x);
     c.sql(`select count(*) from public.mantenimientos m join public.mantenimientos_fotos f on f.mantenimiento_id = m.id where m.unidad_id = '${MOSQUITO}' and m.monto_centavos = 8500000 and m.km = ${KM} and m.proveedor = 'Planta RTO Pilar'`) === "1",
     "Se guardó la RTO: $ 85.000, km del día (sugeridos), taller y foto de la factura",
   );
+  // El historial se actualiza después del aviso de guardado: esperar a que aparezca la RTO
+  await admin.locator("section[aria-label='Historial']").getByText("$ 85.000").first().waitFor({ timeout: 10000 }).catch(() => {});
   const historial = await admin.locator("section[aria-label='Historial']").innerText();
   c.ok(historial.includes("RTO / VTV") && historial.includes("$ 85.000") && historial.includes("Factura"), "El historial muestra la RTO con su costo y la factura");
   c.ok((await admin.locator("section[aria-label='Plan de mantenimiento']").innerText()).includes("Vence en"), "La RTO queda al día (vence dentro de un año)");

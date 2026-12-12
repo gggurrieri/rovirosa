@@ -11,6 +11,7 @@ import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustibl
 import { leerGastos, opcionesFiltrosGastos } from "@/lib/datos-gastos";
 import { formatearFecha, formatearPlata, hoyEnArgentina } from "@/lib/formato";
 import { filtrosGastosAURL, filtrosGastosDesdeURL, formatearLitros, NOMBRE_REVISION, resumirGastos, TIPOS_GASTO } from "@/lib/gastos";
+import { Tour } from "@/components/tour/Tour";
 
 export const metadata: Metadata = { title: "Gastos · TrakRoad" };
 
@@ -40,7 +41,10 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Gastos</h1>
+        <div className="flex w-full items-center justify-between gap-3 lg:w-auto lg:justify-start">
+          <h1 className="text-2xl font-bold">Gastos</h1>
+          <Tour id="gastos" />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
         <Link href="/gastos/costos-fijos" className="flex h-11 items-center rounded-lg border border-borde-campo bg-white px-4 text-base font-medium text-slate-800">
           📌 Costos fijos
@@ -136,7 +140,7 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
       </section>
 
       {viajesFiltrados.length > 0 && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div data-tour="combustible" className="grid gap-3 lg:grid-cols-2">
           <ResumenCombustible titulo="⛽ Combustible por unidad" grupos={resumirPorGrupo(viajesFiltrados, "unidad", umbrales)} consumoReal={consumoReal} esDueno={esDueno} />
           <ResumenCombustible titulo="⛽ Combustible por chofer" grupos={resumirPorGrupo(viajesFiltrados, "chofer", umbrales)} esDueno={esDueno} />
         </div>
@@ -148,7 +152,9 @@ export default async function Gastos({ searchParams }: PageProps<"/gastos">) {
           texto={`No hay gastos del ${formatearFecha(filtros.desde)} al ${formatearFecha(filtros.hasta)} con estos filtros. Los choferes los cargan desde el link del viaje, y la oficina desde cada viaje.`}
         />
       ) : (
-        <ListaGastos gastos={gastos} />
+        <div data-tour="lista-gastos">
+          <ListaGastos gastos={gastos} />
+        </div>
       )}
     </div>
   );

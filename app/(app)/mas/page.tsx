@@ -6,6 +6,7 @@ import { obtenerSesion } from "@/lib/datos";
 import { misFunciones } from "@/lib/datos-funciones";
 import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import { NOMBRE_ROL } from "@/lib/usuarios";
+import { Tour } from "@/components/tour/Tour";
 
 export const metadata: Metadata = { title: "Más · TrakRoad" };
 
@@ -24,7 +25,10 @@ export default async function Mas() {
 
   return (
     <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
-      <h1 className="text-2xl font-bold lg:col-span-2">Más</h1>
+      <div className="flex items-center justify-between gap-3 lg:col-span-2">
+        <h1 className="text-2xl font-bold">Más</h1>
+        <Tour id="mas" />
+      </div>
 
       <section aria-label="Tu cuenta" className="flex items-center gap-4 rounded-tarjeta bg-superficie p-4 shadow-tarjeta lg:col-span-2">
         <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primario text-xl font-bold text-white">
