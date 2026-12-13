@@ -11,7 +11,22 @@ export function GrupoMenu({ titulo, children, className = "" }: { titulo?: strin
 }
 
 /** Una opción del menú: ícono, título y una línea de ayuda debajo (nunca se corta al costado). */
-export function ItemMenu({ href, icono, titulo, detalle, className = "" }: { href: string; icono: string; titulo: string; detalle?: string; className?: string }) {
+export function ItemMenu({
+  href,
+  icono,
+  titulo,
+  detalle,
+  nuevo = false,
+  className = "",
+}: {
+  href: string;
+  icono: string;
+  titulo: string;
+  detalle?: string;
+  /** Marca ✨ «Nuevo»: una función prendida hace poco que esta persona todavía no abrió. */
+  nuevo?: boolean;
+  className?: string;
+}) {
   return (
     <li className={className}>
       <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-fondo">
@@ -19,7 +34,15 @@ export function ItemMenu({ href, icono, titulo, detalle, className = "" }: { hre
           {icono}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-base font-semibold text-tinta">{titulo}</span>
+          <span className="flex flex-wrap items-center gap-x-2 text-base font-semibold text-tinta">
+            {titulo}
+            {nuevo && (
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                <span aria-hidden="true">✨</span>
+                Nuevo
+              </span>
+            )}
+          </span>
           {detalle && <span className="text-sm text-tinta-3">{detalle}</span>}
         </span>
         <span aria-hidden="true" className="text-xl text-tinta-3">

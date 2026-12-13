@@ -4,6 +4,7 @@ import { FormCerrarSesion } from "@/components/FormCerrarSesion";
 import { GrupoMenu, ItemMenu } from "@/components/ui";
 import { obtenerSesion } from "@/lib/datos";
 import { misFunciones } from "@/lib/datos-funciones";
+import { misNovedades } from "@/lib/datos-novedades";
 import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import { NOMBRE_ROL } from "@/lib/usuarios";
 import { Tour } from "@/components/tour/Tour";
@@ -18,7 +19,8 @@ export const metadata: Metadata = { title: "Más · TrakRoad" };
  */
 export default async function Mas() {
   await exigirApp();
-  const [{ email, perfil }, admin, funciones] = await Promise.all([obtenerSesion(), soyAdminPlataforma(), misFunciones()]);
+  const [{ email, perfil }, admin, funciones, novedades] = await Promise.all([obtenerSesion(), soyAdminPlataforma(), misFunciones(), misNovedades()]);
+  const nuevo = (f: (typeof novedades)[number]) => novedades.includes(f);
   const dueno = perfil?.rol === "dueno";
   const gestiona = perfil?.rol === "dueno" || perfil?.rol === "administrativo";
   const inicial = (perfil?.nombre ?? email).trim().charAt(0).toUpperCase();
@@ -47,19 +49,20 @@ export default async function Mas() {
           En el celular los contenedores no existen (contents) y el orden lo da order-*. */}
       <div className="contents lg:flex lg:flex-col lg:gap-6">
         {gestiona && (
-          // Sin «Datos para cobrar» (solo el dueño), todo el grupo ya está en el menú lateral: en la computadora no se muestra vacío.
-          <GrupoMenu titulo="Cobros, clientes y gastos" className={`order-1 ${dueno ? "" : "lg:hidden"}`}>
-            <ItemMenu href="/clientes" icono="🧑‍💼" titulo="Clientes" detalle="Fichas, saldos y recordatorios" className="lg:hidden" />
-            {funciones.has("gastos") && <ItemMenu href="/gastos" icono="🧾" titulo="Gastos" detalle="Combustible, peajes y viáticos de los viajes" className="lg:hidden" />}
-            {funciones.has("mantenimiento") && <ItemMenu href="/mantenimiento" icono="🔧" titulo="Mantenimiento" detalle="Service, vencimientos y reparaciones" className="lg:hidden" />}
-            {dueno && <ItemMenu href="/mas/datos-cobro" icono="💳" titulo="Datos para cobrar" detalle="Alias, CBU, mensajes y plazos" />}
+          // Lo de todos los días va en la barra de abajo; acá, el resto de las herramientas.
+          // En la computadora ya están en el menú lateral (grupo «Más herramientas»): no se repiten.
+          <GrupoMenu titulo="Más herramientas" className="order-1 lg:hidden">
+            <ItemMenu href="/calendario" icono="🗓️" titulo="Calendario" detalle="Viajes y unidades libres por día" />
+            {funciones.has("gastos") && <ItemMenu href="/gastos" icono="🧾" titulo="Gastos" detalle="Combustible, peajes y viáticos de los viajes" nuevo={nuevo("gastos")} />}
+            {funciones.has("mantenimiento") && <ItemMenu href="/mantenimiento" icono="🔧" titulo="Mantenimiento" detalle="Service, vencimientos y reparaciones" nuevo={nuevo("mantenimiento")} />}
+            <ItemMenu href="/clientes" icono="🧑‍💼" titulo="Clientes" detalle="Fichas, saldos y recordatorios" />
           </GrupoMenu>
         )}
 
         <GrupoMenu titulo="Avisos y acceso" className="order-4">
-          {gestiona && funciones.has("notificaciones") && <ItemMenu href="/mas/notificaciones" icono="🔔" titulo="Notificaciones" detalle="Avisos de cobros y viajes" />}
+          {gestiona && funciones.has("notificaciones") && <ItemMenu href="/mas/notificaciones" icono="🔔" titulo="Notificaciones" detalle="Avisos de cobros y viajes" nuevo={nuevo("notificaciones")} />}
           {perfil && <ItemMenu href="/mas/seguridad" icono="🔐" titulo="Face ID y bloqueo" detalle="Entrar sin contraseña" />}
-          {gestiona && funciones.has("calendario_google") && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" />}
+          {gestiona && funciones.has("calendario_google") && <ItemMenu href="/mas/calendario-google" icono="📅" titulo="Calendario en Google" detalle="Los viajes en tu calendario" nuevo={nuevo("calendario_google")} />}
         </GrupoMenu>
 
         <FormCerrarSesion className="order-5 overflow-hidden rounded-tarjeta bg-superficie shadow-tarjeta">
@@ -73,6 +76,7 @@ export default async function Mas() {
         {dueno && (
           <GrupoMenu titulo="Empresa" className="order-2">
             <ItemMenu href="/configuracion" icono="⚙️" titulo="Configuración" detalle="Tarifas, unidades y choferes" className="lg:hidden" />
+            <ItemMenu href="/mas/datos-cobro" icono="💳" titulo="Datos para cobrar" detalle="Alias, CBU, mensajes y plazos" />
             <ItemMenu href="/mas/usuarios" icono="👥" titulo="Usuarios" detalle="Invitar y desactivar" />
             <ItemMenu href="/mas/exportar" icono="⬇️" titulo="Exportar todos los datos" detalle="Un .zip con planillas de Excel" />
           </GrupoMenu>

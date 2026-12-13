@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PuntoNuevo, useNovedades } from "./Novedades";
 
 /** Campos que abren el teclado (no casillas ni botones). */
 function abreTeclado(el: Element | null) {
@@ -69,6 +70,8 @@ export const SECCIONES: Seccion[] = [
 export function BarraInferior() {
   const ruta = usePathname();
   const escribiendo = useEscribiendo();
+  // En el celular todas las secciones con novedad (Gastos, Mantenimiento, Avisos…) están dentro de «Más».
+  const hayNuevo = useNovedades().length > 0;
 
   return (
     <nav
@@ -88,19 +91,23 @@ export function BarraInferior() {
                   activa ? "text-sky-700" : "text-slate-600"
                 }`}
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  className="h-6 w-6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={activa ? 2.2 : 1.8}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d={icono} />
-                </svg>
+                <span className="relative">
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    className="h-6 w-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={activa ? 2.2 : 1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={icono} />
+                  </svg>
+                  {href === "/mas" && hayNuevo && <PuntoNuevo className="absolute -top-0.5 -right-1" />}
+                </span>
                 {texto}
+                {href === "/mas" && hayNuevo && <span className="sr-only"> (hay algo nuevo)</span>}
               </Link>
             </li>
           );
