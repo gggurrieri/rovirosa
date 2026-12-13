@@ -111,8 +111,8 @@ declare v_app bigint; v_salud bigint;
 begin
   select request_id into v_app from public.chequeos_salud where objetivo = 'app';
   select request_id into v_salud from public.chequeos_salud where objetivo = 'salud';
-  if (select url from net.pedidos where id = v_app) <> 'https://trakroad.netlify.app/login'
-     or (select url from net.pedidos where id = v_salud) <> 'https://trakroad.netlify.app/api/salud' then
+  if (select url from net.pedidos where id = v_app) <> 'https://trakroad.com.ar/login'
+     or (select url from net.pedidos where id = v_salud) <> 'https://trakroad.com.ar/api/salud' then
     raise exception 'FALLA 4: pidió otras direcciones';
   end if;
   insert into net._http_response (id, status_code, content, timed_out, created)

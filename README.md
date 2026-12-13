@@ -159,7 +159,7 @@ El dueño invita desde **Más → Usuarios** (nombre, email y rol) y le manda el
 Para que funcione, una sola vez en Supabase:
 
 1. **Authentication → Sign In / Providers → Email**: activar **Allow new users to sign up** y dejar **Confirm email** activado.
-2. **Authentication → URL Configuration**: en **Site URL** poner la dirección de la app (por ejemplo `https://trakroad.netlify.app`) y agregar `https://trakroad.netlify.app/**` en **Redirect URLs**.
+2. **Authentication → URL Configuration**: en **Site URL** poner la dirección de la app (por ejemplo `https://trakroad.com.ar`) y agregar `https://trakroad.com.ar/**` en **Redirect URLs**.
 
 El envío de mails del plan gratis de Supabase tiene un límite bajo (unos pocos por hora): alcanza para sumar de a una persona.
 

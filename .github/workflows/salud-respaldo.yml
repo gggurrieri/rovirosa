@@ -26,7 +26,7 @@ jobs:
       - name: ¿Responden la app y la base?
         id: chequeo
         env:
-          URL_APP: https://trakroad.netlify.app
+          URL_APP: https://trakroad.com.ar
         run: |
           # Dos intentos separados por un minuto: un corte de segundos no es una caída.
           # Mismo criterio que la base: 2xx o 3xx es que responde.

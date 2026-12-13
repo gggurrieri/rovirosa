@@ -9,7 +9,7 @@ La especificación funcional completa está en `docs/especificacion.md`.
 
 Sistema para Rovirosa, una transportista de autos de alto valor (carrera, 0 km, colección; hasta USD 250.000) de José C. Paz, Buenos Aires. Tiene 2 camiones mosquito (8 a 9 autos cada uno), 1 Volkswagen Amarok con carro (1 auto), 2 choferes empleados, y el dueño (Rodrigo) maneja la camioneta. Hace unos 15 viajes por mes por Argentina y países limítrofes.
 
-Rovirosa es el primer cliente (design partner). Dirección de producción: `https://trakroad.netlify.app` (subdominio gratis; las passkeys quedan atadas a ese dominio, así que no se cambia sin planificar). La marca TrakRoad está pendiente de verificación en el INPI. El objetivo final es venderlo a otras transportistas, por eso es **multi-empresa desde el día 1**.
+Rovirosa es el primer cliente (design partner). Dirección de producción: `https://trakroad.com.ar` (dominio propio; `trakroad.netlify.app` sigue respondiendo). Las passkeys quedan atadas al dominio, así que no se cambia sin planificar: quien cambia de dirección tiene que volver a crear su Face ID. La marca TrakRoad está pendiente de verificación en el INPI. El objetivo final es venderlo a otras transportistas, por eso es **multi-empresa desde el día 1**.
 
 ## Objetivos de negocio
 
