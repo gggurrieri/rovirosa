@@ -118,18 +118,19 @@ c.sql(`insert into public.perfiles (user_id, empresa_id, nombre, rol) values
   await c.entrar(adm, "administra@demo.com");
   await adm.goto(`${c.APP}/mas`);
   await c.texto(adm);
-  c.ok(!(await adm.getByRole("region", { name: "Cobros, clientes y gastos" }).isVisible()), "Administrativo en la computadora: no aparece un grupo vacío en Más");
+  c.ok(!(await adm.getByRole("region", { name: "Más herramientas" }).isVisible()), "Administrativo en la computadora: «Más herramientas» no se repite en Más (ya está en el menú lateral)");
   const [celu, salir] = [await caja(adm, "section[aria-label='Avisos y acceso']"), await caja(adm, "form:has(button:has-text('Cerrar sesión'))")];
   c.ok(Math.abs(celu.x - salir.x) < 2 && salir.y > celu.y, "Cerrar sesión queda debajo, en la misma columna");
   await adm.screenshot({ path: `${c.CAPTURAS}/49-mas-administrativo-1280.png` });
-  // Más del dueño: cada columna crece por su lado (sin hueco debajo de «Datos para cobrar»)
+  // Más del dueño: dos columnas que arrancan a la misma altura («Avisos y acceso» a la izquierda, «Empresa» a la derecha)
   await pc.goto(`${c.APP}/mas`);
   await c.texto(pc);
-  const [cobrosD, celuD, empresaD] = [await caja(pc, "section[aria-label='Cobros, clientes y gastos']"), await caja(pc, "section[aria-label='Avisos y acceso']"), await caja(pc, "section[aria-label='Empresa']")];
-  c.ok(celuD.y - (cobrosD.y + cobrosD.height) < 30 && empresaD.x > cobrosD.x + cobrosD.width, `Dueño: «Avisos y acceso» va justo debajo, sin hueco (${Math.round(celuD.y - (cobrosD.y + cobrosD.height))} px)`);
+  c.ok(!(await pc.getByRole("region", { name: "Más herramientas" }).isVisible()), "Dueño en la computadora: «Más herramientas» no se repite en Más");
+  const [celuD, empresaD] = [await caja(pc, "section[aria-label='Avisos y acceso']"), await caja(pc, "section[aria-label='Empresa']")];
+  c.ok(Math.abs(celuD.y - empresaD.y) < 2 && empresaD.x > celuD.x + celuD.width, "Dueño: «Avisos y acceso» y «Empresa» en dos columnas, a la misma altura");
   await pc.screenshot({ path: `${c.CAPTURAS}/49-mas-dueno-1280.png` });
   await cel.goto(`${c.APP}/mas`);
-  c.ok(await cel.getByRole("region", { name: "Cobros, clientes y gastos" }).isVisible(), "En el celular el grupo sigue (Clientes, Gastos, Mantenimiento)");
+  c.ok(await cel.getByRole("region", { name: "Más herramientas" }).isVisible(), "En el celular está «Más herramientas» (Calendario, Gastos, Mantenimiento, Clientes)");
 
   for (const pg of [pc, chica, login, cel, adm]) c.ok(pg.errores.length === 0, `Sin errores de JavaScript (${pg.errores.join(" | ") || "ninguno"})`);
   await navegador.close();
