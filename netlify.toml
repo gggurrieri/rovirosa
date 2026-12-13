@@ -7,3 +7,19 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+# La dirección oficial es trakroad.com.ar. Quien entra por la vieja (trakroad.netlify.app), por
+# ejemplo con un link del chofer ya mandado por WhatsApp, termina en la nueva con la misma ruta.
+# Así la sesión y el Face ID (atados al dominio) quedan en un solo lugar.
+# No toca las vistas previas de los PR (deploy-preview-N--trakroad.netlify.app): son otra dirección.
+[[redirects]]
+  from = "https://trakroad.netlify.app/*"
+  to = "https://trakroad.com.ar/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://trakroad.netlify.app/*"
+  to = "https://trakroad.com.ar/:splat"
+  status = 301
+  force = true
