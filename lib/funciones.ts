@@ -14,6 +14,7 @@ export const FUNCIONES = [
   "asistente_beta",
   "notificaciones",
   "tour",
+  "primeros_pasos",
 ] as const;
 
 export type Funcion = (typeof FUNCIONES)[number];

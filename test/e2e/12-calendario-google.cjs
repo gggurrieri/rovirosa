@@ -23,7 +23,7 @@ const pedir = (url) => fetch(url, { redirect: "manual" }); // sin cookies, como 
   // El link anda sin sesión y no muestra plata ni clientes
   const r = await pedir(link);
   const ics = await r.text();
-  const n = c.sql("select numero from public.viajes where estado <> 'cancelado' and fecha_salida >= public.hoy_ar() - 20 order by fecha_salida desc limit 1");
+  const n = c.sql("select numero from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and estado <> 'cancelado' and coalesce(fecha_llegada_estimada, fecha_salida) >= public.hoy_ar() - 31 order by fecha_salida desc limit 1");
   c.ok(r.status === 200 && r.headers.get("content-type").startsWith("text/calendar") && ics.startsWith("BEGIN:VCALENDAR"), "El link devuelve un calendario sin iniciar sesión");
   c.ok(ics.includes(`SUMMARY:#${n} `), `Trae el viaje #${n}`);
   const clientes = c.sql("select string_agg(nombre, '|') from public.clientes").split("|");

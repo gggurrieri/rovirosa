@@ -3,6 +3,7 @@ import { InicioNuevo } from "./InicioNuevo";
 import { type Alerta, alertasRepetidas } from "@/lib/combustible";
 import { obtenerItemsSaldo, obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { misFunciones } from "@/lib/datos-funciones";
+import { misPrimerosPasos } from "@/lib/datos-primeros-pasos";
 import { modoAsistente } from "@/lib/datos-plataforma";
 import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { avisosDeMantenimiento } from "@/lib/datos-mantenimiento";
@@ -24,7 +25,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const [{ perfil }, modo, funciones] = await Promise.all([obtenerSesion(), modoAsistente(), misFunciones()]);
   const esDueno = perfil?.rol === "dueno";
-  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant] = await Promise.all([
+  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant, primerosPasos] = await Promise.all([
     obtenerResultados(mes),
     obtenerItemsSaldo(),
     obtenerViajesHoy(hoy),
@@ -35,6 +36,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       : Promise.resolve([] as Alerta[]),
     // Mantenimiento vencido o por vencer: solo para el dueño
     esDueno && funciones.has("mantenimiento") ? avisosDeMantenimiento(hoy) : Promise.resolve([] as AvisoMantenimiento[]),
+    // «Empezá a usar TrakRoad»: la base decide si hay tarjeta (rol, funcionalidad, oculta)
+    funciones.has("primeros_pasos") ? misPrimerosPasos() : Promise.resolve(null),
   ]);
   // Cobranza escalonada: los recordatorios que tocan hoy (los 3 más atrasados) y las llamadas del dueño.
   // Con los recordatorios apagados para la empresa, Inicio no los pide.
@@ -63,6 +66,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       asistente={puedeVerOperacion(perfil) ? modo : null}
       rol={perfil?.rol}
       conFirma={funciones.has("constancia")}
+      primerosPasos={primerosPasos}
     />
   );
 }

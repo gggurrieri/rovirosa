@@ -4,7 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { CLAVE_MENU } from "@/lib/menu";
+import { RUTA_NOVEDAD } from "@/lib/novedades";
 import { SECCIONES } from "./BarraInferior";
+import { DestelloNuevo, PuntoNuevo, useNovedades } from "./Novedades";
+
+/** Lo de todos los días arriba; el resto, separado. Configuración y Más quedan al final. */
+const GRUPOS = [
+  { titulo: "Todos los días", rutas: ["/", "/viajes", "/cobros"] },
+  { titulo: "Más herramientas", rutas: SECCIONES.map((s) => s.href).filter((h) => !["/", "/viajes", "/cobros"].includes(h)) },
+];
+const EN_EL_MENU = new Set(SECCIONES.map((s) => s.href));
 
 // El estado está en <html data-menu="cerrado"> (lo pone lib/menu.ts antes de pintar). React solo lo lee.
 function suscribirMenu(avisar: () => void) {
@@ -42,6 +51,10 @@ export function MenuLateral({
 }) {
   const ruta = usePathname();
   const cerrado = useSyncExternalStore(suscribirMenu, menuCerrado, () => false);
+  const novedades = useNovedades();
+  // «Más» se marca si adentro hay algo nuevo que en la computadora no tiene lugar en el menú.
+  const nuevasAca = (href: string) =>
+    novedades.some((f) => (href === "/mas" ? !EN_EL_MENU.has(RUTA_NOVEDAD[f] ?? "") : RUTA_NOVEDAD[f] === href));
   return (
     <aside
       data-menu-lateral
@@ -66,36 +79,54 @@ export function MenuLateral({
           </svg>
         </button>
       </div>
-      <nav id="menu-secciones" aria-label="Secciones (computadora)">
-        <ul className="flex flex-col gap-1 px-3 menu-cerrado:px-2">
-          {SECCIONES.filter((s) => (esDueno || !s.soloDueno) && (!s.funcion || funciones.includes(s.funcion))).map(({ href, texto, icono }) => {
-            const activa = href === "/" ? ruta === "/" : ruta.startsWith(href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={activa ? "page" : undefined}
-                  className={`group relative flex h-11 items-center gap-3 rounded-lg px-3 text-base font-medium menu-cerrado:justify-center menu-cerrado:px-0 ${
-                    activa ? "bg-white/15 text-white" : "text-sky-100 hover:bg-white/10"
-                  }`}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-                    <path d={icono} />
-                  </svg>
-                  {/* Con el menú achicado el nombre sigue ahí para el lector de pantalla */}
-                  <span className="menu-cerrado:sr-only">{texto}</span>
-                  {/* …y se muestra al lado al pasar el mouse o llegar con el teclado */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-md bg-tinta px-2.5 py-1.5 text-sm font-medium text-white shadow-lg menu-cerrado:group-hover:block menu-cerrado:group-focus-visible:block"
-                  >
-                    {texto}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      <nav id="menu-secciones" aria-label="Secciones (computadora)" className="flex flex-col gap-4 pb-4">
+        {GRUPOS.map((grupo, i) => {
+          const secciones = SECCIONES.filter(
+            (s) => grupo.rutas.includes(s.href) && (esDueno || !s.soloDueno) && (!s.funcion || funciones.includes(s.funcion)),
+          );
+          return (
+            <div key={grupo.titulo} className={i > 0 ? "menu-cerrado:border-t menu-cerrado:border-white/20 menu-cerrado:pt-4" : ""}>
+              <p id={`grupo-menu-${i}`} className="px-6 pb-1 text-xs font-semibold tracking-wide text-sky-200 uppercase menu-cerrado:sr-only">
+                {grupo.titulo}
+              </p>
+              <ul aria-labelledby={`grupo-menu-${i}`} className="flex flex-col gap-1 px-3 menu-cerrado:px-2">
+                {secciones.map(({ href, texto, icono }) => {
+                  const activa = href === "/" ? ruta === "/" : ruta.startsWith(href);
+                  const nueva = nuevasAca(href);
+                  return (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        aria-current={activa ? "page" : undefined}
+                        className={`group relative flex h-11 items-center gap-3 rounded-lg px-3 text-base font-medium menu-cerrado:justify-center menu-cerrado:px-0 ${
+                          activa ? "bg-white/15 text-white" : "text-sky-100 hover:bg-white/10"
+                        }`}
+                      >
+                        <span className="relative shrink-0">
+                          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                            <path d={icono} />
+                          </svg>
+                          {nueva && <PuntoNuevo className="absolute -top-1 -right-1 hidden ring-sky-800 menu-cerrado:block" />}
+                        </span>
+                        {/* Con el menú achicado el nombre sigue ahí para el lector de pantalla */}
+                        <span className="min-w-0 flex-1 truncate menu-cerrado:sr-only">{texto}</span>
+                        {nueva && <DestelloNuevo className="menu-cerrado:sr-only" />}
+                        {/* …y se muestra al lado al pasar el mouse o llegar con el teclado */}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-md bg-tinta px-2.5 py-1.5 text-sm font-medium text-white shadow-lg menu-cerrado:group-hover:block menu-cerrado:group-focus-visible:block"
+                        >
+                          {texto}
+                          {nueva && " ✨ Nuevo"}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
       </nav>
     </aside>
   );

@@ -16,6 +16,8 @@ import { AvisoVersionNueva } from "@/components/AvisoVersionNueva";
 import { AvisosSoporte } from "@/components/AvisosSoporte";
 import { misAvisos } from "@/lib/datos-avisos";
 import { misFunciones } from "@/lib/datos-funciones";
+import { misNovedades } from "@/lib/datos-novedades";
+import { ProveedorNovedades } from "@/components/Novedades";
 import { modoAsistente } from "@/lib/datos-plataforma";
 
 /**
@@ -27,11 +29,12 @@ export default async function LayoutAutenticado({
 }: LayoutProps<"/">) {
   await exigirApp(); // también en cada page.tsx: al cambiar de pantalla Next.js no vuelve a armar el layout
   // En paralelo: qué asistente se muestra (prototipo para soporte, beta para el dueño si su empresa la tiene).
-  const [{ userId, email, perfil, acceso, autenticadoHace, autenticadoEn }, modo, activas, avisos] = await Promise.all([
+  const [{ userId, email, perfil, acceso, autenticadoHace, autenticadoEn }, modo, activas, avisos, novedades] = await Promise.all([
     obtenerSesion(),
     modoAsistente(),
     misFunciones(),
     misAvisos(),
+    misNovedades(),
   ]);
   const funciones = perfil ? [...activas] : [];
   const empresa = perfil?.empresa || "TrakRoad";
@@ -52,6 +55,7 @@ export default async function LayoutAutenticado({
         // Si quedó bloqueada, pide ya el desafío de la llave (Face ID sale antes).
         <script dangerouslySetInnerHTML={{ __html: scriptDesafio(configSupabase().url, configSupabase().anonKey, true) }} />
       )}
+      <ProveedorNovedades inicial={perfil ? novedades : []}>
       <div
         data-contenido-app
         className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] transition-[padding] duration-150 motion-reduce:transition-none lg:pb-0 lg:pl-60 lg:menu-cerrado:pl-16"
@@ -84,6 +88,7 @@ export default async function LayoutAutenticado({
         </main>
         <BarraInferior />
       </div>
+      </ProveedorNovedades>
       {asistente && <AsistenteFlotante modo={asistente} />}
       <SesionViva />
       <AvisoVersionNueva />
