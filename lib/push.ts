@@ -63,7 +63,7 @@ export function clavesVapid(): { publica: string; privada: string; asunto: strin
   const publica = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privada = process.env.VAPID_PRIVATE_KEY;
   if (!publica || !privada) return null;
-  return { publica, privada, asunto: process.env.VAPID_SUBJECT || "https://trakroad.netlify.app" };
+  return { publica, privada, asunto: process.env.VAPID_SUBJECT || "https://trakroad.com.ar" };
 }
 
 /** El envío real con web-push. Si faltan las claves, null. Los avisos viejos no sirven: viven 12 h. */
