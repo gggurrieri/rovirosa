@@ -14,6 +14,8 @@ import { type Mes, puedeEmpezar, type ViajeHoy } from "@/lib/hoy";
 import { type Bloque, fechaLarga, horaEnArgentina, nombreDePila, ordenarBloques, saludo } from "@/lib/inicio";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
+import type { PrimerosPasos as DatosPrimerosPasos } from "@/lib/primeros-pasos";
+import { PrimerosPasos } from "./PrimerosPasos";
 import { AlertasCombustible, AvisoAccion, AvisosMantenimiento, type Resultados, ResultadosMes, tieneMonto } from "./inicio-partes";
 
 /**
@@ -41,6 +43,7 @@ export function InicioNuevo({
   asistente,
   rol,
   conFirma,
+  primerosPasos,
 }: {
   nombre: string;
   hoy: string;
@@ -61,6 +64,8 @@ export function InicioNuevo({
   rol: "dueno" | "administrativo" | "chofer" | null | undefined;
   /** Entrega con firma prendida: «Entregar» va a firmar; si no, al viaje. */
   conFirma: boolean;
+  /** «Empezá a usar TrakRoad»; null = sin tarjeta. */
+  primerosPasos: DatosPrimerosPasos | null;
 }) {
   const salenHoy = proximos.filter((v) => v.fecha_salida === hoy).length;
   const pila = nombreDePila(nombre);
@@ -102,6 +107,12 @@ export function InicioNuevo({
       <div className="empty:hidden lg:col-span-2">
         <AvisoAccion sp={sp} mes={mesTexto} />
       </div>
+      {/* Al final, en los dos anchos: es para cuando hay tiempo y nunca empuja lo urgente del día. */}
+      {primerosPasos && (
+        <div className="order-last lg:col-span-2">
+          <PrimerosPasos datos={primerosPasos} />
+        </div>
+      )}
       {asistente === "prototipo" && (
         <div className="empty:hidden lg:col-span-2">
           <PedidosAsistente compacto />
