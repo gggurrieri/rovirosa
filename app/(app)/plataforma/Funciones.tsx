@@ -49,9 +49,9 @@ export function Funciones({ f, elegida }: { f: FuncionesPlataforma; elegida: str
                       <FormularioAccion
                         accion={cambiarFuncion}
                         ocultos={{ empresa: empresa.id, funcion: c.clave, activo: s.propia ? "no" : "si" }}
-                        texto={s.propia ? "Apagar" : "Prender"}
-                        etiqueta={`${s.propia ? "Apagar" : "Prender"} ${c.nombre} en ${empresa.nombre}`}
-                        variante={s.propia ? "secundario" : "principal"}
+                        texto={c.nombre}
+                        etiqueta={`${c.nombre} en ${empresa.nombre}`}
+                        interruptor={s.propia}
                         volver={volver}
                         className="flex max-w-44 shrink-0 flex-col items-end gap-1 text-right"
                       />

@@ -20,6 +20,7 @@ export function FormularioAccion({
   children,
   className = "",
   exito,
+  interruptor,
 }: {
   accion: (previo: ResultadoAccion, datos: FormData) => Promise<ResultadoAccion>;
   ocultos: Record<string, string>;
@@ -33,6 +34,8 @@ export function FormularioAccion({
   className?: string;
   /** Texto a mostrar cuando sale bien (si no, la pantalla se actualiza sola). */
   exito?: string;
+  /** Si viene, en vez de un botón muestra un interruptor (role=switch) en este estado: tocarlo lo cambia. */
+  interruptor?: boolean;
 }) {
   const [r, enviar, enviando] = useActionState(accion, { error: null });
   return (
@@ -41,9 +44,13 @@ export function FormularioAccion({
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       {children}
-      <Boton type="submit" variante={variante} tamano={tamano} enviando={enviando} aria-label={etiqueta}>
-        {texto}
-      </Boton>
+      {interruptor === undefined ? (
+        <Boton type="submit" variante={variante} tamano={tamano} enviando={enviando} aria-label={etiqueta}>
+          {texto}
+        </Boton>
+      ) : (
+        <Perilla activo={enviando ? !interruptor : interruptor} enviando={enviando} etiqueta={etiqueta ?? texto} />
+      )}
       {r.ok && exito && (
         <p role="status" className="text-sm font-medium break-words text-exito-fuerte">
           {r.aviso ?? exito}
@@ -60,5 +67,27 @@ export function FormularioAccion({
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * La perilla del interruptor. Mientras guarda ya se ve en la posición nueva (y no se puede volver a
+ * tocar); si la base no deja, vuelve sola a la anterior y abajo aparece el motivo.
+ */
+function Perilla({ activo, enviando, etiqueta }: { activo: boolean; enviando: boolean; etiqueta: string }) {
+  return (
+    <button
+      type="submit"
+      role="switch"
+      aria-checked={activo}
+      aria-label={etiqueta}
+      aria-busy={enviando || undefined}
+      disabled={enviando}
+      className="flex min-h-toque min-w-toque items-center justify-end rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario disabled:cursor-wait"
+    >
+      <span aria-hidden="true" className={`relative h-8 w-14 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${activo ? "bg-primario" : "bg-borde-campo"} ${enviando ? "opacity-70" : ""}`}>
+        <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${activo ? "left-7" : "left-1"}`} />
+      </span>
+    </button>
   );
 }
