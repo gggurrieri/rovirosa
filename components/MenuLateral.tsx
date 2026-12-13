@@ -74,7 +74,11 @@ export function MenuLateral({
           title={cerrado ? "Abrir menú" : "Achicar menú"}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sky-100 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+          {/* Abierto: «« (achicar). Achicado: ☰ (abrir). Lo decide el CSS (menu-cerrado:), así no parpadea al cargar. */}
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 menu-cerrado:hidden" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="hidden h-6 w-6 menu-cerrado:block" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
