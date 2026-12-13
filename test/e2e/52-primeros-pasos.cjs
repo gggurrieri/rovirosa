@@ -72,6 +72,12 @@ const DUENO = "aaaaaaaa-0000-4000-8000-000000000001";
     const txt = (await tarjeta(page).innerText()).replace(/\s+/g, " ");
     c.ok(txt.includes("0 de 6"), `otra empresa: 0 de 6 (${txt.slice(0, 60)})`);
     await tarjeta(page).getByRole("button", { name: "Ocultar" }).click();
+    // Pide un segundo toque; «No» la deja como estaba
+    c.ok(await tarjeta(page).getByText("No vuelve a aparecer").isVisible(), "ocultar pide confirmar");
+    await tarjeta(page).getByRole("button", { name: "No", exact: true }).click();
+    c.ok(await tarjeta(page).getByRole("button", { name: "Ocultar" }).isVisible(), "«No» vuelve atrás sin ocultar");
+    await tarjeta(page).getByRole("button", { name: "Ocultar" }).click();
+    await tarjeta(page).getByRole("button", { name: "Sí, ocultar" }).click();
     await tarjeta(page).waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
     await page.reload();
     await c.texto(page);

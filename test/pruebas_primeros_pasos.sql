@@ -47,6 +47,31 @@ do $$ declare r jsonb := public.mis_primeros_pasos(); begin
   raise notice 'OK 2: con administrativo, el dueño ve 4 pasos y la oficina 5';
 end $$;
 
+-- 2b. Lo que se parece pero no es el paso no tilda nada: cancelar un viaje, «Ya lo llamé»,
+--     y el recibo de un pago anulado
+reset role;
+insert into public.auditoria (empresa_id, tabla, registro_id, accion, antes, despues, usuario)
+select v.empresa_id, 'viajes', v.id, 'UPDATE', '{"estado": "programado"}', '{"estado": "cancelado"}', 'aaaaaaaa-0000-4000-8000-000000000001'
+from public.viajes v where v.empresa_id = '00000000-0000-4000-8000-000000000001' limit 1;
+insert into public.recordatorios (empresa_id, cliente_id, enviado_por, canal, etapa)
+select '00000000-0000-4000-8000-000000000001', c.id, 'aaaaaaaa-0000-4000-8000-000000000001', 'llamada', 3
+from public.clientes c where c.empresa_id = '00000000-0000-4000-8000-000000000001' limit 1;
+create temp table pago_anulado as
+select p.id from public.pagos p where p.empresa_id = '00000000-0000-4000-8000-000000000001' and p.anulado_en is null limit 1;
+update public.pagos set anulado_en = now(), anulado_motivo = 'prueba' where id = (select id from pago_anulado);
+insert into public.recibos (empresa_id, pago_id, numero, token, detalle)
+select '00000000-0000-4000-8000-000000000001', id, 900, repeat('d', 64), '{}' from pago_anulado;
+set role authenticated;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
+do $$ declare r jsonb := public.mis_primeros_pasos(); begin
+  if pg_temp.pasos(r) <> 'llave- avisos- mover_viaje- recordatorio-' then raise exception 'FALLA 2b: dueño %', r; end if;
+end $$;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000005"}';
+do $$ declare r jsonb := public.mis_primeros_pasos(); begin
+  if (r -> 'pasos') @> '[{"clave": "recibo", "hecho": true}]' then raise exception 'FALLA 2b: recibo de pago anulado %', r; end if;
+  raise notice 'OK 2b: cancelar, llamar y un recibo anulado no tildan pasos';
+end $$;
+
 -- 3. Los pasos se tildan solos con lo que pasa de verdad
 reset role;
 insert into auth.webauthn_credentials (user_id) values ('aaaaaaaa-0000-4000-8000-000000000001');

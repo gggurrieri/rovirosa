@@ -85,18 +85,22 @@ begin
       when 'llave' then exists (select 1 from auth.webauthn_credentials w where w.user_id = v_uid)
       when 'avisos' then exists (
         select 1 from public.suscripciones_push s where s.user_id = v_uid and s.empresa_id = v_empresa and s.baja_en is null)
-      -- Deslizó «Empezó» o «Terminó» (o cambió el estado de un viaje) alguna vez
+      -- Marcó la salida o la llegada de un viaje (cancelar o reprogramar no cuentan)
       when 'mover_viaje' then exists (
         select 1 from public.auditoria a
         where a.tabla = 'viajes' and a.usuario = v_uid and a.empresa_id = v_empresa and a.accion = 'UPDATE'
-          and (a.antes ->> 'estado') is distinct from (a.despues ->> 'estado'))
+          and (a.antes ->> 'estado') is distinct from (a.despues ->> 'estado')
+          and (a.despues ->> 'estado') in ('en_viaje', 'entregado'))
       when 'recordatorio' then exists (
-        select 1 from public.recordatorios r where r.empresa_id = v_empresa and r.enviado_por = v_uid)
+        select 1 from public.recordatorios r where r.empresa_id = v_empresa and r.enviado_por = v_uid and r.canal = 'whatsapp')
       -- Los de la oficina cuentan para la empresa: el primer viaje es uno solo, lo cargue quien lo cargue
       when 'viaje' then exists (select 1 from public.viajes v where v.empresa_id = v_empresa)
       when 'link_chofer' then exists (select 1 from public.links_entrega l where l.empresa_id = v_empresa)
       when 'cobro' then exists (select 1 from public.pagos p where p.empresa_id = v_empresa and p.anulado_en is null)
-      when 'recibo' then exists (select 1 from public.recibos r where r.empresa_id = v_empresa)
+      -- Se mide que el recibo exista (no si se mandó), por eso el paso dice «Hacé»; un pago anulado no cuenta
+      when 'recibo' then exists (
+        select 1 from public.recibos r join public.pagos p on p.id = r.pago_id
+        where r.empresa_id = v_empresa and p.anulado_en is null)
       when 'gasto' then exists (select 1 from public.gastos g where g.empresa_id = v_empresa and g.revisado_en is not null)
       else false
     end;

@@ -16,7 +16,7 @@ export const PASOS: Record<ClavePaso, TextoPaso> = {
   viaje: { titulo: "Cargá el primer viaje", detalle: "Ruta, fecha, unidad y los autos.", href: "/viajes/nuevo" },
   link_chofer: { titulo: "Mandale el link al chofer", detalle: "Entra al viaje y entrega con firma, sin usuario.", href: "/viajes" },
   cobro: { titulo: "Registrá el primer cobro", detalle: "Con su comprobante, auto por auto.", href: "/cobros/nuevo" },
-  recibo: { titulo: "Mandá un recibo", detalle: "Desde Cobros, sale por WhatsApp al cliente.", href: "/cobros" },
+  recibo: { titulo: "Hacé el recibo de un cobro", detalle: "Desde Cobros: lo mandás por WhatsApp o lo bajás en PDF.", href: "/cobros" },
   gasto: { titulo: "Revisá un gasto", detalle: "Aprobá u observá lo que cargó el chofer.", href: "/gastos" },
 };
 
