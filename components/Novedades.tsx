@@ -46,7 +46,7 @@ export function DestelloNuevo({ className = "" }: { className?: string }) {
   );
 }
 
-/** Un puntito para cuando no hay lugar para la palabra (menú achicado, barra del celular). */
+/** Un puntito para cuando no hay lugar para la palabra (menú achicado, barra del celular). El color del borde va en className, el del fondo de atrás. */
 export function PuntoNuevo({ className = "" }: { className?: string }) {
-  return <span aria-hidden="true" className={`block h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-white ${className}`} />;
+  return <span aria-hidden="true" className={`block h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ${className}`} />;
 }

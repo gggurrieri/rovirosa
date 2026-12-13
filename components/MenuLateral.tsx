@@ -79,7 +79,7 @@ export function MenuLateral({
           </svg>
         </button>
       </div>
-      <nav id="menu-secciones" aria-label="Secciones (computadora)" className="flex flex-col gap-4 overflow-y-auto pb-4">
+      <nav id="menu-secciones" aria-label="Secciones (computadora)" className="flex flex-col gap-4 pb-4">
         {GRUPOS.map((grupo, i) => {
           const secciones = SECCIONES.filter(
             (s) => grupo.rutas.includes(s.href) && (esDueno || !s.soloDueno) && (!s.funcion || funciones.includes(s.funcion)),

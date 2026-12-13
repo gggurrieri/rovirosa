@@ -17,6 +17,12 @@ insert into public.perfiles (user_id, empresa_id, nombre, rol) values
   ('aaaaaaaa-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001', 'Romina', 'administrativo'),
   ('aaaaaaaa-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000002', 'Otra', 'dueno')
 on conflict do nothing;
+insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000002', 'chofer@demo.com') on conflict do nothing;
+insert into public.perfiles (user_id, empresa_id, nombre, rol) values
+  ('aaaaaaaa-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000001', 'Chofer demo', 'chofer')
+on conflict do nothing;
+-- Todos están desde hace rato (si no, nada es nuevo para ellos)
+update public.perfiles set creado_en = now() - interval '30 days';
 
 -- 1. Sin nada prendido ni lanzado hace poco, no hay novedades
 set role authenticated;
@@ -103,6 +109,49 @@ do $$ begin
   raise notice 'OK 6: apagada no se marca y prenderla de nuevo la vuelve a marcar';
 end $$;
 
+-- 6b. Volver a guardar algo que ya estaba prendido no lo hace nuevo (ni fijar como elegida
+--     una que venía prendida por defecto)
+reset role;
+update public.funciones_empresa set activa = true, cambiado_en = now()
+where empresa_id = '00000000-0000-4000-8000-000000000001' and funcion = 'asistente_beta';
+insert into public.funciones_empresa (empresa_id, funcion, activa, cambiado_por) values
+  ('00000000-0000-4000-8000-000000000001', 'gastos', true, 'aaaaaaaa-0000-4000-8000-000000000001');
+set role authenticated;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
+do $$ begin
+  perform public.marcar_novedad_vista('asistente_beta');
+end $$;
+reset role;
+update public.funciones_empresa set activa = true, cambiado_en = now()
+where empresa_id = '00000000-0000-4000-8000-000000000001' and funcion = 'asistente_beta';
+set role authenticated;
+do $$ begin
+  if public.mis_novedades() <> array['mantenimiento'] then raise exception 'FALLA 6c: %', public.mis_novedades(); end if;
+  raise notice 'OK 6b: volver a guardar lo prendido no la marca de nuevo';
+end $$;
+
+-- 6c. El chofer no tiene novedades, y quien entró a la empresa después de la novedad tampoco
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000002"}';
+do $$ begin
+  if public.mis_novedades() <> '{}' then raise exception 'FALLA 6d: el chofer ve %', public.mis_novedades(); end if;
+  begin
+    perform public.marcar_novedad_vista('mantenimiento');
+    raise exception 'FALLA 6e: el chofer marca';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update public.perfiles set creado_en = now() where user_id = 'aaaaaaaa-0000-4000-8000-000000000005';
+set role authenticated;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000005"}';
+do $$ begin
+  if public.mis_novedades() <> '{}' then raise exception 'FALLA 6f: la recién llegada ve %', public.mis_novedades(); end if;
+  raise notice 'OK 6c: ni el chofer ni quien llegó después ven novedades';
+end $$;
+reset role;
+update public.perfiles set creado_en = now() - interval '30 days' where user_id = 'aaaaaaaa-0000-4000-8000-000000000005';
+set role authenticated;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
+
 -- 7. Nadie escribe la tabla directo ni usa la función interna; un usuario desactivado no hace nada
 do $$ begin
   begin
@@ -115,7 +164,7 @@ do $$ begin
     raise exception 'FALLA 7b: se borra';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.novedad_desde('00000000-0000-4000-8000-000000000001', 'gastos');
+    perform public.novedad_desde('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'gastos');
     raise exception 'FALLA 7c: la función interna se llama desde la API';
   exception when insufficient_privilege then null; end;
 end $$;

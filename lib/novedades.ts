@@ -12,13 +12,16 @@ export const RUTA_NOVEDAD: Partial<Record<Funcion, string>> = {
 /** Lo que vino de la base, sin claves desconocidas ni funciones sin sección. */
 export function leerNovedades(dato: unknown): Funcion[] {
   if (!Array.isArray(dato)) return [];
-  return dato.filter((x): x is Funcion => typeof x === "string" && x in RUTA_NOVEDAD);
+  return dato.filter((x): x is Funcion => typeof x === "string" && Object.hasOwn(RUTA_NOVEDAD, x));
 }
 
-/** ¿La ruta es la sección de esa novedad (o una pantalla adentro)? */
+/**
+ * ¿Entró a la sección de esa novedad? Solo su pantalla principal: un link directo a algo de adentro
+ * (por ejemplo, Costos fijos desde Configuración, que vive en /gastos/costos-fijos) no es conocerla.
+ */
 export function esRutaDe(funcion: Funcion, ruta: string): boolean {
   const base = RUTA_NOVEDAD[funcion];
-  return base !== undefined && (ruta === base || ruta.startsWith(`${base}/`));
+  return base !== undefined && ruta === base;
 }
 
 /** La novedad que se da por vista al entrar a esta ruta (si hay). */

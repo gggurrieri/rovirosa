@@ -8,13 +8,17 @@ describe("leerNovedades", () => {
   it("algo que no es una lista no marca nada", () => {
     expect(leerNovedades(null)).toEqual([]);
     expect(leerNovedades({ gastos: true })).toEqual([]);
+    expect(leerNovedades(["constructor", "toString"])).toEqual([]);
   });
 });
 
 describe("esRutaDe", () => {
-  it("la sección y lo de adentro cuentan", () => {
+  it("cuenta la pantalla principal de la sección", () => {
     expect(esRutaDe("mantenimiento", "/mantenimiento")).toBe(true);
-    expect(esRutaDe("mantenimiento", "/mantenimiento/abc/plan")).toBe(true);
+  });
+  it("un link directo a algo de adentro no cuenta", () => {
+    expect(esRutaDe("gastos", "/gastos/costos-fijos")).toBe(false);
+    expect(esRutaDe("mantenimiento", "/mantenimiento/abc/plan")).toBe(false);
   });
   it("un prefijo parecido no cuenta", () => {
     expect(esRutaDe("gastos", "/gastosviejos")).toBe(false);

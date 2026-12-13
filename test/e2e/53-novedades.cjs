@@ -34,8 +34,11 @@ const enlace = (page, nombre) => menu(page).getByRole("link", { name: new RegExp
 
   // 2. Se lanza Mantenimiento para todos y soporte le prende los avisos a Rovirosa
   c.sql(`update public.funciones set lanzada_en = now() where clave = 'mantenimiento'`);
-  c.sql(`insert into public.funciones_empresa (empresa_id, funcion, activa, cambiado_por) values ('${ROV}', 'notificaciones', true, '${DUENO}')
-         on conflict (empresa_id, funcion) do update set activa = true, cambiado_en = now()`);
+  // Estaba apagada y soporte la prende (prender algo que ya estaba prendido no es novedad)
+  c.sql(`insert into public.funciones_empresa (empresa_id, funcion, activa, cambiado_por) values ('${ROV}', 'notificaciones', false, '${DUENO}')
+         on conflict (empresa_id, funcion) do update set activa = false, cambiado_en = now()`);
+  c.sql(`update public.funciones_empresa set activa = true, cambiado_en = now() where empresa_id = '${ROV}' and funcion = 'notificaciones'`);
+  c.sql(`update public.perfiles set creado_en = now() - interval '30 days' where empresa_id = '${ROV}'`);
   {
     const page = await c.nuevaPagina(navegador, { ancho: 1280 });
     await c.entrar(page, "dueno@demo.com");

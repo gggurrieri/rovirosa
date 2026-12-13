@@ -104,7 +104,7 @@ export function BarraInferior() {
                   >
                     <path d={icono} />
                   </svg>
-                  {href === "/mas" && hayNuevo && <PuntoNuevo className="absolute -top-0.5 -right-1" />}
+                  {href === "/mas" && hayNuevo && <PuntoNuevo className="absolute -top-0.5 -right-1 ring-white" />}
                 </span>
                 {texto}
                 {href === "/mas" && hayNuevo && <span className="sr-only"> (hay algo nuevo)</span>}
