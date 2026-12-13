@@ -28,9 +28,9 @@ export function AsistenteBeta({ empresa, nombre, p }: { empresa: string; nombre:
           <FormularioAccion
             accion={cambiarFuncion}
             ocultos={{ empresa, funcion: "asistente_beta", activo: p.activo ? "no" : "si" }}
-            texto={p.activo ? "Apagar" : "Prender"}
-            etiqueta={`${p.activo ? "Apagar" : "Prender"} el asistente beta de ${nombre}`}
-            variante={p.activo ? "secundario" : "principal"}
+            texto="Asistente beta"
+            etiqueta={`Asistente beta de ${nombre}`}
+            interruptor={p.activo}
             volver={`/plataforma?vista=asistente&empresa=${empresa}`}
             className="flex max-w-52 flex-col items-end gap-1 text-right"
           />

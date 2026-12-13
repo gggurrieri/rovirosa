@@ -29,7 +29,7 @@ async function respuesta(donde) {
   let bloque = soporte.getByRole("region", { name: "Asistente beta" });
   let t = (await bloque.innerText()).replace(/\s+/g, " ");
   c.ok(t.includes("Apagado") && t.includes("Todavía no preguntó nada"), "En /plataforma: apagada y sin preguntas");
-  await bloque.getByRole("button", { name: /Prender el asistente beta de Otra transportista/ }).click();
+  await bloque.getByRole("switch", { name: "Asistente beta de Otra transportista" }).click();
   await bloque.getByText("Prendido").waitFor();
   c.ok(c.sql(`select activa from public.funciones_empresa where empresa_id = '${OTRA}' and funcion = 'asistente_beta'`) === "t", "Soporte la prende y queda en la base");
   c.ok(c.sql(`select count(*) from public.auditoria where tabla = 'funciones_empresa'`) === "1", "Queda en la auditoría");
@@ -77,7 +77,7 @@ async function respuesta(donde) {
   await soporte.screenshot({ path: `${c.CAPTURAS}/45-plataforma-beta.png`, fullPage: true });
 
   // 5. Apagada otra vez: el dueño deja de verla (lo guardado queda)
-  await bloque.getByRole("button", { name: /Apagar el asistente beta/ }).click();
+  await bloque.getByRole("switch", { name: /Asistente beta de/ }).click();
   await bloque.getByText("Apagado").waitFor();
   await duenio.goto(`${c.APP}/`);
   await c.texto(duenio);
