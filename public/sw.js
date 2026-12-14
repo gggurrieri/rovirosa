@@ -48,10 +48,14 @@ self.addEventListener("push", (evento) => {
     datos = {};
   }
   const titulo = typeof datos.titulo === "string" ? datos.titulo : "TrakRoad";
+  const tag = typeof datos.tag === "string" ? datos.tag : undefined;
   evento.waitUntil(
     self.registration.showNotification(titulo, {
       body: typeof datos.cuerpo === "string" ? datos.cuerpo : "",
-      tag: typeof datos.tag === "string" ? datos.tag : undefined,
+      tag,
+      // Si reemplaza a una anterior con la misma etiqueta (el resumen de ayer que nadie borró),
+      // igual suena y aparece arriba. Sin etiqueta no se puede usar: el navegador da error.
+      renotify: tag !== undefined,
       icon: "/iconos/icono-192.png",
       badge: "/iconos/icono-192.png",
       lang: "es-AR",

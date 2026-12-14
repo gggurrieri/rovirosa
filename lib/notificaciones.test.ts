@@ -222,6 +222,13 @@ describe("contenidoPush de los avisos nuevos", () => {
     expect(contenidoPush({ id: "n4", tipo: "mantenimiento", datos: { controles: [{ unidad: "U", control: "C", estado: "vencido", por: "dias" }] }, url: "/mantenimiento" })?.tag).toBe("mantenimiento");
     expect(contenidoPush({ id: "n5", tipo: "viaje_agregado", datos: { viajes: [{ numero: 1, origen: "A", destino: "B", autos: 1 }] }, url: "/viajes/x" })?.titulo).toContain("Se agregó");
   });
+
+  it("cada prueba tiene su propia etiqueta: una no reemplaza en silencio a la anterior", () => {
+    const a = contenidoPush({ id: "p1", tipo: "prueba", datos: null, url: "/mas/notificaciones" });
+    const b = contenidoPush({ id: "p2", tipo: "prueba", datos: null, url: "/mas/notificaciones" });
+    expect(a?.tag).toBe("prueba-p1");
+    expect(a?.tag).not.toBe(b?.tag);
+  });
   it("sin pagos o entregas vigentes no se manda", () => {
     expect(contenidoPush({ id: "n", tipo: "pago_recibido", datos: { pagos: [] }, url: "/cobros" })).toBeNull();
     expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos: { entregas: [] }, url: "/viajes" })).toBeNull();

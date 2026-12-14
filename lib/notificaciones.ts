@@ -192,7 +192,7 @@ export function contenidoPush(n: { id?: string; tipo: string; datos: unknown; ur
     if (n.tipo === "auto_entregado") return { ...textoEntregas(n.datos), url: n.url, tag: propia("auto_entregado") };
     if (n.tipo === "viaje_agregado") return { ...textoViajeAgregado(n.datos), url: n.url, tag: propia("viaje_agregado") };
     if (n.tipo === "mantenimiento") return { ...textoMantenimiento(n.datos), url: n.url, tag: "mantenimiento" };
-    if (n.tipo === "prueba") return { titulo: "TrakRoad", cuerpo: "✅ Las notificaciones andan en este dispositivo", url: n.url, tag: "prueba" };
+    if (n.tipo === "prueba") return { titulo: "TrakRoad", cuerpo: "✅ Las notificaciones andan en este dispositivo", url: n.url, tag: propia("prueba") };
   } catch {
     return null;
   }
