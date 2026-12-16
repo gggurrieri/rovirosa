@@ -91,9 +91,12 @@ do $$ declare v uuid; begin
     update public.viajes set fecha_salida = public.hoy_ar(), destino = 'Jujuy' where id = v;
     raise exception 'FALLA 3b: dejó cambiar el destino junto con la salida';
   exception when others then if sqlerrm like 'FALLA%' then raise; end if; end;
-  update public.viajes set fecha_salida = public.hoy_ar() where id = v;
-  if (select estado from public.viajes where id = v) <> 'en_viaje' then raise exception 'FALLA 3b: cambió el estado'; end if;
-  raise notice 'OK 3b: en un viaje en curso solo se puede adelantar la salida a hoy, sin tocar nada más';
+  begin
+    update public.viajes set fecha_salida = public.hoy_ar() where id = v;
+    raise exception 'FALLA 3b: dejó adelantar la salida con un update directo, sin entregar';
+  exception when others then if sqlerrm like 'FALLA%' then raise; end if; end;
+  if (select fecha_salida from public.viajes where id = v) <> date '2026-12-01' then raise exception 'FALLA 3b: cambió la salida'; end if;
+  raise notice 'OK 3b: en un viaje en curso la salida no se puede mover a mano (ni siquiera a hoy)';
 end $$;
 
 -- 4. Desde la app (editar_viaje, como el dueño) también queda reprogramado y en la auditoría
@@ -106,4 +109,50 @@ do $$ declare v uuid := 'ffffffff-0000-4000-8000-000000000004'; begin
     raise exception 'FALLA 4: editar la fecha desde la app no lo reprogramó';
   end if;
   raise notice 'OK 4: editar la fecha desde la app lo deja reprogramado';
+end $$;
+
+-- 5. La salida corregida por la entrega queda en la auditoría con su motivo
+reset role;
+do $$ begin
+  if not exists (select 1 from public.auditoria where tabla = 'viajes' and registro_id = 'ffffffff-0000-4000-8000-000000000001'
+                 and (antes ->> 'fecha_salida') = '2026-11-30' and (despues ->> 'fecha_salida') = '2026-11-25'
+                 and motivo like 'Entrega con firma antes de la salida%') then
+    raise exception 'FALLA 5: el cambio de salida no quedó en la auditoría con motivo';
+  end if;
+  if exists (select 1 from public.auditoria where tabla = 'constancias' and motivo like 'Entrega con firma antes%') then
+    raise exception 'FALLA 5: el motivo se pegó a otros cambios de la entrega';
+  end if;
+  raise notice 'OK 5: el cambio de salida queda en la auditoría con su motivo (y solo ese cambio)';
+end $$;
+
+-- 6. Otra empresa y el link sin sesión no pueden tocar la salida ni reprogramar (ids reales)
+insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000003', 'otra@empresa.com') on conflict do nothing;
+insert into public.empresas (id, nombre) values ('00000000-0000-4000-8000-000000000002', 'Otra transportista') on conflict do nothing;
+insert into public.perfiles (user_id, empresa_id, nombre, rol) values
+  ('aaaaaaaa-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000002', 'Otra', 'dueno') on conflict do nothing;
+insert into public.viajes (id, empresa_id, fecha_salida, fecha_llegada_estimada, origen, destino, estado) values
+  ('ffffffff-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001', '2026-12-05', '2026-12-06', 'Buenos Aires', 'Tandil', 'programado');
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$ declare n int; begin
+  update public.viajes set fecha_salida = '2026-12-04' where id = 'ffffffff-0000-4000-8000-000000000005';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FALLA 6: otra empresa cambió la fecha de un viaje ajeno'; end if;
+end $$;
+reset role;
+set role anon;
+set request.jwt.claim.sub = '';
+do $$ begin
+  begin
+    update public.viajes set fecha_salida = '2026-12-04' where id = 'ffffffff-0000-4000-8000-000000000005';
+    raise exception 'FALLA 6: sin sesión pudo cambiar un viaje';
+  exception when others then if sqlerrm like 'FALLA%' then raise; end if; end;
+end $$;
+reset role;
+do $$ begin
+  if (select (estado, fecha_salida) from public.viajes where id = 'ffffffff-0000-4000-8000-000000000005')
+     is distinct from ('programado'::text, date '2026-12-05') then
+    raise exception 'FALLA 6: el viaje cambió';
+  end if;
+  raise notice 'OK 6: otra empresa (id real) y el link sin sesión no pueden cambiar la fecha ni reprogramar';
 end $$;

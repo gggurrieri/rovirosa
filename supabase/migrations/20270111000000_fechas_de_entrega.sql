@@ -11,17 +11,20 @@
 -- 1. Registrar la entrega con la fecha de hoy
 -- -----------------------------------------------------------------------------
 -- Las reglas de edición no dejan cambiar la salida de un viaje en retiro o en viaje. Única
--- excepción: adelantarla a hoy, sin tocar nada más (el viaje salió antes de lo cargado).
--- La pantalla de edición sigue sin permitirlo: lo hace solo la entrega, más abajo.
+-- excepción: adelantarla a hoy, sin tocar nada más (el viaje salió antes de lo cargado), y solo
+-- desde la entrega con firma (marca de la transacción 'rovirosa.entregando'). Ni la pantalla de
+-- edición ni un update directo pueden hacerlo.
 create or replace function public.proteger_viaje()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   if old.estado in ('programado', 'reprogramado') then
     return new;
   end if;
   if old.estado in ('en_retiro', 'en_viaje')
+     and coalesce(current_setting('rovirosa.entregando', true), '') = 'si'
      and new.fecha_salida = public.hoy_ar() and old.fecha_salida > public.hoy_ar()
      and (new.fecha_llegada_estimada, new.unidad_id, new.origen, new.destino, new.tarifa_id, new.chofer_id)
          is not distinct from
@@ -99,7 +102,11 @@ begin
   -- Si el auto se entrega antes de la fecha de salida cargada, el viaje salió antes: la salida
   -- pasa a hoy (queda en la auditoría). Así la constancia y el plazo de cobro usan la fecha real.
   if v_viaje.fecha_salida > public.hoy_ar() then
+    perform set_config('rovirosa.entregando', 'si', true);
+    perform set_config('rovirosa.motivo', 'Entrega con firma antes de la salida cargada: la salida pasa a hoy', true);
     update public.viajes set fecha_salida = public.hoy_ar() where id = p_viaje_id;
+    perform set_config('rovirosa.motivo', '', true);
+    perform set_config('rovirosa.entregando', '', true);
   end if;
 
   insert into public.constancias (empresa_id, viaje_id, cliente_id, receptor_nombre, receptor_dni, observaciones,

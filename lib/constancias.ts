@@ -76,12 +76,13 @@ export function validarEntrega(d: { items: string[]; nombre: string; dni: string
   return null;
 }
 
-/** Mensaje para mandarle el link al chofer. */
 /** Cuándo sale el viaje, para el link del chofer: no dice «Salió» si todavía no salió. Fechas "AAAA-MM-DD". */
 export function textoSalida(fechaSalida: string, hoy: string): string {
   if (fechaSalida === hoy) return "Sale hoy";
   return `${fechaSalida > hoy ? "Sale" : "Salió"} el ${formatearFecha(fechaSalida)}`;
 }
+
+/** Mensaje para mandarle el link al chofer. */
 
 export function mensajeChofer(d: { chofer: string | null; numero: number; origen: string; destino: string; link: string }): string {
   const saludo = d.chofer ? `Hola ${d.chofer.split(" ")[0]}` : "Hola";
