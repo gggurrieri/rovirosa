@@ -76,7 +76,14 @@ export function validarEntrega(d: { items: string[]; nombre: string; dni: string
   return null;
 }
 
+/** Cuándo sale el viaje, para el link del chofer: no dice «Salió» si todavía no salió. Fechas "AAAA-MM-DD". */
+export function textoSalida(fechaSalida: string, hoy: string): string {
+  if (fechaSalida === hoy) return "Sale hoy";
+  return `${fechaSalida > hoy ? "Sale" : "Salió"} el ${formatearFecha(fechaSalida)}`;
+}
+
 /** Mensaje para mandarle el link al chofer. */
+
 export function mensajeChofer(d: { chofer: string | null; numero: number; origen: string; destino: string; link: string }): string {
   const saludo = d.chofer ? `Hola ${d.chofer.split(" ")[0]}` : "Hola";
   return `${saludo}, este es el link para las entregas del viaje #${d.numero} (${d.origen} → ${d.destino}). Al cargar cada auto tocá Retirar y sacale las fotos. En cada entrega, sacale las fotos de nuevo, cargá nombre y DNI de quien recibe y que firme en la pantalla. Ahí mismo cargá los gastos (combustible, peajes, viáticos) con la foto del ticket:\n${d.link}`;

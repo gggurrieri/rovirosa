@@ -53,20 +53,21 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
           {c.nombre} {!c.activo && <span className="text-base font-normal text-slate-600">(inactivo)</span>}
         </h1>
         <p className="mt-1 text-base text-slate-600">{[c.ciudad, c.whatsapp && `WhatsApp ${mostrarWhatsApp(c.whatsapp)}`].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>
-        <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
-          <div>
+        {/* En el celular «Debe» va solo en su renglón: un monto grande no entra en un tercio de pantalla. */}
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+          <div className="col-span-2 min-w-0 sm:col-span-1">
             <dt className="text-slate-600">Debe</dt>
-            <dd className="text-lg font-bold tabular-nums">
+            <dd className="text-2xl font-bold tabular-nums sm:text-lg">
               <Montos montos={c.saldo} />
             </dd>
           </div>
-          <div>
+          <div className="min-w-0">
             <dt className="text-slate-600">Vencido</dt>
             <dd className={`text-lg font-bold tabular-nums ${tieneMonto(c.vencido) ? "text-red-700" : ""}`}>
               <Montos montos={c.vencido} />
             </dd>
           </div>
-          <div>
+          <div className="min-w-0">
             <dt className="text-slate-600">A favor</dt>
             <dd className="text-lg font-bold tabular-nums">
               <Montos montos={c.aFavor} />

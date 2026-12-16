@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { agruparPorCliente, firmaValida, formatearDNI, fotosParaPDF, generarPDF, limpiarDNI, mensajeChofer, mensajeCliente, textoPDF, validarEntrega } from "./constancias";
+import { agruparPorCliente, firmaValida, formatearDNI, fotosParaPDF, generarPDF, limpiarDNI, mensajeChofer, mensajeCliente, textoPDF, textoSalida, validarEntrega } from "./constancias";
 
 // PNG de 1 × 1 válido, repetido en base64 solo para superar el largo mínimo no sirve: se usa uno real.
 const PNG_1x1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -134,5 +134,13 @@ describe("fotosParaPDF", () => {
     expect(porAuto[0].pares[0].retiro?.ruta).toBe("r1");
     expect(porAuto[0].pares[0].entrega).toBeUndefined();
     expect(omitidas).toBe(2);
+  });
+});
+
+describe("salida del viaje en el link del chofer", () => {
+  it("dice «Sale el» si todavía no salió y «Salió el» si ya salió", () => {
+    expect(textoSalida("2026-12-20", "2026-12-15")).toBe("Sale el 20/12/2026");
+    expect(textoSalida("2026-12-15", "2026-12-15")).toBe("Sale hoy");
+    expect(textoSalida("2026-12-10", "2026-12-15")).toBe("Salió el 10/12/2026");
   });
 });
