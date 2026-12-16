@@ -37,7 +37,7 @@ const c = require("./comun.cjs");
   await page.fill("#monto", "1000000");
   c.ok((await c.texto(page)).includes("Queda a favor del cliente $ 50.000"), "Muestra $ 50.000 a favor antes de confirmar");
   await Promise.all([page.waitForURL(/cobros\?registrado=/), page.click("button[type=submit]")]);
-  c.ok((await c.texto(page)).includes("Juan Pérez (ficticio) $ 1.000.000 #9: $ 950.000 A favor: $ 50.000"), "Últimos pagos: Juan Pérez con $ 50.000 a favor");
+  c.ok(/Juan Pérez \(ficticio\) \$ 1\.000\.000 \S+ · #9 · a favor \$ 50\.000/.test(await c.texto(page)), "Últimos pagos: Juan Pérez aplicado al #9 con $ 50.000 a favor");
 
   // Ajuste manual y no cobrar de más (Autos del Sur debe $ 3.200.000)
   await page.goto(`${c.APP}/cobros/nuevo`);

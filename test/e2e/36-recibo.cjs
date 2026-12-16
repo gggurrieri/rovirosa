@@ -81,6 +81,8 @@ async function registrarPago(page, cliente, monto) {
   await cel.goto(`${c.APP}/cobros`);
   await c.texto(cel);
   const tarjetaMaria = cel.locator("li", { hasText: "María Gómez (ficticia)" }).filter({ hasText: "$ 100.000" }).first();
+  // «Ver recibo» va en el menú ⋯ del pago (a la vista queda solo «Mandar recibo»)
+  await tarjetaMaria.locator("summary").click();
   await Promise.all([cel.waitForURL(new RegExp(`/cobros/pagos/${pago2}/ver$`)), tarjetaMaria.getByRole("link", { name: "Ver recibo" }).click()]);
   await c.texto(cel);
   const recibo = cel.getByRole("article", { name: "Recibo N° 0002" });

@@ -40,7 +40,9 @@ export function MenuMas({ etiqueta, children, className = "" }: { etiqueta: stri
       {/* Al elegir una opción se cierra: si la opción abre algo en la misma pantalla, el menú no lo tapa. */}
       <div
         onClick={(e) => {
-          if (ref.current && (e.target as Element).closest("a, button")) ref.current.open = false;
+          // Salvo lo marcado con data-queda-abierto (por ejemplo, un botón que puede mostrar un error acá adentro).
+          const t = e.target as Element;
+          if (ref.current && t.closest("a, button") && !t.closest("[data-queda-abierto]")) ref.current.open = false;
         }}
         className="absolute top-full right-0 z-20 mt-1 min-w-48 rounded-xl border border-borde bg-superficie p-1 shadow-tarjeta"
       >

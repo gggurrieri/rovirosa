@@ -104,7 +104,7 @@ const estado = (v) => c.sql(`select estado from public.viajes where id = '${v}'`
   // Usar el saldo a favor
   await page.goto(`${c.APP}/cobros`);
   const tCob = await c.texto(page);
-  c.ok(tCob.includes("(desaplicado: queda a favor)"), "Últimos pagos muestra la aplicación desaplicada");
+  c.ok(/Juan Pérez \(ficticio\) \$ 300\.000 \S+ · a favor \$ 300\.000/.test(tCob), "Últimos pagos: el pago desaplicado queda entero a favor");
   await Promise.all([page.waitForURL(/\/cobros\/usar/), page.locator("li:has-text('Juan Pérez') a:has-text('Usar saldo a favor')").click()]);
   const tUsar = await c.texto(page);
   c.ok(tUsar.includes("Usar saldo a favor") && tUsar.includes("Juan Pérez"), "Usar saldo a favor abre la pantalla del cliente");
