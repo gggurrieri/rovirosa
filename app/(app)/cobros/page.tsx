@@ -3,21 +3,16 @@ import { Tour } from "@/components/tour/Tour";
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BotonRecibo } from "@/components/BotonRecibo";
 import { BotonRecordar } from "@/components/BotonRecordar";
 import { ChipEtapa } from "@/components/Cobranza";
-import { MenuMas } from "@/components/MenuMas";
+import { BotonRecibo } from "@/components/BotonRecibo";
+import { FilaPago } from "@/components/cobros/FilaPago";
 import { Montos } from "@/components/Montos";
 import { Aviso, Boton, EstadoVacio } from "@/components/ui";
 import { agruparPendientes } from "@/lib/cobranza";
 import { type PestanaCobros, vistaQuienDebe } from "@/lib/cobros";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
-import {
-  obtenerSaldosClientes,
-  obtenerUltimosPagos,
-  type Pago,
-} from "@/lib/datos-cobros";
-import { formatearFecha, formatearPlata } from "@/lib/formato";
+import { contarPagos, obtenerSaldosClientes, obtenerUltimosPagos } from "@/lib/datos-cobros";
 
 export const metadata: Metadata = { title: "Cobros · TrakRoad" };
 
@@ -29,9 +24,10 @@ const tieneMonto = (m: Record<string, number | undefined>) =>
 export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
   await exigirApp();
   const { registrado, anulado, comprobante, usado, ver, completo } = await searchParams;
-  const [clientes, pagos, cobranza, funciones] = await Promise.all([
+  const [clientes, pagos, totalPagos, cobranza, funciones] = await Promise.all([
     obtenerSaldosClientes(),
     obtenerUltimosPagos(),
+    contarPagos(),
     obtenerCobranza(),
     misFunciones(),
   ]);
@@ -147,11 +143,20 @@ export default async function Cobros({ searchParams }: PageProps<"/cobros">) {
               texto="Todavía no hay pagos cargados. Cuando un cliente te pague, registralo acá y se descuenta de lo que debe."
             />
           ) : (
-            <ul className="flex flex-col gap-3">
-              {pagos.map((p) => (
-                <TarjetaPago key={p.id} pago={p} />
-              ))}
-            </ul>
+            <>
+              <ul className="flex flex-col gap-2">
+                {pagos.map((p) => (
+                  <FilaPago key={p.id} pago={p} />
+                ))}
+              </ul>
+              {/* Siempre: ahí están los filtros, los anulados y la exportación. */}
+              <Link
+                href="/cobros/pagos"
+                className="flex min-h-toque items-center justify-center rounded-2xl border border-borde-campo bg-white px-4 text-base font-medium text-sky-700 active:bg-slate-50"
+              >
+                Ver todos los pagos ({totalPagos})
+              </Link>
+            </>
           )}
         </section>
       </div>
@@ -192,80 +197,3 @@ function Pestanas({ pestana, cantidad }: { pestana: PestanaCobros; cantidad: Rec
     </nav>
   );
 }
-
-function TarjetaPago({ pago }: { pago: Pago }) {
-  const anulado = pago.anulado_en !== null;
-  return (
-    <li
-      className={`rounded-2xl bg-white p-4 shadow-sm ${anulado ? "opacity-70" : ""}`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm text-slate-600">{formatearFecha(pago.fecha)}</p>
-          <p className="text-base font-semibold break-words">
-            {pago.cliente_nombre}
-          </p>
-        </div>
-        <p
-          className={`shrink-0 text-lg font-bold tabular-nums ${anulado ? "text-slate-600 line-through" : ""}`}
-        >
-          {formatearPlata(pago.monto_centavos, pago.moneda)}
-        </p>
-      </div>
-
-      {pago.aplicaciones.length > 0 && (
-        <p className="mt-1 text-sm text-slate-600">
-          {pago.aplicaciones
-            .map(
-              (a) =>
-                `#${a.viaje_numero}: ${formatearPlata(a.monto_centavos, pago.moneda)}${a.desaplicado ? " (desaplicado: queda a favor)" : ""}`,
-            )
-            .join(" · ")}
-        </p>
-      )}
-      {pago.a_favor_centavos > 0 && (
-        <p className="mt-1 text-sm text-amber-800">
-          A favor: {formatearPlata(pago.a_favor_centavos, pago.moneda)}
-        </p>
-      )}
-
-      <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-        {pago.comprobante_path ? (
-          <a
-            href={`/cobros/pagos/${pago.id}/comprobante`}
-            target="_blank"
-            rel="noopener"
-            className="inline-flex min-h-toque items-center text-sm font-medium text-sky-700"
-          >
-            📎 Ver comprobante
-          </a>
-        ) : (
-          !anulado && (
-            <Link
-              href={`/cobros/pagos/${pago.id}/adjuntar`}
-              className="inline-flex min-h-toque items-center text-sm font-medium text-sky-700"
-            >
-              📎 Agregar comprobante
-            </Link>
-          )
-        )}
-        {!anulado && <BotonRecibo pagoId={pago.id} />}
-        {anulado ? (
-          <p className="text-sm font-medium text-red-700">
-            Anulado: {pago.anulado_motivo}
-          </p>
-        ) : (
-          <MenuMas etiqueta={`Más opciones del pago de ${pago.cliente_nombre}`} className="ml-auto">
-            <Link
-              href={`/cobros/pagos/${pago.id}/anular`}
-              className="flex min-h-toque items-center rounded-lg px-3 text-base font-medium text-peligro hover:bg-peligro-suave"
-            >
-              Anular pago…
-            </Link>
-          </MenuMas>
-        )}
-      </div>
-    </li>
-  );
-}
-

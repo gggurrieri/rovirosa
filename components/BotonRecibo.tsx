@@ -11,8 +11,19 @@ import { claseBoton } from "@/components/ui/Boton";
  * recibo dentro de la app (con «Volver»); el PDF se comparte desde ahí, solo si hace falta.
  * `grande` es la versión de la confirmación del pago; la compacta va en cada pago de la lista.
  * `enPantallaRecibo`: ya estamos viendo el recibo, así que el segundo botón comparte el PDF.
+ * `soloMandar`: en las filas de pagos «Ver recibo» va dentro del menú ⋯ (una sola acción visible).
  */
-export function BotonRecibo({ pagoId, grande = false, enPantallaRecibo = false }: { pagoId: string; grande?: boolean; enPantallaRecibo?: boolean }) {
+export function BotonRecibo({
+  pagoId,
+  grande = false,
+  enPantallaRecibo = false,
+  soloMandar = false,
+}: {
+  pagoId: string;
+  grande?: boolean;
+  enPantallaRecibo?: boolean;
+  soloMandar?: boolean;
+}) {
   const [estado, accion, enviando] = useActionState<EstadoRecibo, FormData>(mandarRecibo, { error: null });
   const pdf = enPantallaRecibo ? (
     <BotonPDF url={`/cobros/pagos/${pagoId}/recibo`} numero={0} archivo="recibo.pdf" titulo="Recibo de pago" variante="secundario" tamano="accion" ancho>
@@ -45,7 +56,7 @@ export function BotonRecibo({ pagoId, grande = false, enPantallaRecibo = false }
           {enviando ? "Abriendo WhatsApp…" : "Mandar recibo por WhatsApp"}
         </button>
       </form>
-      {pdf}
+      {!soloMandar && pdf}
       {estado.error && (
         <p role="alert" className="w-full text-sm text-peligro">
           {estado.error}{" "}

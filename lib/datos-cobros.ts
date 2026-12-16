@@ -3,7 +3,10 @@
 import { type FilaSaldoCliente, type ItemPendiente, resumenPorCliente } from "./cobros";
 import { aCentavos, fallo } from "./datos";
 import type { Moneda } from "./formato";
+import { type FiltrosPagos, totalPagos } from "./pagos-grilla";
 import { crearClienteServidor } from "./supabase/server";
+
+type Supabase = Awaited<ReturnType<typeof crearClienteServidor>>;
 import type { Montos } from "./tablero";
 
 export type Cliente = { id: string; nombre: string };
@@ -90,16 +93,89 @@ export async function obtenerSaldosClientes() {
   return resumenPorCliente(filas).map((c) => ({ ...c, aFavor: aFavor.get(c.cliente_id) ?? {} }));
 }
 
-export async function obtenerUltimosPagos(cantidad = 15): Promise<Pago[]> {
+const COLUMNAS_PAGO =
+  "id, cliente_id, cliente_nombre, fecha, monto_centavos, moneda, medio, titular, anulado_en, anulado_motivo, a_favor_centavos, comprobante_path";
+
+export async function obtenerUltimosPagos(cantidad = 5): Promise<Pago[]> {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("v_pagos")
-    .select("id, cliente_id, cliente_nombre, fecha, monto_centavos, moneda, medio, titular, anulado_en, anulado_motivo, a_favor_centavos, comprobante_path")
+    .select(COLUMNAS_PAGO)
     .order("fecha", { ascending: false })
     .order("creado_en", { ascending: false })
     .limit(cantidad);
   if (error) fallo("los pagos", error);
   return conAplicaciones(data ?? []);
+}
+
+/** Cuántos pagos vigentes hay, para «Ver todos los pagos (N)» (la lista, por defecto, no muestra anulados). */
+export async function contarPagos(): Promise<number> {
+  const supabase = await crearClienteServidor();
+  const { count, error } = await supabase.from("pagos").select("id", { count: "exact", head: true }).is("anulado_en", null);
+  if (error) fallo("los pagos", error);
+  return count ?? 0;
+}
+
+/** La consulta de pagos con los filtros de la pantalla «Todos los pagos». RLS separa empresas. */
+function consultaPagos(supabase: Supabase, filtros: FiltrosPagos, columnas: string, conteo = false) {
+  let q = supabase.from("v_pagos").select(columnas, conteo ? { count: "exact" } : undefined);
+  if (filtros.cliente) q = q.eq("cliente_id", filtros.cliente);
+  if (filtros.desde) q = q.gte("fecha", filtros.desde);
+  if (filtros.hasta) q = q.lte("fecha", filtros.hasta);
+  if (filtros.medio) q = q.eq("medio", filtros.medio);
+  if (!filtros.anulados) q = q.is("anulado_en", null);
+  return q.order("fecha", { ascending: false }).order("creado_en", { ascending: false }).order("id");
+}
+
+/** Todas las filas de una consulta, de a 1000 (el máximo que devuelve la API por pedido). */
+async function todasLasFilas<T>(filtros: FiltrosPagos, columnas: string, maximo: number): Promise<T[]> {
+  const supabase = await crearClienteServidor();
+  const filas: T[] = [];
+  for (let desde = 0; desde < maximo; desde += 1000) {
+    const { data, error } = await consultaPagos(supabase, filtros, columnas).range(desde, Math.min(desde + 999, maximo - 1));
+    if (error) fallo("los pagos", error);
+    filas.push(...((data ?? []) as T[]));
+    if ((data ?? []).length < 1000) break;
+  }
+  return filas;
+}
+
+export const MAXIMO_TOTAL = 10_000;
+
+/** Una página de pagos con los filtros, cuántos hay y el total cobrado (sin anulados). */
+export async function buscarPagos(filtros: FiltrosPagos, porPagina: number) {
+  const supabase = await crearClienteServidor();
+  const desde = (filtros.pagina - 1) * porPagina;
+  const [pagina, montos] = await Promise.all([
+    consultaPagos(supabase, filtros, COLUMNAS_PAGO, true).range(desde, desde + porPagina - 1),
+    // Para el total alcanza con 3 columnas; el tope evita cientos de pedidos con empresas enormes.
+    todasLasFilas<{ monto_centavos: unknown; moneda: Moneda; anulado_en: string | null }>(filtros, "monto_centavos, moneda, anulado_en", MAXIMO_TOTAL),
+  ]);
+  if (pagina.error?.code === "PGRST103") {
+    // Página más allá de la última (link viejo o escrito a mano): sin filas, con el total para volver.
+    const { count, error } = await consultaPagos(supabase, filtros, "id", true).limit(1);
+    if (error) fallo("los pagos", error);
+    return { filas: [] as Pago[], total: count ?? 0, totales: totalPagos([]), totalRecortado: false, fueraDeRango: true };
+  }
+  if (pagina.error) fallo("los pagos", pagina.error);
+  return {
+    fueraDeRango: false,
+    filas: await conAplicaciones((pagina.data ?? []) as unknown as FilaPago[]),
+    total: pagina.count ?? 0,
+    totales: totalPagos(montos.map((m) => ({ ...m, monto_centavos: aCentavos(m.monto_centavos) }))),
+    /** El total suma solo los primeros MAXIMO_TOTAL pagos (la pantalla lo avisa). */
+    totalRecortado: montos.length >= MAXIMO_TOTAL,
+  };
+}
+
+/** Los pagos para exportar a Excel, con los mismos filtros (hasta `maximo`). */
+export async function pagosParaExportar(filtros: FiltrosPagos, maximo: number): Promise<Pago[]> {
+  const filas = await todasLasFilas<FilaPago>(filtros, COLUMNAS_PAGO, maximo);
+  const conDetalle: Pago[] = [];
+  // De a 50: la lista de ids va en la dirección del pedido, y las aplicaciones de cada lote tienen
+  // que entrar en las 1000 filas que devuelve la API por pedido.
+  for (let i = 0; i < filas.length; i += 50) conDetalle.push(...(await conAplicaciones(filas.slice(i, i + 50))));
+  return conDetalle;
 }
 
 export async function obtenerPago(id: string): Promise<Pago | null> {
