@@ -115,7 +115,8 @@ do $$ begin
 end $$;
 
 do $$ begin
-  perform public.cambiar_estado_viaje('55555555-0000-4000-8000-000000000001', 'programado', 'en_viaje');
+  -- La prueba 1 le cambió la fecha: quedó «reprogramado» (20270111).
+  perform public.cambiar_estado_viaje('55555555-0000-4000-8000-000000000001', 'reprogramado', 'en_viaje');
   perform pg_temp.espera_error($q$select pg_temp.ed(jsonb_build_object('viaje', jsonb_build_object('fecha_salida', public.hoy_ar())))$q$,
     'El viaje ya está en viaje', '5');
   perform pg_temp.espera_error($q$select pg_temp.ed(jsonb_build_object('agregar', jsonb_build_array(jsonb_build_object('cliente_id', (select maria from r), 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'), 'precio_centavos', 1))))$q$,

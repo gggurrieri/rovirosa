@@ -3,8 +3,8 @@ import { FormularioEntrega } from "@/components/entrega/FormularioEntrega";
 import { ColaFotos } from "@/components/entrega/fotos/ColaFotos";
 import { RetiroAutos } from "@/components/entrega/fotos/RetiroAutos";
 import { type GastoChofer, GastosChofer } from "@/components/gastos/GastosChofer";
-import type { AutoAEntregar } from "@/lib/constancias";
-import { formatearFecha } from "@/lib/formato";
+import { type AutoAEntregar, textoSalida } from "@/lib/constancias";
+import { hoyEnArgentina } from "@/lib/formato";
 import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
 import { fotosHabilitadas } from "@/lib/supabase/servicio";
 import { anularGastoConLink, entregarConLink, fotoConLink, gastoConLink, retirarConLink } from "./actions";
@@ -82,7 +82,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
           Viaje #{viaje.numero}: {viaje.origen} → {viaje.destino}
         </h1>
         <p className="mt-1 text-base text-slate-600">
-          Salió el {formatearFecha(viaje.fecha_salida)}
+          {textoSalida(viaje.fecha_salida, hoyEnArgentina())}
           {viaje.unidad && ` · ${viaje.unidad}`}
           {viaje.chofer && ` · ${viaje.chofer}`}
         </p>
