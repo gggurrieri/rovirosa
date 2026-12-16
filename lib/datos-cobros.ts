@@ -151,7 +151,9 @@ export async function buscarPagos(filtros: FiltrosPagos, porPagina: number) {
     // Para el total alcanza con 3 columnas; el tope evita cientos de pedidos con empresas enormes.
     todasLasFilas<{ monto_centavos: unknown; moneda: Moneda; anulado_en: string | null }>(filtros, "monto_centavos, moneda, anulado_en", MAXIMO_TOTAL),
   ]);
-  if (pagina.error?.code === "PGRST103") {
+  // PostgREST responde 416 (PGRST103) o una lista vacía sin total, según la versión.
+  const paginaVacia = !pagina.error && filtros.pagina > 1 && (pagina.data ?? []).length === 0;
+  if (pagina.error?.code === "PGRST103" || paginaVacia) {
     // Página más allá de la última (link viejo o escrito a mano): sin filas, con el total para volver.
     const { count, error } = await consultaPagos(supabase, filtros, "id", true).limit(1);
     if (error) fallo("los pagos", error);
