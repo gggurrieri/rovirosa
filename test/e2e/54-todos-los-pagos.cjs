@@ -86,6 +86,15 @@ const cobradoNorte = Number(c.sql(`select coalesce(sum(monto_centavos), 0) from 
   const sinLogin = await anonimo.request.get(`${c.APP}/cobros/pagos/exportar`, { maxRedirects: 0 });
   c.ok(!(sinLogin.headers()["content-type"] ?? "").includes("text/csv"), "Sin sesión no hay CSV");
 
+  // Un pago viejo cargado recién aparece primero en «Últimos pagos» (orden de carga, no de fecha)
+  const VIEJO = "54545454-0000-4000-8000-000000000001";
+  c.sql(`select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001', false);
+    select public.registrar_pago('${VIEJO}', '${NORTE}', public.hoy_ar() - 60, 1234500, 'ARS');`);
+  await cel.goto(`${c.APP}/cobros`);
+  await c.texto(cel);
+  const primero = await cel.locator("section:has(h2:text('Últimos pagos')) li[data-pago]").first().getAttribute("data-pago");
+  c.ok(primero === VIEJO, "Un pago con fecha de hace 2 meses, cargado recién, aparece primero");
+
   await navegador.close();
   c.terminar();
 })();

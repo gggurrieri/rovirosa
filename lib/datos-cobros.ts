@@ -96,13 +96,17 @@ export async function obtenerSaldosClientes() {
 const COLUMNAS_PAGO =
   "id, cliente_id, cliente_nombre, fecha, monto_centavos, moneda, medio, titular, anulado_en, anulado_motivo, a_favor_centavos, comprobante_path";
 
+/**
+ * Los últimos pagos CARGADOS (no los de fecha más nueva): un pago de hace dos semanas que se carga
+ * hoy tiene que aparecer arriba, para que quien lo cargó lo vea y pueda mandar el recibo.
+ */
 export async function obtenerUltimosPagos(cantidad = 5): Promise<Pago[]> {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase
     .from("v_pagos")
     .select(COLUMNAS_PAGO)
-    .order("fecha", { ascending: false })
     .order("creado_en", { ascending: false })
+    .order("id")
     .limit(cantidad);
   if (error) fallo("los pagos", error);
   return conAplicaciones(data ?? []);
