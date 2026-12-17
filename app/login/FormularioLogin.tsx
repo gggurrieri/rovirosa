@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { type EstadoLogin, iniciarSesion } from "./actions";
 
@@ -48,6 +49,9 @@ export function FormularioLogin() {
       >
         {enviando ? "Entrando…" : "Entrar"}
       </button>
+      <Link href="/recuperar" prefetch={false} className="flex min-h-11 items-center justify-center text-base font-medium text-sky-700">
+        ¿Olvidaste tu contraseña?
+      </Link>
     </form>
   );
 }

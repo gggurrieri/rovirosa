@@ -17,7 +17,9 @@ function archivos(dir: string): string[] {
 
 const PRIVADAS = ["app/(app)"];
 /** Con acciones o rutas que no piden sesión a propósito (tienen su propio control). */
-const PUBLICAS = ["app/entrega", "app/login", "app/registro"];
+// recuperar: pide el mail (misma respuesta exista o no el email). nueva-clave: exige la sesión del
+// link del mail de recuperación (puedeElegirClave), no la de la app.
+const PUBLICAS = ["app/entrega", "app/login", "app/registro", "app/recuperar", "app/nueva-clave"];
 const codigo = ["app", "components", "lib"]
   .flatMap((d) => archivos(d))
   .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
