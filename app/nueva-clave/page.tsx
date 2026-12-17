@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { puedeElegirClave } from "@/lib/recuperar";
+import { destinoSinPermiso, puedeElegirClave } from "@/lib/recuperar";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { FormularioNuevaClave } from "./FormularioNuevaClave";
 
@@ -11,7 +11,7 @@ export default async function PaginaNuevaClave() {
   const supabase = await crearClienteServidor();
   const { data } = await supabase.auth.getClaims();
   const email = typeof data?.claims?.email === "string" ? data.claims.email : null;
-  if (!email || !puedeElegirClave(data?.claims)) redirect("/recuperar?vencido=1");
+  if (!email || !puedeElegirClave(data?.claims)) redirect(destinoSinPermiso(data?.claims));
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pt-10 pb-10">
       <p className="mb-10 text-lg font-bold tracking-tight text-primario">TrakRoad</p>

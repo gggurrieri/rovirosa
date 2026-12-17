@@ -8,7 +8,12 @@ import { type EstadoRecuperar, pedirRecuperacion } from "./actions";
 
 const inicial: EstadoRecuperar = { error: null, email: "", enviado: false };
 
-export function FormularioRecuperar({ vencido }: { vencido: boolean }) {
+const AVISO_VENCIDO = {
+  link: "Ese link ya no sirve: vence a la hora y se usa una sola vez. Si pediste más de uno, solo sirve el último. Pedí uno nuevo acá.",
+  tiempo: "Pasaron más de 15 minutos desde que abriste el link. Pedí uno nuevo acá y elegí la contraseña apenas lo abras.",
+};
+
+export function FormularioRecuperar({ vencido }: { vencido: "link" | "tiempo" | null }) {
   const [estado, accion, enviando] = useActionState(pedirRecuperacion, inicial);
   const [corregido, setCorregido] = useState<EstadoRecuperar | null>(null);
 
@@ -20,7 +25,7 @@ export function FormularioRecuperar({ vencido }: { vencido: boolean }) {
       <p className="mt-2 mb-8 text-lg text-tinta-3">Escribí tu email y te mandamos un link para elegir una nueva.</p>
       {vencido && (
         <p role="status" className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
-          Ese link ya no sirve: vence a la hora, se usa una sola vez y hay que abrirlo en el mismo celular o computadora donde lo pediste. Pedí uno nuevo acá.
+          {AVISO_VENCIDO[vencido]}
         </p>
       )}
       <form action={accion} className="flex flex-col gap-5" noValidate>
@@ -46,8 +51,8 @@ export function FormularioRecuperar({ vencido }: { vencido: boolean }) {
 
 const PASOS = [
   "Abrí el mail que te mandamos. Llega en uno o dos minutos.",
-  "Tocá el link desde este mismo celular o computadora.",
-  "Elegí tu contraseña nueva y listo: entrás directo.",
+  "Tocá «Elegir mi contraseña nueva». Si te llegó más de uno, usá el último.",
+  "Elegí tu contraseña nueva y listo.",
 ];
 
 /** Igual exista o no el email, se muestra lo mismo (nadie puede averiguar quién tiene usuario). */

@@ -7,6 +7,13 @@ const SIMULADO = "http://127.0.0.1:54321";
 const EMAIL = "dueno@demo.com";
 const mail = async (email) => (await fetch(`${SIMULADO}/_mail?email=${encodeURIComponent(email)}`)).json();
 
+// Abrir el link del mail: primero «Continuar» (abrirlo solo no lo gasta) y después el toque.
+async function abrirLink(page, query) {
+  await page.goto(`${c.APP}/auth/recuperar?${query}`);
+  await page.waitForURL(/\/recuperar\/continuar\?/);
+  await Promise.all([page.waitForURL((u) => u.pathname !== "/recuperar/continuar"), page.click("button:has-text('Continuar')")]);
+}
+
 async function pedirLink(page, email) {
   await page.goto(`${c.APP}/recuperar`);
   await page.fill("input[name=email]", email);
@@ -38,13 +45,17 @@ async function pedirLink(page, email) {
 
   // El link por defecto abierto en otro navegador no sirve (y lo explica)
   const otro = await c.nuevaPagina(navegador);
-  await otro.goto(`${c.APP}/auth/recuperar?code=${primero.code}`);
-  c.ok(/\/recuperar\?vencido=1$/.test(otro.url()) && (await c.texto(otro)).includes("Ese link ya no sirve"),
+  await abrirLink(otro, `code=${primero.code}`);
+  c.ok(/\/recuperar\?vencido=link$/.test(otro.url()) && (await c.texto(otro)).includes("Ese link ya no sirve"),
     "El link por defecto en otro navegador avisa y ofrece pedir uno nuevo");
 
   await pedirLink(cel, EMAIL);
   const segundo = await mail(EMAIL);
-  await cel.goto(`${c.APP}/auth/recuperar?code=${segundo.code}`);
+  // Abrirlo (como hacen los antivirus del mail) sin tocar «Continuar» no lo gasta
+  const antivirus = await c.nuevaPagina(navegador);
+  await antivirus.goto(`${c.APP}/auth/recuperar?code=${segundo.code}`);
+  c.ok((await c.texto(antivirus)).includes("Continuar"), "Abrir el link muestra «Continuar» sin usarlo");
+  await abrirLink(cel, `code=${segundo.code}`);
   await cel.waitForURL(/\/nueva-clave$/);
   let t = await c.texto(cel);
   c.ok(t.includes("Elegí tu contraseña nueva") && t.includes(EMAIL), "El link abre «Elegí tu contraseña nueva» con el email");
@@ -63,11 +74,13 @@ async function pedirLink(page, email) {
 
   await cel.fill("input[name=password]", "camion2026");
   await cel.fill("input[name=repetir]", "camion2026");
+  await cel.check("text=Mostrar contraseña");
+  c.ok((await cel.getAttribute("input[name=password]", "type")) === "text", "«Mostrar contraseña» deja ver lo que se escribió");
   await cel.click("button[type=submit]");
   await cel.waitForSelector("text=Listo, ya tenés contraseña nueva");
   await cel.screenshot({ path: `${c.CAPTURAS}/55-listo-375.png` });
-  await Promise.all([cel.waitForURL((u) => u.pathname === "/"), cel.click("a:has-text('Entrar a TrakRoad')")]);
-  c.ok(!(await c.texto(cel)).includes("Entrar"), "«Entrar a TrakRoad» lleva a Inicio con la sesión abierta");
+  await Promise.all([cel.waitForURL((u) => u.pathname === "/"), cel.click("a:has-text('Seguir acá')")]);
+  c.ok(!(await c.texto(cel)).includes("Entrar"), "«Seguir acá» lleva a Inicio con la sesión abierta");
 
   // 4. Entrar con la contraseña nueva sí, con la vieja no
   const nueva = await c.nuevaPagina(navegador);
@@ -78,23 +91,33 @@ async function pedirLink(page, email) {
 
   // 5. Con una sesión normal (celular prestado) no se puede cambiar la contraseña sin el link
   await nueva.goto(`${c.APP}/nueva-clave`);
-  c.ok(/\/recuperar\?vencido=1$/.test(nueva.url()), "Una sesión abierta cualquiera no alcanza para elegir contraseña");
+  c.ok(/\/recuperar\?vencido=link$/.test(nueva.url()), "Una sesión abierta cualquiera no alcanza para elegir contraseña");
 
   // 6. El link con token_hash (plantilla nueva del mail) sirve en otro dispositivo, una sola vez
   await pedirLink(cel, EMAIL);
   const tercero = await mail(EMAIL);
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
-  await pc.goto(`${c.APP}/auth/recuperar?token_hash=${tercero.token_hash}&type=recovery`);
+  await abrirLink(pc, `token_hash=${tercero.token_hash}&type=recovery`);
   await pc.waitForURL(/\/nueva-clave$/);
   c.ok(await c.sinScrollHorizontal(pc), "Contraseña nueva sin scroll horizontal a 1280 px");
   await pc.screenshot({ path: `${c.CAPTURAS}/55-nueva-clave-1280.png` });
   const reuso = await c.nuevaPagina(navegador);
-  await reuso.goto(`${c.APP}/auth/recuperar?token_hash=${tercero.token_hash}&type=recovery`);
-  c.ok(/\/recuperar\?vencido=1$/.test(reuso.url()), "El link del mail se usa una sola vez");
+  await abrirLink(reuso, `token_hash=${tercero.token_hash}&type=recovery`);
+  c.ok(/\/recuperar\?vencido=link$/.test(reuso.url()), "El link del mail se usa una sola vez");
 
   // 7. Un link inventado no sirve
-  await reuso.goto(`${c.APP}/auth/recuperar?token_hash=inventado&type=recovery`);
-  c.ok(/\/recuperar\?vencido=1$/.test(reuso.url()), "Un link inventado no sirve");
+  await abrirLink(reuso, "token_hash=inventado&type=recovery");
+  c.ok(/\/recuperar\?vencido=link$/.test(reuso.url()), "Un link inventado no sirve");
+
+  // 8. Otro sitio no puede usar un link en nombre de alguien (el POST pide nuestro origen)
+  await pedirLink(cel, EMAIL);
+  const cuarto = await mail(EMAIL);
+  const ajeno = await fetch(`${c.APP}/auth/recuperar`, {
+    method: "POST", redirect: "manual",
+    headers: { origin: "https://otro-sitio.com", "content-type": "application/x-www-form-urlencoded" },
+    body: `token_hash=${cuarto.token_hash}&type=recovery`,
+  });
+  c.ok(/vencido=link$/.test(ajeno.headers.get("location") ?? ""), "Un POST desde otro sitio no usa el link");
 
   await navegador.close();
   c.terminar();

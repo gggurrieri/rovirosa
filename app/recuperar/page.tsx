@@ -10,7 +10,7 @@ export default async function PaginaRecuperar({ searchParams }: PageProps<"/recu
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pt-10 pb-10">
       <p className="mb-10 text-lg font-bold tracking-tight text-primario">TrakRoad</p>
       <div className="flex flex-1 flex-col justify-center pb-[10vh]">
-        <FormularioRecuperar vencido={vencido === "1"} />
+        <FormularioRecuperar vencido={vencido === "tiempo" ? "tiempo" : vencido ? "link" : null} />
       </div>
     </main>
   );

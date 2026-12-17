@@ -172,7 +172,10 @@ El servidor de mails que trae Supabase **solo manda a los miembros del equipo de
    - Sender email: el Gmail de TrakRoad · Sender name: `TrakRoad`
    - Host: `smtp.gmail.com` · Port: `587` · Username: el Gmail de TrakRoad · Password: la clave de 16 letras
 3. En **Authentication → Emails → Templates → Confirm signup**: asunto `Confirmá tu usuario de TrakRoad` y como cuerpo el contenido de `supabase/plantillas/confirmar-registro.html`.
-4. Probalo registrando un email que no sea del equipo de Supabase.
+4. En **Authentication → Emails → Templates → Reset password**: asunto `Elegí una contraseña nueva para TrakRoad` y como cuerpo el contenido de `supabase/plantillas/recuperar-clave.html` (el link con `token_hash` sirve en cualquier dispositivo; con la plantilla de Supabase solo serviría en el mismo navegador donde se pidió).
+5. En **Authentication → URL Configuration**: el Site URL es `https://trakroad.com.ar` y la lista permitida incluye `https://trakroad.com.ar/**` (los links de los mails vuelven a `/auth/confirmar` y `/auth/recuperar`).
+6. En **Authentication → Emails → Security notifications** (si está disponible): prendé «Password changed», así cada usuario se entera si alguien cambia su contraseña.
+7. Probalo registrando un email que no sea del equipo de Supabase, y pidiendo «¿Olvidaste tu contraseña?» con ese mismo email.
 
 Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia en **Authentication → Rate Limits**); alcanza de sobra.
 

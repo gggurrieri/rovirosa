@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mensajeRecuperacion, nuevaClave, vieneDelLinkDeRecuperacion } from "./recuperar";
+import { destinoSinPermiso, mensajeRecuperacion, nuevaClave, vieneDelLinkDeRecuperacion } from "./recuperar";
 
 const AHORA = 1_800_000_000;
 
@@ -26,6 +26,18 @@ describe("nuevaClave", () => {
     expect(nuevaClave.safeParse({ password: "corta", repetir: "corta" }).error?.issues[0].message).toContain("8 caracteres");
     expect(nuevaClave.safeParse({ password: "camion2026", repetir: "camion2027" }).error?.issues[0].message).toContain("no coinciden");
     expect(nuevaClave.safeParse({ password: "camion2026", repetir: "camion2026" }).success).toBe(true);
+  });
+});
+
+describe("destinoSinPermiso y largo", () => {
+  it("distingue link vencido por tiempo de sesión sin link", () => {
+    expect(destinoSinPermiso({ amr: [{ method: "recovery", timestamp: 1 }] })).toBe("/recuperar?vencido=tiempo");
+    expect(destinoSinPermiso({ amr: [{ method: "password", timestamp: 1 }] })).toBe("/recuperar?vencido=link");
+    expect(destinoSinPermiso(null)).toBe("/recuperar?vencido=link");
+  });
+  it("corta a 72 bytes (las ñ y tildes ocupan 2)", () => {
+    expect(nuevaClave.safeParse({ password: "a".repeat(72), repetir: "a".repeat(72) }).success).toBe(true);
+    expect(nuevaClave.safeParse({ password: "ñ".repeat(37), repetir: "ñ".repeat(37) }).success).toBe(false);
   });
 });
 

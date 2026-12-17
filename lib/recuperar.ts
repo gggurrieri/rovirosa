@@ -11,13 +11,25 @@ type Amr = { method?: unknown; timestamp?: unknown }[];
  * nueva sin saber la anterior: con una sesión abierta cualquiera (un celular prestado) no alcanza.
  */
 export function vieneDelLinkDeRecuperacion(claims: { amr?: unknown } | null | undefined, ahoraSeg: number): boolean {
+  const ultimo = ultimoLink(claims);
+  return ultimo > 0 && ahoraSeg - ultimo <= MINUTOS_PARA_ELEGIR * 60;
+}
+
+/** Segundo en que se usó el link del mail por última vez en esta sesión (0 si nunca). */
+function ultimoLink(claims: { amr?: unknown } | null | undefined): number {
   const amr = Array.isArray(claims?.amr) ? (claims.amr as Amr) : [];
-  const ultimo = Math.max(
+  return Math.max(
     0,
     ...amr.filter((a) => /^(recovery|otp)$/.test(String(a?.method))).map((a) => (typeof a?.timestamp === "number" ? a.timestamp : 0)),
   );
-  return ultimo > 0 && ahoraSeg - ultimo <= MINUTOS_PARA_ELEGIR * 60;
 }
+
+/**
+ * A dónde mandar a quien no puede elegir contraseña: si usó el link pero pasaron los 15 minutos,
+ * «tiempo» (se le dice eso); si no, «link» (pedí uno nuevo).
+ */
+export const destinoSinPermiso = (claims: { amr?: unknown } | null | undefined) =>
+  `/recuperar?vencido=${ultimoLink(claims) > 0 ? "tiempo" : "link"}`;
 
 /** Lo mismo, con la hora actual (para pantallas y acciones del servidor). */
 export const puedeElegirClave = (claims: { amr?: unknown } | null | undefined) => vieneDelLinkDeRecuperacion(claims, Math.floor(Date.now() / 1000));
@@ -26,7 +38,7 @@ export const emailRecuperar = z.email({ error: "Revisá el email: no parece vál
 
 export const nuevaClave = z
   .object({
-    password: z.string().min(8, { error: "La contraseña tiene que tener al menos 8 caracteres." }).max(72, { error: "Es muy larga: hasta 72 caracteres." }),
+    password: z.string().min(8, { error: "La contraseña tiene que tener al menos 8 caracteres." }).refine((p) => new TextEncoder().encode(p).length <= 72, { error: "Es muy larga: probá con una más corta." }),
     repetir: z.string(),
   })
   .refine((d) => d.password === d.repetir, { error: "Las dos contraseñas no coinciden. Escribilas de nuevo.", path: ["repetir"] });

@@ -1,13 +1,15 @@
 "use client";
 
 import { Boton, estiloCampo } from "@/components/ui";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { type EstadoNuevaClave, guardarNuevaClave } from "./actions";
 
 const inicial: EstadoNuevaClave = { error: null };
 
 export function FormularioNuevaClave({ email }: { email: string }) {
   const [estado, accion, enviando] = useActionState(guardarNuevaClave, inicial);
+  const [ver, setVer] = useState(false);
+  const tipo = ver ? "text" : "password";
 
   return (
     <>
@@ -18,11 +20,15 @@ export function FormularioNuevaClave({ email }: { email: string }) {
         <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
         <label className="flex flex-col gap-2">
           <span className="text-base font-medium text-tinta-2">Contraseña nueva (mínimo 8 caracteres)</span>
-          <input name="password" type="password" autoComplete="new-password" minLength={8} required className={estiloCampo} />
+          <input name="password" type={tipo} autoComplete="new-password" minLength={8} required autoFocus className={estiloCampo} />
         </label>
         <label className="flex flex-col gap-2">
           <span className="text-base font-medium text-tinta-2">Repetila</span>
-          <input name="repetir" type="password" autoComplete="new-password" minLength={8} required className={estiloCampo} />
+          <input name="repetir" type={tipo} autoComplete="new-password" minLength={8} required className={estiloCampo} />
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-tinta-2">
+          <input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} className="size-5" />
+          Mostrar contraseña
         </label>
         {estado.error && (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800">

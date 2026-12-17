@@ -1,9 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { COOKIE_BLOQUEO } from "@/lib/bloqueo";
-import { mensajeRecuperacion, nuevaClave, puedeElegirClave } from "@/lib/recuperar";
+import { destinoSinPermiso, mensajeRecuperacion, nuevaClave, puedeElegirClave } from "@/lib/recuperar";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type EstadoNuevaClave = { error: string | null };
@@ -17,7 +15,7 @@ export async function guardarNuevaClave(_anterior: EstadoNuevaClave, formData: F
   const supabase = await crearClienteServidor();
   const { data } = await supabase.auth.getClaims();
   const email = typeof data?.claims?.email === "string" ? data.claims.email : null;
-  if (!email || !puedeElegirClave(data?.claims)) redirect("/recuperar?vencido=1");
+  if (!email || !puedeElegirClave(data?.claims)) redirect(destinoSinPermiso(data?.claims));
 
   const validacion = nuevaClave.safeParse({ password: formData.get("password") ?? "", repetir: formData.get("repetir") ?? "" });
   if (!validacion.success) return { error: validacion.error.issues[0].message };
@@ -25,9 +23,12 @@ export async function guardarNuevaClave(_anterior: EstadoNuevaClave, formData: F
   const { error } = await supabase.auth.updateUser({ password: validacion.data.password });
   if (error) return { error: mensajeRecuperacion(error.code) };
 
-  // Entrar con la contraseña nueva: la sesión pasa a ser un ingreso normal (cuenta para el bloqueo).
-  await supabase.auth.signInWithPassword({ email, password: validacion.data.password });
-  (await cookies()).delete(COOKIE_BLOQUEO);
+  // Si la contraseña vieja estaba en manos de otro, sus sesiones se cierran.
+  await supabase.auth.signOut({ scope: "others" });
+  // Entrar con la contraseña nueva: la sesión pasa a ser un ingreso normal. El bloqueo por
+  // inactividad NO se levanta: con el celular de otro en la mano, el mail no reemplaza al Face ID.
+  const { error: alEntrar } = await supabase.auth.signInWithPassword({ email, password: validacion.data.password });
+  if (alEntrar) redirect("/login");
   // A otra pantalla: esta exige la sesión del link, que ya se reemplazó por la de la contraseña.
   redirect("/nueva-clave/lista");
 }
