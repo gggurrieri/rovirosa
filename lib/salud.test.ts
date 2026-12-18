@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clasificarError, porcentajeUso, duracion, filaFlujo, formatearMs, resumirSalud, type SaludCruda } from "./salud";
+import { clasificarError, codigoMail, resultadoMail, porcentajeUso, duracion, filaFlujo, formatearMs, resumirSalud, type SaludCruda } from "./salud";
 
 const base = (cambios: Partial<SaludCruda> = {}): SaludCruda => ({
   ahora: "2026-12-08T15:00:00Z",
@@ -122,5 +122,45 @@ describe("porcentajeUso", () => {
     expect(porcentajeUso(700, 500)).toEqual({ porcentaje: 100, alerta: true });
     expect(porcentajeUso(10, 0)).toEqual({ porcentaje: 0, alerta: false });
     expect(porcentajeUso(-5, 500)).toEqual({ porcentaje: 0, alerta: false });
+  });
+});
+
+describe("resultadoMail", () => {
+  it("sin error, el mail salió", () => {
+    expect(resultadoMail(null)).toBe("ok");
+  });
+  it("el SMTP rechazado o caído es una falla de la plataforma", () => {
+    expect(resultadoMail({ status: 500, code: "unexpected_failure" })).toBe("error_servidor");
+    expect(resultadoMail({ status: 502 })).toBe("error_servidor");
+    expect(resultadoMail({ code: "unexpected_failure" })).toBe("error_servidor");
+  });
+  it("como llega una caída con supabase-js (AuthRetryableFetchError: 500 sin código, o 0 sin conexión)", () => {
+    expect(resultadoMail({ status: 500, code: undefined })).toBe("error_servidor");
+    expect(resultadoMail({ status: 0 })).toBe("error_servidor");
+  });
+  it("sin el SMTP propio, Supabase no manda a nadie de afuera: es caída aunque sea 400", () => {
+    expect(resultadoMail({ status: 400, code: "email_address_not_authorized" })).toBe("error_servidor");
+  });
+  it("sin respuesta de Supabase (sin status) también es falla", () => {
+    expect(resultadoMail({ code: null })).toBe("error_servidor");
+  });
+  it("email mal escrito, usuario existente o tope de mails no son caídas", () => {
+    expect(resultadoMail({ status: 400, code: "email_address_invalid" })).toBe("rechazado");
+    expect(resultadoMail({ status: 422, code: "user_already_exists" })).toBe("rechazado");
+    expect(resultadoMail({ status: 429, code: "over_email_send_rate_limit" })).toBe("rechazado");
+  });
+});
+
+describe("codigoMail", () => {
+  it("guarda solo códigos con forma de código", () => {
+    expect(codigoMail({ code: "unexpected_failure" })).toBe("unexpected_failure");
+    expect(codigoMail({ code: "Algo raro con espacios" })).toBeNull();
+    expect(codigoMail({ code: "x".repeat(61) })).toBeNull();
+    expect(codigoMail(null)).toBeNull();
+  });
+  it("sin código, el estado HTTP (para saber si fue el SMTP o la conexión)", () => {
+    expect(codigoMail({ status: 500 })).toBe("http_500");
+    expect(codigoMail({ status: 0 })).toBe("http_0");
+    expect(codigoMail({})).toBeNull();
   });
 });

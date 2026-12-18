@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { anotarMail, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { urlSitio } from "@/lib/url-base";
 
@@ -23,10 +24,13 @@ export async function registrarse(_anterior: EstadoRegistro, formData: FormData)
   if (!validacion.success) return { error: validacion.error.issues[0].message, email, enviado: false };
 
   const supabase = await crearClienteServidor();
-  const { data, error } = await supabase.auth.signUp({
-    ...validacion.data,
-    options: { emailRedirectTo: `${await urlSitio()}/auth/confirmar` },
-  });
+  const emailRedirectTo = `${await urlSitio()}/auth/confirmar`;
+  const medido = inicio();
+  const { data, error } = await supabase.auth.signUp({ ...validacion.data, options: { emailRedirectTo } });
+  // No sale ningún mail (no se anota) con sesión directa (proyecto sin confirmar emails) ni si el
+  // email ya tenía usuario confirmado: Supabase devuelve un usuario sin identidades y no manda nada.
+  const yaExistia = !error && data?.user?.identities?.length === 0;
+  if (!data?.session && !yaExistia) anotarMail(supabase, medido, Promise.resolve({ error }));
   if (error) return { error: mensajeDeError(error.code), email, enviado: false };
   // Si el proyecto no pide confirmar el email, ya queda con sesión.
   if (data.session) redirect("/");

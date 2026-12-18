@@ -9,7 +9,8 @@ export type Flujo =
   | "registrar_cobro"
   | "recordatorio"
   | "entrega_link"
-  | "foto_link";
+  | "foto_link"
+  | "mail_acceso";
 
 export type Resultado = "ok" | "error_servidor" | "rechazado";
 
@@ -21,6 +22,7 @@ export const NOMBRE_FLUJO: Record<Flujo, string> = {
   recordatorio: "Recordatorio de cobro",
   entrega_link: "Entrega con el link del chofer",
   foto_link: "Fotos con el link del chofer",
+  mail_acceso: "Mails de acceso (contraseña y alta)",
 };
 
 /** Sin chequeo hace más de esto: el chequeo automático (pg_cron) dejó de andar. */
@@ -37,6 +39,39 @@ const CODIGOS_DE_NEGOCIO = new Set(["P0001", "P0002", "22023"]);
 export function clasificarError(error: { code?: string | null } | null | undefined): Resultado {
   if (!error) return "ok";
   return error.code && CODIGOS_DE_NEGOCIO.has(error.code) ? "rechazado" : "error_servidor";
+}
+
+/**
+ * Resultado de pedirle a Supabase Auth un mail (recuperar la contraseña o crear el usuario).
+ * Falla de la plataforma: Supabase contestó 5xx (el SMTP rechazó la clave, se cayó Resend) o
+ * no contestó. Lo demás (email mal escrito, usuario que ya existe, tope de mails por hora) es
+ * un rechazo: la persona recibe un mensaje y no es una caída.
+ */
+export function resultadoMail(error: { status?: number; code?: string | null } | null | undefined): Resultado {
+  if (!error) return "ok";
+  if (error.code && CODIGOS_MAIL_CAIDO.has(error.code)) return "error_servidor";
+  if (!error.status || error.status >= 500) return "error_servidor";
+  return "rechazado";
+}
+
+/**
+ * Códigos que, aunque lleguen como 4xx, quieren decir que no sale ningún mail: se apagó el SMTP
+ * propio (el de Supabase solo manda al equipo del proyecto) o Supabase no pudo mandar.
+ */
+const CODIGOS_MAIL_CAIDO = new Set(["email_address_not_authorized", "unexpected_failure"]);
+
+/**
+ * Para diagnosticar: el código de Supabase si tiene forma de código (la base no guarda otra
+ * cosa) o, si no trae (una caída llega sin código), el estado HTTP: «http_500», «http_0» (sin
+ * conexión entre el servidor y Supabase).
+ */
+export function codigoMail(error: { status?: number; code?: string | null } | null | undefined): string | null {
+  if (!error) return null;
+  const codigo = error.code ?? null;
+  if (codigo) return /^[a-z0-9_]{1,60}$/.test(codigo) ? codigo : null;
+  return typeof error.status === "number" && Number.isInteger(error.status) && error.status >= 0 && error.status < 1000
+    ? `http_${error.status}`
+    : null;
 }
 
 export type SaludCruda = {
