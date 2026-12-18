@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { FormularioRecuperar } from "./FormularioRecuperar";
 
@@ -12,6 +13,9 @@ export default async function PaginaRecuperar({ searchParams }: PageProps<"/recu
       <div className="flex flex-1 flex-col justify-center pb-[10vh]">
         <FormularioRecuperar vencido={vencido === "tiempo" ? "tiempo" : vencido ? "link" : null} />
       </div>
+      <Link href="/ayuda/mail?desde=recuperar" prefetch={false} className="flex min-h-toque items-center justify-center text-base font-medium text-tinta-2 underline underline-offset-4">
+        ¿Necesitás ayuda?
+      </Link>
     </main>
   );
 }

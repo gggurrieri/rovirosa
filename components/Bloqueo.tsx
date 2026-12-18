@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { almacen, useEquipo } from "@/components/useLlaves";
 import { claveLlave, claveUltimoUso, debeBloquear, mensajeErrorLlave } from "@/lib/bloqueo";
@@ -102,6 +104,7 @@ async function desbloquearConLlave(userId: string, alFirmar: () => void): Promis
  * desbloquear, vuelve a esa dirección.
  */
 export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: number; volver?: string }) {
+  const router = useRouter();
   const { desbloqueo } = useEquipo();
   const bloqueadoEnPagina = useSyncExternalStore(escucharBloqueo, estaBloqueado, () => false);
   const bloqueado = volver !== undefined || bloqueadoEnPagina;
@@ -255,6 +258,19 @@ export function Bloqueo({ userId, minutos, volver }: { userId: string; minutos: 
           Entrar con email y contraseña
         </button>
       </form>
+      <Link
+        href="/ayuda/bloqueo?desde=desbloquear"
+        prefetch={false}
+        onClick={(e) => {
+          // Lleva la pantalla donde estaba, para volver ahí al desbloquear desde la ayuda.
+          e.preventDefault();
+          const donde = volver ?? `${window.location.pathname}${window.location.search}`;
+          router.push(`/ayuda/bloqueo?desde=desbloquear&volver=${encodeURIComponent(donde)}`);
+        }}
+        className="flex min-h-11 items-center px-3 text-base font-medium text-sky-100 underline"
+      >
+        ¿Necesitás ayuda?
+      </Link>
     </div>
   );
 }

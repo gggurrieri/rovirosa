@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { siHaySesionIrAInicio } from "@/lib/guardia";
 import { FormularioRegistro } from "./FormularioRegistro";
@@ -12,6 +13,9 @@ export default async function PaginaRegistro() {
       <div className="flex flex-1 flex-col justify-center pb-[10vh]">
         <FormularioRegistro />
       </div>
+      <Link href="/ayuda/alta?desde=registro" prefetch={false} className="flex min-h-toque items-center justify-center text-base font-medium text-tinta-2 underline underline-offset-4">
+        ¿Necesitás ayuda?
+      </Link>
     </main>
   );
 }
