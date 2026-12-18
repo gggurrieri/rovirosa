@@ -4,11 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Columnas } from "@/components/graficos/Columnas";
 import { Aviso, Chip, EncabezadoPagina, Tarjeta, type TonoChip } from "@/components/ui";
-import { obtenerAdopcion, obtenerAsistente, obtenerAvisos, obtenerFunciones, obtenerRegistroAvisos, obtenerPreguntasBeta, obtenerSalud } from "@/lib/datos-plataforma";
+import { obtenerAdopcion, obtenerAsistente, obtenerAyuda, obtenerAvisos, obtenerFunciones, obtenerRegistroAvisos, obtenerPreguntasBeta, obtenerSalud } from "@/lib/datos-plataforma";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EmpresaResumida, type Montos, type Semaforo, nombreSemana, resumirAdopcion } from "@/lib/plataforma";
 import { resumirSalud } from "@/lib/salud";
 import { Asistente } from "./Asistente";
+import { AyudaPublica } from "./AyudaPublica";
 import { AsistenteBeta } from "./AsistenteBeta";
 import { Avisos } from "./Avisos";
 import { Funciones } from "./Funciones";
@@ -93,12 +94,13 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
   const elegida = encontrada ?? empresas[0];
   const saludOk = salud && salud !== "requiere_llave" ? salud : null;
   const alertaSalud = saludOk ? resumirSalud(saludOk).estado !== "bien" : false;
-  const [funciones, avisos, registroAvisos, asistente, preguntas] = await Promise.all([
+  const [funciones, avisos, registroAvisos, asistente, preguntas, ayuda] = await Promise.all([
     vista === "funciones" ? obtenerFunciones() : null,
     vista === "avisos" ? obtenerAvisos() : null,
     vista === "avisos" ? obtenerRegistroAvisos() : null,
     vista === "asistente" ? obtenerAsistente() : null,
     vista === "asistente" && elegida ? obtenerPreguntasBeta(elegida.id) : null,
+    vista === "asistente" ? obtenerAyuda() : null,
   ]);
 
   return (
@@ -138,6 +140,7 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
       {vista === "asistente" && (
         <>
           {asistente && <Asistente a={asistente} />}
+          {ayuda && <AyudaPublica a={ayuda} />}
           {elegida && (
             <>
               <SelectorEmpresa empresas={empresas} elegida={elegida.id} vista="asistente" />

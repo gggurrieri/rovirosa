@@ -18,8 +18,9 @@ function archivos(dir: string): string[] {
 const PRIVADAS = ["app/(app)"];
 /** Con acciones o rutas que no piden sesión a propósito (tienen su propio control). */
 // recuperar: pide el mail (misma respuesta exista o no el email). nueva-clave: exige la sesión del
-// link del mail de recuperación (puedeElegirClave), no la de la app.
-const PUBLICAS = ["app/entrega", "app/login", "app/registro", "app/recuperar", "app/nueva-clave"];
+// link del mail de recuperación (puedeElegirClave), no la de la app. ayuda: temas fijos sin datos;
+// el voto solo llega con la clave que dio la base al abrir el tema.
+const PUBLICAS = ["app/entrega", "app/login", "app/registro", "app/recuperar", "app/nueva-clave", "app/ayuda"];
 const codigo = ["app", "components", "lib"]
   .flatMap((d) => archivos(d))
   .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));

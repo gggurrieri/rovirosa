@@ -102,6 +102,35 @@ export async function obtenerAsistente(): Promise<ResumenAsistenteCrudo | null> 
   };
 }
 
+export type ResumenAyuda = {
+  dias: number;
+  total: number;
+  votos_si: number;
+  votos_no: number;
+  /** Más consultas en una sola hora: cerca de 120 (el tope) indica que alguien llenó el cupo. */
+  max_por_hora: number;
+  por_tema: { tema: string; n: number; si: number; no: number }[];
+  por_desde: Record<string, number>;
+};
+
+/** Medición de la ayuda pública (/ayuda) de los últimos 30 días (solo soporte; null para el resto). */
+export async function obtenerAyuda(): Promise<ResumenAyuda | null> {
+  const { data, error } = await (await crearClienteServidor()).rpc("ayuda_plataforma", { p_dias: 30 });
+  if (error) fallo("la medición de la ayuda", error);
+  if (!data) return null;
+  const d = data as ResumenAyuda;
+  const n = (x: unknown) => Number(x) || 0;
+  return {
+    dias: n(d.dias),
+    total: n(d.total),
+    votos_si: n(d.votos_si),
+    votos_no: n(d.votos_no),
+    max_por_hora: n(d.max_por_hora),
+    por_tema: (d.por_tema ?? []).map((t) => ({ tema: t.tema, n: n(t.n), si: n(t.si), no: n(t.no) })),
+    por_desde: Object.fromEntries(Object.entries(d.por_desde ?? {}).map(([k, v]) => [k, n(v)])),
+  };
+}
+
 /** Catálogo de funcionalidades, estado por empresa y últimos cambios (solo soporte con Face ID; si no, null). */
 export async function obtenerFunciones(): Promise<FuncionesPlataforma | null> {
   const { data, error } = await (await crearClienteServidor()).rpc("funciones_plataforma");

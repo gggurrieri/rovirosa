@@ -1,7 +1,7 @@
 import { exigirApp } from "@/lib/guardia";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Instalar } from "./Instalar";
+import { Instalar } from "@/components/Instalar";
 
 export const metadata: Metadata = { title: "Instalá la app · TrakRoad" };
 

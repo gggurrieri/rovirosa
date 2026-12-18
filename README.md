@@ -177,7 +177,7 @@ El servidor de mails que trae Supabase **solo manda a los miembros del equipo de
 6. En **Authentication → Emails → Security notifications** (si está disponible): prendé «Password changed», así cada usuario se entera si alguien cambia su contraseña.
 7. Probalo registrando un email que no sea del equipo de Supabase, y pidiendo «¿Olvidaste tu contraseña?» con ese mismo email.
 
-Con SMTP propio Supabase arranca con un límite de 30 mails por hora (se cambia en **Authentication → Rate Limits**); alcanza de sobra.
+Con SMTP propio Supabase arranca con un límite de 30 mails por hora para todo el proyecto (se cambia en **Authentication → Rate Limits**). **Bajalo a 20**: así no se pasa del tope de unos 500 mails por día de Gmail aunque alguien abuse de «Olvidé mi contraseña» o del alta (cualquiera puede pedirle mails a Supabase directo, sin pasar por TrakRoad, así que el límite real es este). Ese límite cubre todos los mails de acceso (contraseña, alta y confirmación). Después de guardarlo, recargá la página y comprobá que quedó en 20. Si algún día hay abuso, el paso siguiente es el CAPTCHA de Supabase Auth (Cloudflare Turnstile, gratis); ojo: no es solo prenderlo, la app tiene que mandar el `captchaToken` desde el ingreso, el alta y «Olvidé mi contraseña».
 
 ## Gastos de viaje (combustible, peajes, viáticos)
 

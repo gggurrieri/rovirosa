@@ -23,6 +23,9 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
       <Link href="/registro" prefetch={false} className="mt-8 text-center text-base font-medium text-sky-700">
         ¿Te invitaron? Creá tu usuario
       </Link>
+      <Link href="/ayuda?desde=login" prefetch={false} className="mt-2 flex min-h-toque items-center justify-center text-base font-medium text-slate-600 underline underline-offset-4">
+        ¿Necesitás ayuda para entrar?
+      </Link>
     </main>
   );
 }
