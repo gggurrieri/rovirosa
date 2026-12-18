@@ -1,9 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { urlSitio } from "@/lib/url-base";
 
 export type EstadoRegistro = { error: string | null; email: string; enviado: boolean };
 
@@ -22,14 +22,10 @@ export async function registrarse(_anterior: EstadoRegistro, formData: FormData)
   const validacion = datosRegistro.safeParse({ email, password: formData.get("password") ?? "" });
   if (!validacion.success) return { error: validacion.error.issues[0].message, email, enviado: false };
 
-  const encabezados = await headers();
-  const host = encabezados.get("x-forwarded-host") ?? encabezados.get("host") ?? "";
-  const protocolo = encabezados.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.auth.signUp({
     ...validacion.data,
-    options: { emailRedirectTo: `${protocolo}://${host}/auth/confirmar` },
+    options: { emailRedirectTo: `${await urlSitio()}/auth/confirmar` },
   });
   if (error) return { error: mensajeDeError(error.code), email, enviado: false };
   // Si el proyecto no pide confirmar el email, ya queda con sesión.

@@ -3,6 +3,7 @@
 // así RLS y las políticas de Storage de las migraciones reales deciden qué se ve.
 // Conexión a Postgres con las variables estándar (PGHOST, PGPORT, PGUSER, PGPASSWORD);
 // base PGDATABASE (por defecto "rovirosa_e2e"). Puerto: SIMULADO_PUERTO (54321).
+import crypto from "node:crypto";
 import http from "node:http";
 import pg from "pg";
 
@@ -14,6 +15,9 @@ const RELACIONES = { empresas: "empresa_id", unidades: "unidad_id", choferes: "c
 const OPS = { eq: "=", neq: "<>", gte: ">=", lte: "<=", gt: ">", lt: "<" };
 const archivos = new Map(); // "bucket/ruta" → { tipo, datos }
 const claves = new Map(); // email → contraseña de los usuarios que se registran en la prueba
+const recuperaciones = new Map(); // token_hash del mail de recuperación → usuario
+const codigos = new Map(); // code del link por defecto → { usuario, desafío PKCE }
+const ultimoMail = new Map(); // email → el último link de recuperación «mandado»
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const leerB64 = (t) => JSON.parse(Buffer.from(t, "base64url").toString());
@@ -312,6 +316,47 @@ http.createServer(async (req, res) => {
       claves.set(email, password);
       console.log(`REGISTRO ${email}`);
       return enviar(200, { ...usuario(nuevo), identities: [{ id: nuevo.id }], confirmation_sent_at: new Date().toISOString() });
+    }
+    // «Olvidé mi contraseña»: como Supabase, responde igual exista o no el email. Guarda el link que
+    // iría en el mail (token_hash) y el código para el link por defecto (code, mismo navegador).
+    if (url.pathname === "/auth/v1/recover") {
+      const { email, code_challenge } = await cuerpo(req);
+      const { rows: [u] } = await pool.query("select id, email from auth.users where email = $1", [email]);
+      if (u) {
+        const hash = crypto.randomBytes(16).toString("hex");
+        const codigo = crypto.randomUUID();
+        recuperaciones.set(hash, u);
+        codigos.set(codigo, { u, desafio: code_challenge });
+        ultimoMail.set(email, { token_hash: hash, code: codigo, redirect_to: url.searchParams.get("redirect_to") });
+        console.log(`RECUPERAR ${email}`);
+      }
+      return enviar(200, {});
+    }
+    if (url.pathname === "/_mail") return enviar(200, ultimoMail.get(url.searchParams.get("email")) ?? {}); // para las pruebas
+    if (url.pathname === "/auth/v1/verify" && req.method === "POST") {
+      const { type, token_hash } = await cuerpo(req);
+      const u = type === "recovery" ? recuperaciones.get(token_hash) : null;
+      if (!u) return enviar(403, { code: "otp_expired", error_code: "otp_expired", msg: "Email link is invalid or has expired" });
+      recuperaciones.delete(token_hash); // se usa una sola vez
+      return enviar(200, { access_token: token(u, "otp"), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u, "otp"), user: usuario(u) });
+    }
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "pkce") {
+      const { auth_code, code_verifier } = await cuerpo(req);
+      const g = codigos.get(auth_code);
+      const desafio = crypto.createHash("sha256").update(String(code_verifier ?? "")).digest("base64url");
+      if (!g || (g.desafio && g.desafio !== desafio)) return enviar(400, { code: "flow_state_not_found", error_code: "flow_state_not_found", msg: "invalid flow state" });
+      codigos.delete(auth_code);
+      const u = g.u;
+      return enviar(200, { access_token: token(u, "recovery"), token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: refresco(u, "recovery"), user: usuario(u) });
+    }
+    if (url.pathname === "/auth/v1/user" && req.method === "PUT") {
+      const c = leerToken(req);
+      if (!c) return enviar(401, { code: "bad_jwt", msg: "invalid" });
+      const { password } = await cuerpo(req);
+      if (password && password === (claves.get(c.email) ?? PASSWORD)) return enviar(422, { code: "same_password", error_code: "same_password", msg: "New password should be different" });
+      if (password) claves.set(c.email, password);
+      console.log(`CLAVE NUEVA ${c.email}`);
+      return enviar(200, usuario({ id: c.sub, email: c.email }));
     }
     if (req.method === "OPTIONS") return enviar(204); // permisos del navegador (CORS) antes de cualquier pedido
     if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token") {
