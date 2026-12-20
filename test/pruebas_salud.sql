@@ -8,8 +8,10 @@ insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000003', 'otra@empresa.com'),
   ('aaaaaaaa-0000-4000-8000-000000000009', 'plataforma@trakroad.com')
 on conflict do nothing;
-insert into public.empresas (id, nombre, creado_en) values ('00000000-0000-4000-8000-000000000002', 'Otra transportista', now() - interval '30 days') on conflict do nothing;
-update public.empresas set creado_en = now() - interval '30 days';
+-- Antigüedad contra el «hoy» fijo de las pruebas (25/11/2026, test/reloj_fijo.sql), no contra el reloj real:
+-- con now() la prueba empezaba a fallar sola cuando pasaban los días.
+insert into public.empresas (id, nombre, creado_en) values ('00000000-0000-4000-8000-000000000002', 'Otra transportista', ((date '2026-11-25' - 30)::timestamp at time zone 'America/Argentina/Buenos_Aires')) on conflict do nothing;
+update public.empresas set creado_en = ((date '2026-11-25' - 30)::timestamp at time zone 'America/Argentina/Buenos_Aires');
 insert into public.perfiles (user_id, empresa_id, nombre, rol, activo) values
   ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'Dueño demo', 'dueno', true),
   ('aaaaaaaa-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000002', 'Otra', 'dueno', true),
@@ -231,8 +233,8 @@ where id = '586be599-0e45-5e8c-8595-762dcbbb1ce6';
 update public.viajes set creado_en = (date '2026-11-24')::timestamp at time zone 'America/Argentina/Buenos_Aires' + interval '11 hours',
                          creado_por = 'aaaaaaaa-0000-4000-8000-000000000009'
 where id = '93ffa728-3297-5d7c-b958-d2d7176d0596';
-update public.viajes set creado_en = now() - interval '30 days' where id not in ('586be599-0e45-5e8c-8595-762dcbbb1ce6', '93ffa728-3297-5d7c-b958-d2d7176d0596');
-update public.pagos set creado_en = now() - interval '30 days';
+update public.viajes set creado_en = ((date '2026-11-25' - 30)::timestamp at time zone 'America/Argentina/Buenos_Aires') where id not in ('586be599-0e45-5e8c-8595-762dcbbb1ce6', '93ffa728-3297-5d7c-b958-d2d7176d0596');
+update public.pagos set creado_en = ((date '2026-11-25' - 30)::timestamp at time zone 'America/Argentina/Buenos_Aires');
 insert into public.accesos (empresa_id, user_id, dia) values
   ('00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', date '2026-11-20'),
   ('00000000-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000003', date '2026-11-25');

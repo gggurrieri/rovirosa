@@ -10,6 +10,7 @@ import { type Cancelaciones, obtenerCancelaciones, obtenerMetricas } from "@/lib
 import { nombreMotivo } from "@/lib/entregas";
 import { formatearPlata, hoyEnArgentina, type Moneda } from "@/lib/formato";
 import { formatearPlataCorta, NOMBRE_TRAMO, nombreMes } from "@/lib/metricas";
+import { veoGanancia } from "@/lib/datos-ganancia";
 import { Ganancia } from "./Ganancia";
 import { Tour } from "@/components/tour/Tour";
 
@@ -30,12 +31,15 @@ const corto = (n: number) => formatearPlataCorta(n);
 export default async function Metricas() {
   await exigirApp();
   const [anioHoy, mesHoy] = hoyEnArgentina().split("-").map(Number);
-  const [m, { perfil }, funciones, cancelaciones] = await Promise.all([
+  const [m, { perfil }, funciones, cancelaciones, veo] = await Promise.all([
     obtenerMetricas(6),
     obtenerSesion(),
     misFunciones(),
     obtenerCancelaciones(anioHoy, mesHoy),
+    veoGanancia(),
   ]);
+  // La ganancia la ve el dueño, y el administrativo solo si el dueño lo habilitó (lo filtra la base).
+  const conGanancia = funciones.has("ganancia") && veo;
   const meses = m.meses.map((x) => nombreMes(x.mes));
   const actual = m.meses[m.meses.length - 1];
   const sinDatos = m.meses.every((x) => ars(x.facturado) === 0 && ars(x.cobrado) === 0) && ars(m.por_cobrar) === 0;
@@ -46,7 +50,7 @@ export default async function Metricas() {
       <div className="flex items-start justify-between gap-3">
         <div>
         <h1 className="text-2xl font-bold">Métricas</h1>
-        <p className="text-base text-slate-600">Cobranza{funciones.has("ganancia") ? " y ganancia" : ""} de los últimos 6 meses, en pesos.</p>
+        <p className="text-base text-slate-600">Cobranza{conGanancia ? " y ganancia" : ""} de los últimos 6 meses, en pesos.</p>
         </div>
         <Tour id="metricas" />
       </div>
@@ -153,7 +157,7 @@ export default async function Metricas() {
       )}
       <ViajesCancelados lista={cancelaciones} mes={nombreMes(`${anioHoy}-${String(mesHoy).padStart(2, "0")}`, true)} />
 
-      {funciones.has("ganancia") && <Ganancia meses={m.meses.map((x) => x.mes)} esDueno={perfil?.rol === "dueno"} />}
+      {conGanancia && <Ganancia meses={m.meses.map((x) => x.mes)} esDueno={perfil?.rol === "dueno"} />}
 
       <Link href="/" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario lg:hidden">
         ← Inicio

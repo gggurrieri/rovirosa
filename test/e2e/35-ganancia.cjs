@@ -1,6 +1,7 @@
 // Ganancia real por viaje: el dueño elige cómo se le paga al chofer, el viaje muestra precio − gastos −
 // chofer (provisoria mientras hay gastos sin revisar), Métricas suma el mes con el mantenimiento y
-// muestra los viajes que menos dejaron. Administración la ve, pero no cambia el pago del chofer.
+// muestra los viajes que menos dejaron. Administración no la ve hasta que el dueño prende el interruptor
+// «El administrativo ve la ganancia» en Configuración → Empresa; nunca cambia el pago del chofer.
 const c = require("./comun.cjs");
 
 const EMPRESA = "00000000-0000-4000-8000-000000000001";
@@ -101,13 +102,69 @@ c.sql(`insert into public.mantenimientos (id, empresa_id, unidad_id, fecha, mont
     c.ok(p.errores.length === 0, `Sin errores de JavaScript (${ancho} px) (${p.errores.join(" | ")})`);
   }
 
-  // 6. Administración ve la ganancia, pero no el link para cambiar el pago del chofer
+  // 6. Por defecto administración no ve la ganancia: ni en el viaje ni en Métricas (375 y 1280)
+  c.sql(`update public.empresas set admin_ve_ganancia = false where id = '${EMPRESA}'`);
   const admin = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(admin, "administra@demo.com");
+  const adminCel = await c.nuevaPagina(navegador, { ancho: 375 });
+  await c.entrar(adminCel, "administra@demo.com");
+  for (const p of [admin, adminCel]) {
+    const ancho = p === admin ? 1280 : 375;
+    await p.goto(`${c.APP}/viajes/${V}`);
+    await p.locator("h1").first().waitFor();
+    c.ok((await p.locator("section[aria-label='Ganancia del viaje']").count()) === 0, `Administración no ve la ganancia del viaje por defecto (${ancho} px)`);
+    c.ok((await p.locator("section[aria-label='Gastos del viaje']").count()) > 0, `Administración sigue viendo los gastos del viaje (${ancho} px)`);
+    await p.goto(`${c.APP}/metricas`);
+    await p.locator("h1").first().waitFor();
+    const txt = await c.texto(p);
+    c.ok((await p.locator("section[aria-label='Ganancia']").count()) === 0 && !txt.includes("Cobranza y ganancia"), `Administración no ve la ganancia en Métricas por defecto (${ancho} px)`);
+    c.ok(txt.includes("Cobranza"), `Administración sigue viendo la cobranza en Métricas (${ancho} px)`);
+    await p.screenshot({ path: `${c.CAPTURAS}/ganancia-4-admin-sin-ganancia-${ancho}.png`, fullPage: true });
+  }
+
+  // 7. El dueño prende el interruptor en Configuración → Empresa (computadora y celular)
+  const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
+  await c.entrar(pc, "dueno@demo.com");
+  for (const p of [cel, pc]) {
+    const ancho = p === pc ? 1280 : 375;
+    await p.goto(`${c.APP}/configuracion/empresa#ganancia`);
+    const sw = p.locator("section[aria-label='Quién ve la ganancia'] [role=switch]");
+    await sw.waitFor();
+    c.ok((await sw.getAttribute("aria-checked")) === "false", `El interruptor arranca apagado (${ancho} px)`);
+    await p.locator("section[aria-label='Quién ve la ganancia']").screenshot({ path: `${c.CAPTURAS}/ganancia-5-interruptor-apagado-${ancho}.png` });
+    c.ok(await c.sinScrollHorizontal(p), `Sin scroll horizontal en Empresa a ${ancho} px`);
+  }
+  const sw = pc.locator("section[aria-label='Quién ve la ganancia'] [role=switch]");
+  await sw.click();
+  await pc.locator("section[aria-label='Quién ve la ganancia'] [role=status]:has-text('Guardado')").waitFor();
+  c.ok((await sw.getAttribute("aria-checked")) === "true", "El dueño prende «El administrativo ve la ganancia»");
+  await pc.reload();
+  await sw.waitFor();
+  c.ok((await sw.getAttribute("aria-checked")) === "true", "Queda prendido al volver a entrar");
+  await pc.locator("section[aria-label='Quién ve la ganancia']").screenshot({ path: `${c.CAPTURAS}/ganancia-6-interruptor-prendido-1280.png` });
+  c.ok(c.sql(`select count(*) from public.auditoria where tabla = 'empresas' and (despues ->> 'admin_ve_ganancia')::boolean`) !== "0", "El cambio quedó en la auditoría");
+
+  // 8. Con el interruptor prendido, administración ve la ganancia; nunca el link para cambiar el pago del chofer
   await admin.goto(`${c.APP}/viajes/${V}`);
   const ta = admin.locator("section[aria-label='Ganancia del viaje']");
   await ta.waitFor();
-  c.ok((await ta.innerText()).includes("$ 660.000") && (await ta.locator("a:has-text('Cambiar')").count()) === 0, "Administración ve la ganancia y no puede cambiar el pago del chofer");
+  c.ok((await ta.innerText()).includes("$ 660.000") && (await ta.locator("a:has-text('Cambiar')").count()) === 0, "Habilitada, administración ve la ganancia y no puede cambiar el pago del chofer");
+  await adminCel.goto(`${c.APP}/metricas`);
+  await adminCel.locator("section[aria-label='Ganancia']").waitFor();
+  c.ok(true, "Habilitada, administración ve la ganancia en Métricas (375 px)");
+  // Administración no entra a Configuración (no puede cambiar el interruptor)
+  await admin.goto(`${c.APP}/configuracion/empresa`);
+  c.ok((await admin.locator("section[aria-label='Quién ve la ganancia']").count()) === 0, "Administración no ve el interruptor");
+
+  // 9. El dueño lo apaga y administración deja de verla
+  await pc.goto(`${c.APP}/configuracion/empresa#ganancia`);
+  await sw.waitFor();
+  await sw.click();
+  await pc.locator("section[aria-label='Quién ve la ganancia'] [role=status]:has-text('Guardado')").waitFor();
+  await admin.goto(`${c.APP}/viajes/${V}`);
+  await admin.locator("h1").first().waitFor();
+  c.ok((await admin.locator("section[aria-label='Ganancia del viaje']").count()) === 0, "Apagado de nuevo, administración deja de ver la ganancia");
+  for (const p of [admin, adminCel, pc]) c.ok(p.errores.length === 0, `Sin errores de JavaScript (${p.errores.join(" | ")})`);
 
   await navegador.close();
   c.terminar();

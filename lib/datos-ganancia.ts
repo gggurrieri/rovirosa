@@ -1,11 +1,31 @@
 // Ganancia real por viaje: lectura para las pantallas. La base junta los números (RLS filtra por
-// empresa; solo dueño y administración) y lib/ganancia.ts hace la cuenta.
+// empresa; el dueño siempre, el administrativo si el dueño lo habilitó) y lib/ganancia.ts hace la cuenta.
 
 import { aCentavos, fallo } from "./datos";
 import { calcularGanancia, esModoChofer, type CostoChofer, type ViajeGanancia, type ViajeGananciaBase } from "./ganancia";
 import { crearClienteServidor } from "./supabase/server";
 
 export type AjustesGanancia = { chofer: CostoChofer; cotizacionUsd: number | null };
+
+/**
+ * ¿Este usuario ve la ganancia y los márgenes? El dueño siempre; el administrativo solo si el dueño
+ * prendió el interruptor de la empresa. Lo decide la base (ganancia_viajes devuelve [] igual): acá es
+ * para no mostrar tarjetas vacías.
+ */
+export async function veoGanancia(): Promise<boolean> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("veo_ganancia");
+  if (error) fallo("si podés ver la ganancia", error);
+  return data === true;
+}
+
+/** Interruptor de la empresa: «El administrativo ve la ganancia». */
+export async function adminVeGanancia(): Promise<boolean> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.from("empresas").select("admin_ve_ganancia").maybeSingle();
+  if (error) fallo("quién ve la ganancia", error);
+  return data?.admin_ve_ganancia === true;
+}
 
 export async function ajustesGanancia(): Promise<AjustesGanancia> {
   const supabase = await crearClienteServidor();
