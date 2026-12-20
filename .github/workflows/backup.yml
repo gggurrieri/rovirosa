@@ -7,12 +7,19 @@ on:
     - cron: "41 6 * * 0" # domingos 03:41 de Argentina
   workflow_dispatch:
 
+# Solo lee el repo. Las acciones van fijadas por SHA (ver pruebas.yml): esta tarea maneja
+# la conexión a la base, así que no puede depender de una etiqueta que alguien mueva.
+permissions:
+  contents: read
+
 jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Revisar que estén los secrets
         env:
@@ -46,7 +53,7 @@ jobs:
           ls -l "$RUNNER_TEMP/backup"
 
       - name: Guardar el backup (90 días)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backup-${{ env.FECHA }}
           path: ${{ runner.temp }}/backup
