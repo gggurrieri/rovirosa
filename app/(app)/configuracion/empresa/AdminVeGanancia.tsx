@@ -43,7 +43,7 @@ export function AdminVeGanancia({ activo }: { activo: boolean }) {
         }}
       />
       {guardado && (
-        <p role="status" className="text-sm font-medium text-emerald-800">
+        <p role="status" className="text-sm font-medium text-exito-fuerte">
           ✅ Guardado.
         </p>
       )}

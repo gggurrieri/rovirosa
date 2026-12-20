@@ -99,5 +99,6 @@ Skill de diseño **Impeccable** (v4.9.1, Apache 2.0) en `.claude/skills/impeccab
 - Una funcionalidad por pedido, con su criterio de aceptación. Antes de programar algo grande, proponé un plan y esperá el OK.
 - Tests primero para la lógica de plata (saldos, pagos parciales, aplicación de pagos, formato de montos).
 - Componentes simples y legibles. Preferir server components y server actions; poco estado en el cliente.
+- **Colores con tokens, no fijos.** Usar los colores con nombre de `app/globals.css` (`bg-superficie`, `text-tinta`, `text-tinta-3`, `bg-primario`, `border-borde`, etc.), no `bg-white`, `text-slate-900` ni otros colores fijos. Si falta un color, se agrega como token en `globals.css`. Código nuevo, siempre con tokens; en cada PR que toque una pantalla, pasar a tokens los colores fijos de esa pantalla (de a poco, sin un PR aparte). Así el modo oscuro y la marca de cada transportista se resuelven cambiando la paleta en un solo lugar. Excepciones: PDFs, la firma del chofer y los colores de los gráficos (validados para daltonismo).
 - Al terminar cada tarea: correr `npm run lint`, `npm run build` y los tests, y decir cómo probarlo desde el celular.
 - Si algo de la especificación no está claro o choca con estas reglas, preguntá antes de inventar.
