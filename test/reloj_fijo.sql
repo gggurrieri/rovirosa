@@ -6,4 +6,5 @@
 create or replace function public.hoy_ar()
 returns date
 language sql stable
+set search_path = public
 as $$ select date '2026-11-25' $$;
