@@ -145,7 +145,7 @@ export const TOURS = {
     {
       selector: "main a[href='/gastos/costos-fijos']",
       titulo: "Costos fijos",
-      texto: "Seguro, patente, GPS: se cargan una vez y se descuentan de la ganancia de cada mes.",
+      texto: "Seguro, patente, GPS: se cargan una vez y quedan para todos los meses.",
     },
   ],
   calendario: [

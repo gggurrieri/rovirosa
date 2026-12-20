@@ -21,8 +21,8 @@ export function AdminVeGanancia({ activo }: { activo: boolean }) {
         titulo="El administrativo ve la ganancia"
         detalle={
           valor
-            ? "Ve la ganancia y el margen de cada viaje y del mes en Métricas, igual que vos."
-            : "Solo vos ves la ganancia y el margen. El administrativo sigue viendo precios, cobros y gastos."
+            ? "Ve la ganancia y el margen de cada viaje y del mes en Métricas, igual que el dueño."
+            : "Solo el dueño ve la ganancia y el margen. El administrativo sigue viendo precios, cobros y gastos."
         }
         activo={valor}
         deshabilitado={guardando}

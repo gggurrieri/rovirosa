@@ -152,9 +152,10 @@ c.sql(`insert into public.mantenimientos (id, empresa_id, unidad_id, fecha, mont
   await adminCel.goto(`${c.APP}/metricas`);
   await adminCel.locator("section[aria-label='Ganancia']").waitFor();
   c.ok(true, "Habilitada, administración ve la ganancia en Métricas (375 px)");
-  // Administración no entra a Configuración (no puede cambiar el interruptor)
+  // Administración no entra a Configuración → Empresa: el interruptor no se muestra y no hay rol switch
   await admin.goto(`${c.APP}/configuracion/empresa`);
-  c.ok((await admin.locator("section[aria-label='Quién ve la ganancia']").count()) === 0, "Administración no ve el interruptor");
+  await admin.locator("main").first().waitFor();
+  c.ok((await admin.locator("[role=switch]").count()) === 0 && !(await c.texto(admin)).includes("El administrativo ve la ganancia"), "Administración no ve el interruptor");
 
   // 9. El dueño lo apaga y administración deja de verla
   await pc.goto(`${c.APP}/configuracion/empresa#ganancia`);
@@ -163,7 +164,14 @@ c.sql(`insert into public.mantenimientos (id, empresa_id, unidad_id, fecha, mont
   await pc.locator("section[aria-label='Quién ve la ganancia'] [role=status]:has-text('Guardado')").waitFor();
   await admin.goto(`${c.APP}/viajes/${V}`);
   await admin.locator("h1").first().waitFor();
-  c.ok((await admin.locator("section[aria-label='Ganancia del viaje']").count()) === 0, "Apagado de nuevo, administración deja de ver la ganancia");
+  c.ok((await admin.locator("section[aria-label='Ganancia del viaje']").count()) === 0, "Apagado de nuevo, administración deja de ver la ganancia del viaje");
+  await adminCel.goto(`${c.APP}/metricas`);
+  await adminCel.locator("h1").first().waitFor();
+  c.ok((await adminCel.locator("section[aria-label='Ganancia']").count()) === 0, "Apagado de nuevo, administración deja de ver la ganancia en Métricas (375 px)");
+  // Costos fijos: sin promesas de una ganancia que no ve
+  await adminCel.goto(`${c.APP}/gastos/costos-fijos`);
+  await adminCel.locator("h1").first().waitFor();
+  c.ok(!(await c.texto(adminCel)).toLowerCase().includes("ganancia"), "Costos fijos no le habla de la ganancia a administración sin permiso");
   for (const p of [admin, adminCel, pc]) c.ok(p.errores.length === 0, `Sin errores de JavaScript (${p.errores.join(" | ")})`);
 
   await navegador.close();

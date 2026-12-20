@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Aviso, EncabezadoPagina } from "@/components/ui";
 import { costosDelMes, mesDe, nombreMesCorto, opcionesMeses, vigentesDesde } from "@/lib/costos-fijos";
 import { leerCostosFijos, unidadesParaCostos } from "@/lib/datos-costos-fijos";
+import { veoGanancia } from "@/lib/datos-ganancia";
 import { leerCotizaciones } from "@/lib/datos-mantenimiento";
 import { formatearPlata, hoyEnArgentina } from "@/lib/formato";
 import { FilaCostoFijo } from "./FilaCostoFijo";
@@ -12,13 +13,13 @@ import { FormularioCostoFijo } from "./FormularioCostoFijo";
 
 export const metadata: Metadata = { title: "Costos fijos · TrakRoad" };
 
-/** Costos fijos del mes (dueño y administración): se cargan una vez y Métricas los descuenta de la ganancia. */
+/** Costos fijos del mes (dueño y administración): se cargan una vez y Métricas los descuenta de la ganancia (que ve quien puede). */
 export default async function CostosFijos({ searchParams }: PageProps<"/gastos/costos-fijos">) {
   await exigirApp();
   await exigirFuncion("ganancia");
   const { guardado } = await searchParams;
   const mesActual = mesDe(hoyEnArgentina());
-  const [costos, unidades, cotizaciones] = await Promise.all([leerCostosFijos(), unidadesParaCostos(), leerCotizaciones()]);
+  const [costos, unidades, cotizaciones, veo] = await Promise.all([leerCostosFijos(), unidadesParaCostos(), leerCotizaciones(), veoGanancia()]);
   const cotizacionUsd = cotizaciones.find((c) => c.moneda === "USD")?.valor ?? null;
   const lista = vigentesDesde(costos, mesActual);
   const delMes = costosDelMes(costos, mesActual, cotizacionUsd);
@@ -28,9 +29,9 @@ export default async function CostosFijos({ searchParams }: PageProps<"/gastos/c
   return (
     <div className="flex flex-col gap-4">
       <EncabezadoPagina volver={{ href: "/gastos", texto: "Gastos" }} titulo="Costos fijos" />
-      {guardado && <Aviso>Costo guardado. La ganancia del mes en Métricas ya lo descuenta.</Aviso>}
+      {guardado && <Aviso>{veo ? "Costo guardado. La ganancia del mes en Métricas ya lo descuenta." : "Costo guardado."}</Aviso>}
       <p className="max-w-2xl text-base text-tinta-2">
-        Lo que pagás todos los meses aunque no salga ningún viaje: seguro, patente, GPS, contador. Se carga una vez y la ganancia de cada mes lo descuenta.
+        Lo que pagás todos los meses aunque no salga ningún viaje: seguro, patente, GPS, contador. Se carga una vez{veo ? " y la ganancia de cada mes lo descuenta" : " y queda para todos los meses"}.
         No controla si ya se pagó.
       </p>
 
@@ -54,7 +55,7 @@ export default async function CostosFijos({ searchParams }: PageProps<"/gastos/c
 
           {lista.length === 0 ? (
             <p className="rounded-tarjeta bg-superficie p-4 text-base text-tinta-2 shadow-tarjeta">
-              Todavía no cargaste costos fijos. Empezá por el seguro: con eso la ganancia del mes ya se acerca a la real.
+              Todavía no cargaste costos fijos. Empezá por el seguro{veo ? ": con eso la ganancia del mes ya se acerca a la real" : ""}.
             </p>
           ) : (
             <ul aria-label="Costos fijos" className="flex flex-col divide-y divide-borde rounded-tarjeta bg-superficie px-4 shadow-tarjeta">

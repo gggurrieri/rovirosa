@@ -170,6 +170,30 @@ do $$ begin
 end $$;
 reset role;
 
+-- 8b. Un dueño pasado a administrativo pierde la vista al instante (interruptor apagado); con filtros de fecha tampoco
+update public.perfiles set activo = true where user_id = 'aaaaaaaa-0000-4000-8000-000000000005';
+update public.empresas set admin_ve_ganancia = false where id = '00000000-0000-4000-8000-000000000001';
+insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000006', 'socio@demo.com') on conflict do nothing;
+insert into public.perfiles (user_id, empresa_id, nombre, rol) values
+  ('aaaaaaaa-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000001', 'Socio', 'dueno') on conflict do nothing;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000006';
+do $$ begin
+  if not public.veo_ganancia() then raise exception 'FALLA 8b: el socio dueño no ve'; end if;
+end $$;
+reset role;
+update public.perfiles set rol = 'administrativo' where user_id = 'aaaaaaaa-0000-4000-8000-000000000006';
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000006';
+do $$ begin
+  if public.veo_ganancia() or public.ganancia_viajes() <> '[]'::jsonb
+     or public.ganancia_viajes('2026-11-01', '2026-11-30') <> '[]'::jsonb then
+    raise exception 'FALLA 8b: el dueño pasado a administrativo sigue viendo';
+  end if;
+  raise notice 'OK 8b: un dueño pasado a administrativo deja de ver la ganancia (también con filtro de fechas)';
+end $$;
+reset role;
+
 -- 9. Sin sesión
 set role anon;
 set request.jwt.claim.sub = '';

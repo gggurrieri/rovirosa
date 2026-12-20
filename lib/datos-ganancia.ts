@@ -10,12 +10,16 @@ export type AjustesGanancia = { chofer: CostoChofer; cotizacionUsd: number | nul
 /**
  * ¿Este usuario ve la ganancia y los márgenes? El dueño siempre; el administrativo solo si el dueño
  * prendió el interruptor de la empresa. Lo decide la base (ganancia_viajes devuelve [] igual): acá es
- * para no mostrar tarjetas vacías.
+ * para no mostrar tarjetas vacías. Si la consulta falla (por ejemplo, la app se publicó antes que la
+ * migración), se toma como "no": se oculta la ganancia en vez de romper el viaje o Métricas.
  */
 export async function veoGanancia(): Promise<boolean> {
   const supabase = await crearClienteServidor();
   const { data, error } = await supabase.rpc("veo_ganancia");
-  if (error) fallo("si podés ver la ganancia", error);
+  if (error) {
+    console.error("veo_ganancia falló; se oculta la ganancia:", error.message);
+    return false;
+  }
   return data === true;
 }
 
