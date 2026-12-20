@@ -221,7 +221,8 @@ Con SMTP propio Supabase arranca con un límite de 30 mails por hora para todo e
 - **Cuenta:** precio de los autos (o la seña retenida si se canceló) − gastos del viaje (sin anulados) − chofer. Los dólares se pasan a pesos con la cotización de hoy (Gastos → Cotizaciones).
 - **Chofer:** Configuración → Empresa → **Pago del chofer** (solo el dueño): no descontar (sueldo fijo, por defecto), monto por viaje, monto por día de viaje (de la salida a la llegada estimada) o porcentaje del precio. Los viajes sin chofer asignado no descuentan.
 - **Provisoria:** si el viaje no se entregó, no tiene combustible cargado, tiene gastos sin revisar u observados, o tiene dólares sin cotización. La pantalla dice por qué.
-- **Dónde se ve:** tarjeta "Ganancia del viaje" en cada viaje y sección **Ganancia** en Métricas (por mes con el mantenimiento descontado, por unidad y los viajes que menos dejaron). La ven el dueño y la administración.
+- **Dónde se ve:** tarjeta "Ganancia del viaje" en cada viaje y sección **Ganancia** en Métricas (por mes con el mantenimiento descontado, por unidad y los viajes que menos dejaron).
+- **Quién la ve:** el dueño siempre. El administrativo, solo si el dueño prende **Configuración → Empresa → Quién ve la ganancia → El administrativo ve la ganancia** (viene apagado, como pide la especificación). Lo bloquea la base: con el interruptor apagado, `ganancia_viajes()` le devuelve la lista vacía, y el cambio queda en la auditoría. El administrativo sigue viendo precios, cobros y gastos, y sigue cargando los costos fijos: lo que no ve es el número armado de ganancia y margen.
 - No mira si ya se cobró (eso es Cobros). Todavía no está en la grilla de Viajes ni en la exportación.
 
 ## Recibo de pago en PDF

@@ -131,14 +131,14 @@ do $$ begin
 end $$;
 reset role;
 
--- 6. Administración ve la ganancia pero no cambia el costo del chofer
+-- 6. Administración no ve la ganancia por defecto (20270114: lo habilita el dueño) ni cambia el costo del chofer
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
 do $$ begin
-  if jsonb_array_length(public.ganancia_viajes(null, null, (select viaje from r))) <> 1 then raise exception 'FALLA 6: no ve'; end if;
+  if public.ganancia_viajes(null, null, (select viaje from r)) <> '[]'::jsonb then raise exception 'FALLA 6: ve la ganancia sin permiso'; end if;
   perform pg_temp.espera_error($q$ select public.guardar_costo_chofer('por_viaje', 100) $q$, 'Solo el dueño', '6');
   update public.empresas set costo_chofer_modo = 'por_viaje', costo_chofer_valor = 100;
-  raise notice 'OK 6: administración ve la ganancia; no puede cambiar cómo se paga al chofer';
+  raise notice 'OK 6: administración no ve la ganancia por defecto; no puede cambiar cómo se paga al chofer';
 end $$;
 reset role;
 do $$ begin

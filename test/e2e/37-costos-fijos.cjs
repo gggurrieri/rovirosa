@@ -8,6 +8,8 @@ c.sql(`insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-00000
 c.sql(`insert into public.perfiles (user_id, empresa_id, nombre, rol) values
   ('aaaaaaaa-0000-4000-8000-0000000000a6', '${EMPRESA}', 'Administración costos', 'administrativo') on conflict do nothing`);
 c.sql(`delete from public.cotizaciones where empresa_id = '${EMPRESA}' and moneda = 'USD'`);
+// Para ver la ganancia en Métricas, el dueño habilitó al administrativo (20270114; por defecto no la ve).
+c.sql(`update public.empresas set admin_ve_ganancia = true where id = '${EMPRESA}'`);
 
 const MES = c.hoyAR.slice(0, 7);
 const [A, M] = MES.split("-").map(Number);

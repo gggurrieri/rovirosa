@@ -23,6 +23,7 @@ import { CancelarViaje } from "./CancelarViaje";
 import { Constancias } from "./Constancias";
 import { EntregaAuto } from "./EntregaAuto";
 import { FotosViaje } from "./FotosViaje";
+import { veoGanancia } from "@/lib/datos-ganancia";
 import { GananciaViaje } from "./GananciaViaje";
 import { GastosViaje } from "./GastosViaje";
 
@@ -42,7 +43,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
   const { id } = await params;
   const { creado, estado: cambio, editado, entregado, entrega_deshecha, cancelar } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
-  const [viaje, { perfil }, funciones] = await Promise.all([obtenerViaje(id), obtenerSesion(), misFunciones()]);
+  const [viaje, { perfil }, funciones, veo] = await Promise.all([obtenerViaje(id), obtenerSesion(), misFunciones(), veoGanancia()]);
   if (!viaje) notFound();
   // El historial sale de la auditoría, que solo ve el dueño.
   const historial = perfil?.rol === "dueno" ? await obtenerHistorial(viaje) : null;
@@ -207,7 +208,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         </ul>
       </section>
 
-      {funciones.has("ganancia") && <GananciaViaje viajeId={viaje.id} esDueno={perfil?.rol === "dueno"} />}
+      {funciones.has("ganancia") && veo && <GananciaViaje viajeId={viaje.id} esDueno={perfil?.rol === "dueno"} />}
 
       {/* Las fotos ya sacadas se ven siempre, aunque la función esté apagada: son la prueba ante un reclamo. */}
       <FotosViaje viajeId={viaje.id} autos={viaje.autos.map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "Auto", cliente: a.cliente_nombre }))} />

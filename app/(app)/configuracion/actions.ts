@@ -205,6 +205,16 @@ export async function calcularKm(origen: string, destino: string, conocidos: Con
   });
 }
 
+/** Interruptor «El administrativo ve la ganancia». Solo el dueño (también lo controla la base). */
+export async function guardarAdminVeGanancia(valor: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  await exigirAppAccion();
+  if (await noEsDueno()) return { ok: false, ...SOLO_DUENO };
+  if (typeof valor !== "boolean") return { ok: false, error: "Elegí si el administrativo ve la ganancia." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("guardar_admin_ve_ganancia", { p_valor: valor });
+  return error ? { ok: false, error: mensajeDeBase(error) } : { ok: true };
+}
+
 /** Cómo se le paga al chofer, para la ganancia por viaje (solo el dueño; la base lo vuelve a validar). */
 export async function guardarCostoChofer(modo: string, texto: string): Promise<{ ok: true } | { ok: false; error: string }> {
   await exigirAppAccion();
