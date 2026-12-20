@@ -7,6 +7,10 @@ on:
   push:
     branches: [main]
 
+# Solo lee el repo: si una acción de terceros se viera comprometida, no puede escribir nada.
+permissions:
+  contents: read
+
 jobs:
   pruebas:
     runs-on: ubuntu-latest
@@ -28,9 +32,28 @@ jobs:
       PGPASSWORD: postgres
 
     steps:
-      - uses: actions/checkout@v7
+      # Las acciones van fijadas por SHA (el código único de un commit, que no se puede mover).
+      # Una etiqueta como "v7" la puede cambiar quien controle esa acción; el SHA no.
+      # Dependabot las actualiza igual y mantiene el comentario con la versión.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # toda la historia, para que Gitleaks revise todos los commits
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - name: Sin claves en el código ni en la historia (Gitleaks)
+        # Revisa todos los commits, no solo los del PR: el repo es público y cualquiera puede
+        # leer los commits viejos. Muestra la regla, el archivo y el commit, nunca la clave.
+        # Si encuentra una clave real: rotarla (crear una nueva y anular la vieja) en el
+        # servicio que corresponda. Borrar el commit no alcanza porque ya quedó publicada.
+        # Si es un falso positivo: agregar la "Fingerprint" que muestra a .gitleaksignore.
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          echo "5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner --verbose
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -68,7 +91,7 @@ jobs:
 
       - name: Guardar capturas y registros si algo falló
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: capturas-y-registros
           path: ${{ runner.temp }}/capturas
