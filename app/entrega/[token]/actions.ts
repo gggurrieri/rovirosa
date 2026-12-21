@@ -1,8 +1,9 @@
 "use server";
 
 import type { DatosEntrega, ResultadoEntrega } from "@/components/entrega/FormularioEntrega";
-import { registrarEntrega } from "@/lib/entregas-servidor";
+import { type Identificar, registrarEntrega } from "@/lib/entregas-servidor";
 import { mensajeDeBase } from "@/lib/errores";
+import { type IdentificacionACargar, limpiarIdentificaciones, mensajeYaCargado, REPETIDO_CHOFER } from "@/lib/identificacion-auto";
 import { anotarFlujoLink, inicio } from "@/lib/flujos";
 import { limpiarUbicacion, validarFoto } from "@/lib/fotos";
 import { type DatosGasto, type ResultadoGasto, registrarGasto } from "@/lib/gastos-servidor";
@@ -10,6 +11,20 @@ import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
 import { subirFotoAuto } from "@/lib/supabase/servicio";
 
 type Resultado = { ok: true } | { ok: false; error: string };
+type Anonimo = ReturnType<typeof crearClienteAnonimo>;
+
+/**
+ * El chofer completa la patente o el chasis de un auto de su viaje. La base valida el link, solo
+ * completa lo vacío (no pisa lo que cargó la oficina) y dice si se repite, sin decir de quién.
+ */
+function identificarConLink(supabase: Anonimo, token: string): Identificar {
+  return async (id: IdentificacionACargar) => {
+    const { data, error } = await supabase.rpc("identificar_auto_link", { p_token: token, p_item_id: id.item, p_dominio: id.dominio, p_chasis: id.chasis });
+    if (error) return { error: mensajeDeBase(error) };
+    const r = (data ?? {}) as { dominio: string | null; chasis: string | null; repetido?: boolean; ya_cargado?: boolean; ya_cargado_patente?: boolean; ya_cargado_chasis?: boolean };
+    return { aviso: r.ya_cargado ? mensajeYaCargado(r) : r.repetido ? REPETIDO_CHOFER : null };
+  };
+}
 
 /** El chofer registra una entrega con su link (sin usuario): la base valida el token. */
 export async function entregarConLink(token: string, d: DatosEntrega): Promise<ResultadoEntrega> {
@@ -22,7 +37,8 @@ export async function entregarConLink(token: string, d: DatosEntrega): Promise<R
   const r = await registrarEntrega(
     (fn, args) => supabase.rpc(fn, args).then((res) => ((errorBase = res.error ?? errorBase), res)),
     "registrar_constancia_link",
-    { p_token: token, p_lat: u?.lat ?? null, p_lng: u?.lng ?? null, p_precision: u?.precision ?? null }, d);
+    { p_token: token, p_lat: u?.lat ?? null, p_lng: u?.lng ?? null, p_precision: u?.precision ?? null }, d,
+    identificarConLink(supabase, token));
   anotarFlujoLink(supabase, token, "entrega_link", desde, r.ok ? null : (errorBase ?? "rechazado"));
   return r;
 }
@@ -72,11 +88,28 @@ export async function fotoConLink(token: string, f: FormData): Promise<Resultado
   return conf.error ? { ok: false, error: mensajeDeBase(conf.error) } : { ok: true };
 }
 
-/** El chofer confirma que retiró un auto (con sus fotos), con la ubicación si la dio. */
-export async function retirarConLink(token: string, item: string, ubicacion: unknown): Promise<Resultado & { conUbicacion?: boolean }> {
+/**
+ * El chofer confirma que retiró un auto (con sus fotos), con la ubicación si la dio. Si escribió la
+ * patente o el chasis, se guarda primero (si no es válido, no se retira: lo corrige y confirma de nuevo).
+ */
+export async function retirarConLink(
+  token: string,
+  item: string,
+  ubicacion: unknown,
+  identificacion?: { dominio: string; chasis: string },
+): Promise<Resultado & { conUbicacion?: boolean; aviso?: string | null }> {
   if (!TOKEN_SECRETO.test(String(token))) return { ok: false, error: "El link del viaje no es válido." };
   const u = limpiarUbicacion(ubicacion);
-  const { data, error } = await crearClienteAnonimo().rpc("retirar_con_link", {
+  const supabase = crearClienteAnonimo();
+  const ids = limpiarIdentificaciones(identificacion ? { [String(item)]: identificacion } : null, [String(item)]);
+  if (!ids.ok) return { ok: false, error: ids.error };
+  let aviso: string | null = null;
+  for (const id of ids.lista) {
+    const r = await identificarConLink(supabase, token)(id);
+    if ("error" in r) return { ok: false, error: r.error };
+    aviso = r.aviso;
+  }
+  const { data, error } = await supabase.rpc("retirar_con_link", {
     p_token: token,
     p_item: String(item),
     p_lat: u?.lat ?? null,
@@ -84,7 +117,7 @@ export async function retirarConLink(token: string, item: string, ubicacion: unk
     p_precision: u?.precision ?? null,
   });
   if (error) return { ok: false, error: mensajeDeBase(error) };
-  return { ok: true, conUbicacion: Boolean((data as { con_ubicacion?: boolean })?.con_ubicacion) };
+  return { ok: true, conUbicacion: Boolean((data as { con_ubicacion?: boolean })?.con_ubicacion), aviso };
 }
 
 /** El chofer carga un gasto del viaje con su link. */

@@ -6,8 +6,9 @@ import { z } from "zod";
 import type { DatosEntrega, ResultadoEntrega } from "@/components/entrega/FormularioEntrega";
 import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { mensajeChofer } from "@/lib/constancias";
-import { registrarEntrega } from "@/lib/entregas-servidor";
+import { type Identificar, registrarEntrega } from "@/lib/entregas-servidor";
 import { mensajeDeBase } from "@/lib/errores";
+import { type AutoRepetido, mensajeRepetido, versionIdentificacion } from "@/lib/identificacion-auto";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { urlBase } from "@/lib/url-base";
 
@@ -16,7 +17,23 @@ export async function entregarDesdeApp(viajeId: string, d: DatosEntrega): Promis
   await exigirAppAccion();
   if (!z.guid().safeParse(viajeId).success) return { ok: false, error: "No se encontró el viaje." };
   const supabase = await crearClienteServidor();
-  const r = await registrarEntrega((fn, args) => supabase.rpc(fn, args), "registrar_constancia", { p_viaje_id: viajeId }, d);
+  // Patente o chasis de los autos que no tenían: con identificar_auto (la misma de la ficha del
+  // auto). La versión "|" hace que la base no pise algo cargado mientras tanto.
+  const identificar: Identificar = async (id) => {
+    const { data: item } = await supabase.from("items_viaje").select("vehiculo_id").eq("id", id.item).eq("viaje_id", viajeId).maybeSingle();
+    if (!item?.vehiculo_id) return { error: "Este auto no tiene ficha: no se le puede cargar la patente." };
+    const { data, error } = await supabase.rpc("identificar_auto", {
+      p_vehiculo_id: item.vehiculo_id,
+      p_dominio: id.dominio,
+      p_chasis: id.chasis,
+      p_motivo: null,
+      p_version: versionIdentificacion(null, null),
+    });
+    if (error) return { error: mensajeDeBase(error) };
+    const repetido = (data as { repetidos?: AutoRepetido[] } | null)?.repetidos?.[0];
+    return { aviso: repetido ? mensajeRepetido(repetido) : null };
+  };
+  const r = await registrarEntrega((fn, args) => supabase.rpc(fn, args), "registrar_constancia", { p_viaje_id: viajeId }, d, identificar);
   if (r.ok) revalidatePath(`/viajes/${viajeId}`);
   return r;
 }

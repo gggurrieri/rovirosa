@@ -255,3 +255,38 @@ export function mensajeAutoCargado(a: AutoCargado, clienteId: string | undefined
 export function textoIdentificacionConstancia(dominio: string | null | undefined, chasis: string | null | undefined): string {
   return [dominio && `patente ${formatearPatente(dominio)}`, chasis && `N.º de chasis ${chasis}`].filter(Boolean).join(", ");
 }
+
+/** Debajo del chasis ya cargado, para el chofer (ve solo el final) y en la app (lo ve completo). */
+export const CHEQUEAR_CHASIS_ENMASCARADO = "Chequeá que termine igual que la plaquita del auto. ¿No coincide? Avisale a la oficina.";
+export const CHEQUEAR_CHASIS = "Chequeá que coincida con la plaquita del auto. ¿No coincide? Avisale a la oficina.";
+export const AYUDA_CHASIS_RUTA = "Lo encontrás en el parabrisas, abajo a la izquierda, o en el marco de la puerta del conductor. Son 17 letras y números.";
+export const SIN_CARGAR_EN_RETIRO = "Si no lo cargás ahora, te lo vamos a pedir en la entrega.";
+
+/** Encima del botón de la entrega con firma, si un auto elegido no tiene patente ni chasis. */
+export function bloqueoSinIdentificar(vehiculo: string | null): string {
+  return `Falta el N.º de chasis de ${vehiculo ?? "un auto"}. Cargalo arriba o destildalo para entregar los otros.`;
+}
+
+export type IdentificacionACargar = { item: string; dominio: string | null; chasis: string | null };
+
+/**
+ * Lo que escribió quien entrega (link del chofer o app), validado: solo de los autos elegidos,
+ * sin los vacíos y con las mismas reglas que la base. Sirve en el navegador y en el servidor.
+ */
+export function limpiarIdentificaciones(
+  entrada: unknown,
+  items: string[],
+): { ok: true; lista: IdentificacionACargar[] } | { ok: false; error: string } {
+  if (entrada === null || entrada === undefined) return { ok: true, lista: [] };
+  if (typeof entrada !== "object" || Array.isArray(entrada)) return { ok: false, error: "Revisá la patente y el N.º de chasis." };
+  const lista: IdentificacionACargar[] = [];
+  for (const item of items.slice(0, 50)) {
+    const v = (entrada as Record<string, unknown>)[item];
+    if (!v || typeof v !== "object") continue;
+    const { dominio, chasis } = v as Record<string, unknown>;
+    const id = validarIdentificacion({ dominio: String(dominio ?? "").slice(0, 40), chasis: String(chasis ?? "").slice(0, 60) });
+    if (!id.ok) return id;
+    if (id.dominio !== null || id.chasis !== null) lista.push({ item, dominio: id.dominio, chasis: id.chasis });
+  }
+  return { ok: true, lista };
+}

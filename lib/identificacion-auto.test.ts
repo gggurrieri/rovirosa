@@ -6,6 +6,8 @@ import {
   MENSAJE_CHASIS,
   MENSAJE_PATENTE,
   avisoPatente,
+  bloqueoSinIdentificar,
+  limpiarIdentificaciones,
   buscarAutoCargado,
   cambiosIdentificacion,
   versionIdentificacion,
@@ -310,5 +312,33 @@ describe("mensajeYaCargado", () => {
     expect(mensajeYaCargado({ dominio: "AB123CD", chasis: null, ya_cargado_patente: true })).toBe(
       "La oficina ya había cargado la patente AB 123 CD. Quedó esa.",
     );
+  });
+});
+
+describe("limpiarIdentificaciones (entrega con firma)", () => {
+  it("sin nada, no carga nada", () => {
+    expect(limpiarIdentificaciones(undefined, ["a"])).toEqual({ ok: true, lista: [] });
+    expect(limpiarIdentificaciones({}, ["a"])).toEqual({ ok: true, lista: [] });
+  });
+  it("normaliza y deja solo los autos elegidos y con algo escrito", () => {
+    const r = limpiarIdentificaciones(
+      { a: { dominio: "ab 123 cd", chasis: "" }, b: { dominio: "", chasis: "" }, c: { chasis: "8ajba3cd5k1234567" }, otro: { dominio: "AA111AA" } },
+      ["a", "b", "c"],
+    );
+    expect(r).toEqual({ ok: true, lista: [{ item: "a", dominio: "AB123CD", chasis: null }, { item: "c", dominio: null, chasis: "8AJBA3CD5K1234567" }] });
+  });
+  it("rechaza una patente mal escrita con el mensaje de siempre", () => {
+    expect(limpiarIdentificaciones({ a: { dominio: "AB1" } }, ["a"])).toEqual({ ok: false, error: MENSAJE_PATENTE });
+  });
+  it("rechaza cualquier cosa que no sea un objeto", () => {
+    expect(limpiarIdentificaciones("AB123CD", ["a"]).ok).toBe(false);
+    expect(limpiarIdentificaciones([], ["a"]).ok).toBe(false);
+  });
+});
+
+describe("bloqueoSinIdentificar", () => {
+  it("nombra el auto", () => {
+    expect(bloqueoSinIdentificar("Porsche 911")).toBe("Falta el N.º de chasis de Porsche 911. Cargalo arriba o destildalo para entregar los otros.");
+    expect(bloqueoSinIdentificar(null)).toContain("de un auto.");
   });
 });

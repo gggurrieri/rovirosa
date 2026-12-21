@@ -6,6 +6,7 @@ import { misFunciones } from "@/lib/datos-funciones";
 import { misPrimerosPasos } from "@/lib/datos-primeros-pasos";
 import { modoAsistente } from "@/lib/datos-plataforma";
 import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
+import { autosSinIdentificar } from "@/lib/datos-identificacion";
 import { avisosDeMantenimiento } from "@/lib/datos-mantenimiento";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
 import { agruparPendientes } from "@/lib/cobranza";
@@ -25,7 +26,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const [{ perfil }, modo, funciones] = await Promise.all([obtenerSesion(), modoAsistente(), misFunciones()]);
   const esDueno = perfil?.rol === "dueno";
-  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant, primerosPasos] = await Promise.all([
+  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant, primerosPasos, sinIdentificar] = await Promise.all([
     obtenerResultados(mes),
     obtenerItemsSaldo(),
     obtenerViajesHoy(hoy),
@@ -38,6 +39,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     esDueno && funciones.has("mantenimiento") ? avisosDeMantenimiento(hoy) : Promise.resolve([] as AvisoMantenimiento[]),
     // «Empezá a usar TrakRoad»: la base decide si hay tarjeta (rol, funcionalidad, oculta)
     funciones.has("primeros_pasos") ? misPrimerosPasos() : Promise.resolve(null),
+    // Autos sin patente ni chasis por entregar: dueño y administración (solo hace falta el total)
+    puedeVerOperacion(perfil) ? autosSinIdentificar(1).then((r) => r.total) : Promise.resolve(0),
   ]);
   // Cobranza escalonada: los recordatorios que tocan hoy (los 3 más atrasados) y las llamadas del dueño.
   // Con los recordatorios apagados para la empresa, Inicio no los pide.
@@ -62,6 +65,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       llamar={llamar}
       alertasCombustible={alertasCombustible}
       avisosMant={avisosMant}
+      sinIdentificar={sinIdentificar}
       // Igual que el ícono flotante del layout: prototipo (soporte) o beta (dueño con la beta prendida).
       asistente={puedeVerOperacion(perfil) ? modo : null}
       rol={perfil?.rol}

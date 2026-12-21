@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aCSV, aParametrosBusqueda, FILTROS_VACIOS, filtrosAURL, filtrosDesdeURL, type FilaGrilla } from "./grilla";
+import { aCSV, aParametrosBusqueda, FILTROS_VACIOS, filtrarSinIdentificar, filtrosAURL, filtrosDesdeURL, type FilaGrilla, MAXIMO_SIN_IDENTIFICAR } from "./grilla";
 
 describe("filtrosDesdeURL", () => {
   it("sin parámetros da los filtros por defecto", () => {
@@ -30,6 +30,7 @@ describe("filtrosDesdeURL", () => {
       orden: "saldo",
       dir: "asc",
       pagina: 2,
+      falta: null,
       fechasInvertidas: false,
     });
   });
@@ -83,8 +84,7 @@ describe("aParametrosBusqueda", () => {
   });
 });
 
-describe("aCSV", () => {
-  const fila = (cambios: Partial<FilaGrilla> = {}): FilaGrilla => ({
+const fila = (cambios: Partial<FilaGrilla> = {}): FilaGrilla => ({
     id: "v1",
     numero: 12,
     fecha_salida: "2026-11-21",
@@ -101,8 +101,11 @@ describe("aCSV", () => {
     saldo_ars: 120_000_050,
     facturado_usd: 0,
     saldo_usd: 0,
+    sin_identificar: 0,
     ...cambios,
   });
+
+describe("aCSV", () => {
 
   it("empieza con la marca para que Excel lea bien los acentos y usa ; y saltos de línea de Windows", () => {
     const csv = aCSV([fila()]);
@@ -126,5 +129,40 @@ describe("aCSV", () => {
   it("sin filas deja solo el encabezado; los datos vacíos quedan vacíos", () => {
     expect(aCSV([]).split("\r\n")).toHaveLength(1);
     expect(aCSV([fila({ unidad: null, chofer: null })]).split("\r\n")[1]).toContain("Mar del Plata;;;2");
+  });
+});
+
+describe("Falta patente o chasis (entrega 1b)", () => {
+  it("se lee de la URL y vuelve a ella; cualquier otro valor se ignora", () => {
+    expect(filtrosDesdeURL({ falta: "identificacion" }).falta).toBe("identificacion");
+    expect(filtrosDesdeURL({ falta: "otra" }).falta).toBeNull();
+    expect(filtrosAURL({ ...FILTROS_VACIOS, falta: "identificacion" })).toBe("falta=identificacion");
+  });
+
+  it("pide todos los viajes que no terminaron, sin paginar (la página se arma después)", () => {
+    const p = aParametrosBusqueda({ ...FILTROS_VACIOS, falta: "identificacion", pagina: 3 }, 50);
+    expect(p).toMatchObject({ estados: ["programado", "reprogramado", "en_retiro", "en_viaje"], pagina: 1, por_pagina: MAXIMO_SIN_IDENTIFICAR });
+  });
+
+  it("respeta los estados elegidos", () => {
+    expect(aParametrosBusqueda({ ...FILTROS_VACIOS, falta: "identificacion", estados: ["en_viaje"] }, 50).estados).toEqual(["en_viaje"]);
+  });
+
+  it("deja solo los viajes con autos sin identificar, recalcula los totales en centavos y pagina", () => {
+    const filas = [
+      fila({ id: "a", facturado_ars: 100_00, saldo_ars: 50_00 }),
+      fila({ id: "b", facturado_ars: 999_00, saldo_ars: 999_00 }),
+      fila({ id: "c", facturado_ars: 200_00, saldo_ars: 0, facturado_usd: 10_00, saldo_usd: 10_00 }),
+    ];
+    const pendientes = new Map([["a", 2], ["c", 1], ["z", 4]]);
+    const r = filtrarSinIdentificar(filas, pendientes, 1, 50);
+    expect(r.total).toBe(2);
+    expect(r.filas.map((f) => [f.id, f.sin_identificar])).toEqual([["a", 2], ["c", 1]]);
+    expect(r.totales).toEqual({ facturado_ars: 300_00, saldo_ars: 50_00, facturado_usd: 10_00, saldo_usd: 10_00 });
+    expect(filtrarSinIdentificar(filas, pendientes, 2, 1).filas.map((f) => f.id)).toEqual(["c"]);
+  });
+
+  it("sin autos pendientes no queda ninguno", () => {
+    expect(filtrarSinIdentificar([fila()], new Map(), 1, 50)).toMatchObject({ total: 0, filas: [] });
   });
 });

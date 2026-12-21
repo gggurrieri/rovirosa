@@ -11,6 +11,10 @@ export type AutoAEntregar = {
   cliente: string;
   vehiculo: string | null;
   dominio: string | null;
+  /** N.º de chasis: enmascarado («…234567») en el link del chofer, completo en la app. */
+  chasis?: string | null;
+  /** Tiene patente o chasis (sin eso no se puede entregar). */
+  identificado?: boolean;
   entrega: string;
   contacto: string | null;
   entregado: boolean;

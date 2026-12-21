@@ -53,7 +53,7 @@ export function FiltrosViajes({
     };
   }, []);
   const activos =
-    filtros.estados.length + [filtros.cobro, filtros.desde, filtros.hasta, filtros.unidad, filtros.cliente, filtros.texto].filter(Boolean).length;
+    filtros.estados.length + [filtros.cobro, filtros.desde, filtros.hasta, filtros.unidad, filtros.cliente, filtros.texto, filtros.falta].filter(Boolean).length;
 
   function aplicar(formData: FormData) {
     const params = new URLSearchParams();
@@ -71,7 +71,7 @@ export function FiltrosViajes({
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
-        className="flex min-h-campo items-center justify-between rounded-control border border-borde-campo bg-white px-4 text-base font-medium lg:hidden"
+        className="flex min-h-campo items-center justify-between rounded-control border border-borde-campo bg-superficie px-4 text-base font-medium lg:hidden"
       >
         <span>🔎 Filtrar{activos > 0 ? ` (${activos} ${activos === 1 ? "filtro" : "filtros"})` : ""}</span>
         <span aria-hidden="true">{abierto ? "▴" : "▾"}</span>
@@ -81,18 +81,18 @@ export function FiltrosViajes({
         ref={formulario}
         action={aplicar}
         onChange={(e) => aplicarSolo((e.target as HTMLElement).getAttribute("name") === "q" ? 400 : 0)}
-        className={`${abierto ? "flex" : "hidden"} flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm lg:flex`}
+        className={`${abierto ? "flex" : "hidden"} flex-col gap-3 rounded-2xl bg-superficie p-4 shadow-sm lg:flex`}
       >
         {/* Computadora, en 3 filas: búsqueda y cliente; cobro, unidad y fechas; estados a lo ancho (entran en una línea). */}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
           <label className="flex flex-col gap-1 lg:col-span-2">
-            <span className="text-sm text-slate-600">
+            <span className="text-sm text-tinta-3">
               Buscar <kbd className="ml-1 hidden rounded border border-borde px-1 text-xs lg:inline">/</kbd>
             </span>
             <input ref={buscador} name="q" type="search" defaultValue={filtros.texto} placeholder="Ruta, cliente, unidad, número…" className={campo} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-slate-600">Cobro</span>
+            <span className="text-sm text-tinta-3">Cobro</span>
             <select name="cobro" defaultValue={filtros.cobro ?? ""} className={campo}>
               <option value="">Todos</option>
               <option value="con_saldo">Con saldo</option>
@@ -101,7 +101,7 @@ export function FiltrosViajes({
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-slate-600">Unidad</span>
+            <span className="text-sm text-tinta-3">Unidad</span>
             <select name="unidad" defaultValue={filtros.unidad ?? ""} className={campo}>
               <option value="">Todas</option>
               {unidades.map((u) => (
@@ -112,7 +112,7 @@ export function FiltrosViajes({
             </select>
           </label>
           <label className="flex flex-col gap-1 lg:col-span-2">
-            <span className="text-sm text-slate-600">Cliente</span>
+            <span className="text-sm text-tinta-3">Cliente</span>
             <select name="cliente" defaultValue={filtros.cliente ?? ""} className={campo}>
               <option value="">Todos</option>
               {clientes.map((c) => (
@@ -123,15 +123,15 @@ export function FiltrosViajes({
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-slate-600">Salida desde</span>
+            <span className="text-sm text-tinta-3">Salida desde</span>
             <input name="desde" type="date" defaultValue={filtros.desde ?? ""} className={campo} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-slate-600">Salida hasta</span>
+            <span className="text-sm text-tinta-3">Salida hasta</span>
             <input name="hasta" type="date" defaultValue={filtros.hasta ?? ""} className={campo} />
           </label>
-          <fieldset className="flex flex-col gap-1 lg:col-span-4">
-            <legend className="mb-1 text-sm text-slate-600">Estado del viaje</legend>
+          <fieldset className="flex flex-col gap-1 lg:col-span-3">
+            <legend className="mb-1 text-sm text-tinta-3">Estado del viaje</legend>
             <div className="flex flex-wrap gap-2">
               {ESTADOS.map(([valor, texto]) => (
                 <label
@@ -144,6 +144,13 @@ export function FiltrosViajes({
               ))}
             </div>
           </fieldset>
+          {/* Autos por entregar sin patente ni chasis (el aviso de Inicio trae acá) */}
+          <div className="flex lg:items-end lg:justify-end">
+            <label className="flex min-h-toque cursor-pointer items-center rounded-full border border-borde-campo px-4 text-sm lg:min-h-10 lg:px-3 has-[:checked]:border-primario has-[:checked]:bg-primario-suave has-[:checked]:text-primario-fuerte has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario">
+              <input type="checkbox" name="falta" value="identificacion" defaultChecked={filtros.falta === "identificacion"} className="sr-only" />
+              ⚠️ Falta patente o chasis
+            </label>
+          </div>
         </div>
         <div className={`flex items-center gap-4 ${activos === 0 ? "lg:-mt-3 lg:h-0 lg:overflow-hidden" : ""}`}>
           {/* En la computadora se aplica solo; el botón queda para el celular (y para Enter) */}
