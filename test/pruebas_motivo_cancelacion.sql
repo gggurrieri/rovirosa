@@ -34,7 +34,7 @@ end $$;
 create function pg_temp.viaje(p_id uuid, p_autos int) returns void language sql as $$
   select public.crear_viaje(p_id, public.hoy_ar() + 3, null, 'Buenos Aires', 'Rosario', null, 'ARS', (select mosquito1 from r), null, null,
     (select jsonb_agg(jsonb_build_object('cliente_id', (select juan from r),
-       'vehiculo', jsonb_build_object('marca', 'C' || n, 'modelo', left(p_id::text, 8)), 'precio_centavos', 100000000))
+       'vehiculo', jsonb_build_object('marca', 'C' || n, 'modelo', left(p_id::text, 8), 'chasis', left(md5(p_id::text || n), 17)), 'precio_centavos', 100000000))
      from generate_series(1, p_autos) n)) $$;
 create function pg_temp.auto(p_viaje uuid, p_n int) returns uuid language sql as $$
   select i.id from public.items_viaje i join public.vehiculos v on v.id = i.vehiculo_id

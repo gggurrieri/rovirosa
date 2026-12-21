@@ -24,6 +24,13 @@ insert into public.viajes (id, empresa_id, fecha_salida, origen, destino)
 values ('dddddddd-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '2026-11-24', 'Rosario', 'Salta');
 insert into public.items_viaje (id, empresa_id, viaje_id, cliente_id, precio_centavos)
 values ('dddddddd-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000002', 'dddddddd-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-0000000000c1', 100);
+-- Entrega 1b: para entregar, cada auto necesita ficha con patente o N.º de chasis (lo que pasa
+-- sin identificar se prueba en pruebas_identificacion_obligatoria.sql).
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo)
+select md5('auto' || i.id::text)::uuid, i.empresa_id, i.cliente_id, 'Auto', 'de prueba'
+from public.items_viaje i where i.vehiculo_id is null on conflict do nothing;
+update public.items_viaje set vehiculo_id = md5('auto' || id::text)::uuid where vehiculo_id is null;
+update public.vehiculos set vin = upper(left(md5(id::text), 12)) where dominio is null and vin is null;
 
 create temp table r as
 select (select id from public.viajes where numero = 12) as v12,
@@ -198,6 +205,13 @@ end $$;
 reset role;
 insert into public.items_viaje (id, empresa_id, viaje_id, cliente_id, precio_centavos)
 values ('eeeeeeee-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', (select v12 from r), (select cliente_id from public.items_viaje where id = (select items12[1] from r)), 100);
+-- Entrega 1b: para entregar, cada auto necesita ficha con patente o N.º de chasis (lo que pasa
+-- sin identificar se prueba en pruebas_identificacion_obligatoria.sql).
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo)
+select md5('auto' || i.id::text)::uuid, i.empresa_id, i.cliente_id, 'Auto', 'de prueba'
+from public.items_viaje i where i.vehiculo_id is null on conflict do nothing;
+update public.items_viaje set vehiculo_id = md5('auto' || id::text)::uuid where vehiculo_id is null;
+update public.vehiculos set vin = upper(left(md5(id::text), 12)) where dominio is null and vin is null;
 set role anon;
 do $$ declare tok text := (select token from t where cual = 'v12'); begin
   for n in 1..12 loop

@@ -277,14 +277,14 @@ set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 select public.crear_viaje('77770000-0000-4000-8000-000000000001', date '2026-11-28', null, 'Buenos Aires', 'Rosario', null, 'ARS',
   (select id from public.unidades where nombre = 'Mosquito 1'), null, null,
-  jsonb_build_array(jsonb_build_object('cliente_id', (select cliente1 from r), 'vehiculo', jsonb_build_object('marca', 'Ford', 'modelo', 'Focus'), 'precio_centavos', 100000)));
+  jsonb_build_array(jsonb_build_object('cliente_id', (select cliente1 from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Ford', 'modelo', 'Focus'), 'precio_centavos', 100000)));
 reset role;
 select pg_temp.correr(timestamptz '2026-11-27 19:30-03') is not null as aviso_19 \gset
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
 select public.crear_viaje('77770000-0000-4000-8000-000000000002', date '2026-11-28', null, 'Córdoba', 'Mendoza', null, 'ARS',
   (select id from public.unidades where nombre = 'Mosquito 2'), null, null,
-  jsonb_build_array(jsonb_build_object('cliente_id', (select cliente1 from r), 'vehiculo', jsonb_build_object('marca', 'VW', 'modelo', 'Gol'), 'precio_centavos', 100000)));
+  jsonb_build_array(jsonb_build_object('cliente_id', (select cliente1 from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'VW', 'modelo', 'Gol'), 'precio_centavos', 100000)));
 reset role;
 do $$
 declare s jsonb; d jsonb;

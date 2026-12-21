@@ -21,6 +21,13 @@ select ('ffffffff-0000-4000-8000-00000000001' || n)::uuid, '00000000-0000-4000-8
        ('ffffffff-0000-4000-8000-00000000000' || n)::uuid,
        (select id from public.clientes where nombre like 'Concesionaria Norte%'), 50000000
 from generate_series(1, 3) n;
+-- Entrega 1b: para entregar, cada auto necesita ficha con patente o N.º de chasis (lo que pasa
+-- sin identificar se prueba en pruebas_identificacion_obligatoria.sql).
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo)
+select md5('auto' || i.id::text)::uuid, i.empresa_id, i.cliente_id, 'Auto', 'de prueba'
+from public.items_viaje i where i.vehiculo_id is null on conflict do nothing;
+update public.items_viaje set vehiculo_id = md5('auto' || id::text)::uuid where vehiculo_id is null;
+update public.vehiculos set vin = upper(left(md5(id::text), 12)) where dominio is null and vin is null;
 
 create temp table r as select 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlgAAADwCAYAAADcthp2AAACRUlEQVR42u3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgay2gAAWZOb6AAAAAASUVORK5CYII='::text as firma;
 grant select on r to authenticated;

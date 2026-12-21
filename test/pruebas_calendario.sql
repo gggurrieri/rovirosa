@@ -32,7 +32,7 @@ exception when others then
 end $$;
 create function pg_temp.viaje(p_id uuid, p_salida date, p_llegada date) returns void language sql as $$
   select public.crear_viaje(p_id, p_salida, p_llegada, 'Buenos Aires', 'Rosario', null, 'ARS', (select mosquito1 from r), (select chofer_a from r), null,
-    jsonb_build_array(jsonb_build_object('cliente_id', (select juan from r), 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1))) $$;
+    jsonb_build_array(jsonb_build_object('cliente_id', (select juan from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1))) $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
 set role authenticated;

@@ -56,8 +56,8 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 select public.crear_viaje('55555555-0000-4000-8000-000000000001', public.hoy_ar() + 5, null, 'Buenos Aires', 'Rosario',
   null, 'ARS', (select mosquito1 from r), null, null,
   jsonb_build_array(
-    jsonb_build_object('cliente_id', (select juan from r), 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8'), 'precio_centavos', 100000000),
-    jsonb_build_object('cliente_id', (select juan from r), 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 90000000)));
+    jsonb_build_object('cliente_id', (select juan from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8'), 'precio_centavos', 100000000),
+    jsonb_build_object('cliente_id', (select juan from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 90000000)));
 create temp table it as
 select (select i.id from public.items_viaje i join public.vehiculos v on v.id = i.vehiculo_id
         where i.viaje_id = '55555555-0000-4000-8000-000000000001' and v.marca = 'Audi') as audi,
@@ -100,15 +100,15 @@ do $$ begin
     'El auto tiene pagos: elegí si lo cobrado queda como seña o a favor del cliente', '4');
   perform pg_temp.ed(jsonb_build_object('quitar', jsonb_build_array((select bmw from it)),
     'agregar', jsonb_build_array(jsonb_build_object('cliente_id', (select maria from r),
-      'vehiculo', jsonb_build_object('marca', 'Ferrari', 'modelo', 'Roma'), 'precio_centavos', 120000000))));
+      'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Ferrari', 'modelo', 'Roma'), 'precio_centavos', 120000000))));
   if not (select cancelado from public.items_viaje where id = (select bmw from it)) then raise exception 'FALLA 4: no quitó el BMW'; end if;
   if not exists (select 1 from public.items_viaje where id = (select bmw from it)) then raise exception 'FALLA 4: borró el BMW'; end if;
   if (select count(*) from public.items_viaje where viaje_id = '55555555-0000-4000-8000-000000000001' and not cancelado) <> 2 then
     raise exception 'FALLA 4: autos activos';
   end if;
   perform pg_temp.espera_error($q$select pg_temp.ed(jsonb_build_object('agregar', jsonb_build_array(
-      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'No debe existir'), 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'), 'precio_centavos', 1),
-      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'No debe existir'), 'vehiculo', jsonb_build_object('marca', 'C', 'modelo', 'D'), 'precio_centavos', 1))))$q$,
+      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'No debe existir'), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'), 'precio_centavos', 1),
+      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'No debe existir'), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'C', 'modelo', 'D'), 'precio_centavos', 1))))$q$,
     'Mosquito 2 lleva hasta 3 autos', '4b');
   if exists (select 1 from public.clientes where nombre = 'No debe existir') then raise exception 'FALLA 4b: quedó a medias'; end if;
   raise notice 'OK 4: no quita un auto con pagos; quitar = cancelar (no borra); agregar respeta la capacidad, todo o nada';
@@ -119,7 +119,7 @@ do $$ begin
   perform public.cambiar_estado_viaje('55555555-0000-4000-8000-000000000001', 'reprogramado', 'en_viaje');
   perform pg_temp.espera_error($q$select pg_temp.ed(jsonb_build_object('viaje', jsonb_build_object('fecha_salida', public.hoy_ar())))$q$,
     'El viaje ya está en viaje', '5');
-  perform pg_temp.espera_error($q$select pg_temp.ed(jsonb_build_object('agregar', jsonb_build_array(jsonb_build_object('cliente_id', (select maria from r), 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'), 'precio_centavos', 1))))$q$,
+  perform pg_temp.espera_error($q$select pg_temp.ed(jsonb_build_object('agregar', jsonb_build_array(jsonb_build_object('cliente_id', (select maria from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'), 'precio_centavos', 1))))$q$,
     'Solo se agregan o quitan autos antes de que salga el viaje', '5b');
   perform pg_temp.ed(jsonb_build_object('viaje', jsonb_build_object('chofer_id', null, 'notas', 'Llamar al llegar'),
     'precios', jsonb_build_array(jsonb_build_object('item_id', (select audi from it), 'precio_centavos', 85000000))));
