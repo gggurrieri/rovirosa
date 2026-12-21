@@ -22,6 +22,8 @@ const auto = (parcial: Partial<AutoBorrador> = {}): AutoBorrador => ({
   marca: "Ford",
   modelo: "Mustang",
   precio: "950.000",
+  // Entrega 1b: sin patente ni chasis hace falta «Lo completo después» (las pruebas de eso, abajo).
+  identificar_despues: true,
   ...parcial,
 });
 
@@ -105,13 +107,13 @@ describe("armarViaje", () => {
     expect(r.total).toBe(190_000_000);
     expect(r.autosEnCero).toBe(0);
     expect(r.items).toEqual([
-      { cliente_id: "c1", vehiculo: { marca: "Ford", modelo: "Mustang" }, precio_centavos: 95_000_000 },
-      { cliente_id: "c2", vehiculo: { marca: "Porsche", modelo: "911" }, precio_centavos: 95_000_000 },
+      { cliente_id: "c1", vehiculo: { marca: "Ford", modelo: "Mustang" }, identificar_despues: true, precio_centavos: 95_000_000 },
+      { cliente_id: "c2", vehiculo: { marca: "Porsche", modelo: "911" }, identificar_despues: true, precio_centavos: 95_000_000 },
     ]);
   });
 
   it("usa un vehículo existente sin pedir marca y modelo", () => {
-    const r = armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", marca: "", modelo: "" })] }));
+    const r = armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", marca: "", modelo: "", identificar_despues: false, ya_identificado: true })] }));
     expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo_id: "v1", precio_centavos: 95_000_000 });
   });
 
@@ -163,7 +165,7 @@ describe("armarViaje", () => {
   });
 });
 
-describe("Patente y N.º de chasis (opcionales)", () => {
+describe("Patente y N.º de chasis", () => {
   it("auto nuevo: los manda normalizados dentro de vehiculo", () => {
     const r = armarViaje(borrador({ autos: [auto({ dominio: "ab-123 cd", chasis: " 8ap zz9 87654321 " })] }));
     expect(r.ok && r.items[0]).toEqual({
@@ -172,16 +174,16 @@ describe("Patente y N.º de chasis (opcionales)", () => {
       precio_centavos: 95_000_000,
     });
   });
-  it("vacíos no agregan nada (el viaje sigue igual que antes)", () => {
+  it("vacíos con «Lo completo después»: no se manda patente ni chasis, solo el flag", () => {
     const r = armarViaje(borrador({ autos: [auto({ dominio: "", chasis: "  " })] }));
-    expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo: { marca: "Ford", modelo: "Mustang" }, precio_centavos: 95_000_000 });
+    expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo: { marca: "Ford", modelo: "Mustang" }, identificar_despues: true, precio_centavos: 95_000_000 });
   });
   it("auto existente: manda lo que se escribió para completarlo (la base no pisa lo que ya tiene)", () => {
     const r = armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", dominio: "ab 123 cd" })] }));
     expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo_id: "v1", vehiculo: { dominio: "AB123CD" }, precio_centavos: 95_000_000 });
   });
-  it("auto existente sin nada escrito: solo el vehiculo_id, como antes", () => {
-    const r = armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", dominio: "", chasis: "" })] }));
+  it("auto existente que ya tiene patente o chasis, sin nada escrito: solo el vehiculo_id", () => {
+    const r = armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", dominio: "", chasis: "", identificar_despues: false, ya_identificado: true })] }));
     expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo_id: "v1", precio_centavos: 95_000_000 });
   });
   it("auto existente: también valida lo que se escribió", () => {
@@ -327,5 +329,48 @@ describe("Fecha que pidió el cliente", () => {
     for (const fecha_deseada of ["1999-12-31", "2101-01-01", "0001-01-01"]) {
       expect(armarViaje(borrador({ autos: [auto({ fecha_deseada })] }))).toEqual({ ok: false, error: "Auto 1: revisá la fecha que pidió el cliente." });
     }
+  });
+});
+
+describe("Patente o chasis obligatorios (entrega 1b)", () => {
+  const sinNada = { dominio: "", chasis: "", identificar_despues: false };
+  it("auto nuevo sin patente, sin chasis y sin «Lo completo después»: error con el número de auto", () => {
+    expect(armarViaje(borrador({ autos: [auto(), auto({ ...sinNada, marca: "Audi", modelo: "R8" })] }))).toEqual({
+      ok: false,
+      error: "Auto 2: cargá la patente o el N.º de chasis, o marcá «Lo completo después».",
+    });
+  });
+  it("se valida después de marca y modelo y antes del precio", () => {
+    expect(armarViaje(borrador({ autos: [auto({ ...sinNada, marca: "" })] }))).toEqual({ ok: false, error: "Escribí marca y modelo del auto 1." });
+    expect(armarViaje(borrador({ autos: [auto({ ...sinNada, precio: "abc" })] }))).toEqual({
+      ok: false,
+      error: "Auto 1: cargá la patente o el N.º de chasis, o marcá «Lo completo después».",
+    });
+  });
+  it("con la patente sola o el chasis solo alcanza, y no manda el flag", () => {
+    const conPatente = armarViaje(borrador({ autos: [auto({ ...sinNada, dominio: "AB 123 CD" })] }));
+    const conChasis = armarViaje(borrador({ autos: [auto({ ...sinNada, chasis: "8AJBA3CD5K1234567" })] }));
+    expect(conPatente.ok && conPatente.items[0].identificar_despues).toBeUndefined();
+    expect(conChasis.ok && conChasis.items[0]).toMatchObject({ vehiculo: { chasis: "8AJBA3CD5K1234567" } });
+  });
+  it("si se escribió algo, el flag no se manda aunque haya quedado marcado", () => {
+    const r = armarViaje(borrador({ autos: [auto({ dominio: "AB123CD", identificar_despues: true })] }));
+    expect(r.ok && r.items[0].identificar_despues).toBeUndefined();
+  });
+  it("auto existente sin patente ni chasis: igual que uno nuevo", () => {
+    expect(armarViaje(borrador({ autos: [auto({ ...sinNada, vehiculo_id: "v1" })] }))).toEqual({
+      ok: false,
+      error: "Auto 1: cargá la patente o el N.º de chasis, o marcá «Lo completo después».",
+    });
+    const despues = armarViaje(borrador({ autos: [auto({ ...sinNada, vehiculo_id: "v1", identificar_despues: true })] }));
+    expect(despues.ok && despues.items[0]).toEqual({ cliente_id: "c1", vehiculo_id: "v1", identificar_despues: true, precio_centavos: 95_000_000 });
+  });
+  it("cuenta los autos que quedan sin patente ni chasis (para el resumen de la barra)", () => {
+    const r = armarViaje(borrador({ autos: [auto(), auto({ dominio: "AB123CD", identificar_despues: false })] }));
+    expect(r.ok && r.sinIdentificar).toBe(1);
+  });
+  it("auto existente que ya tiene patente o chasis: no pide nada", () => {
+    const r = armarViaje(borrador({ autos: [auto({ ...sinNada, vehiculo_id: "v1", ya_identificado: true })] }));
+    expect(r.ok).toBe(true);
   });
 });

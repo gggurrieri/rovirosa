@@ -2,13 +2,15 @@
 
 import { useActionState } from "react";
 import { Boton, Deslizar, ErrorFormulario, estiloCampo } from "@/components/ui";
+import { avisoAlEntregar } from "@/lib/identificacion-auto";
 import { estadoAnterior, NOMBRE_ESTADO, type EstadoViaje } from "@/lib/viajes";
 import { cambiarEstado, type EstadoFormulario } from "../actions";
 import { EntregaAuto } from "./EntregaAuto";
 
 const estadoInicial: EstadoFormulario = { error: null };
 
-export type AutoPendiente = { item_id: string; nombre: string };
+/** Un auto sin entregar. sinIdentificar: no tiene patente ni chasis (no se puede entregar todavía). */
+export type AutoPendiente = { item_id: string; nombre: string; cliente?: string; vehiculo_id?: string | null; sinIdentificar?: boolean };
 
 /**
  * UNA acción principal por estado, grande y arriba (así se usa con una mano en la ruta):
@@ -40,6 +42,7 @@ export function AccionesEstado({
   const [resultado, accion, enviando] = useActionState(cambiarEstado, estadoInicial);
   const anterior = estadoAnterior(estado);
   const arranca = estado === "programado" || estado === "reprogramado" || estado === "en_retiro";
+  const sinIdentificar = pendientes.filter((a) => a.sinIdentificar);
 
   const ocultos = (hacia: EstadoViaje) => (
     <>
@@ -58,9 +61,12 @@ export function AccionesEstado({
         </form>
       )}
       {estado === "en_viaje" && conFirma && (
-        <Boton href={`/viajes/${viajeId}/entregar`} tamano="accion" ancho>
-          ✍️ Entregar con firma
-        </Boton>
+        <div className="flex flex-col gap-1">
+          <Boton href={`/viajes/${viajeId}/entregar`} tamano="accion" ancho>
+            ✍️ Entregar con firma
+          </Boton>
+          {sinIdentificar.length > 0 && <p className="text-sm text-tinta-3">{avisoAlEntregar(sinIdentificar.length)}</p>}
+        </div>
       )}
       {estado === "entregado" && (
         <form action={accion}>
@@ -98,10 +104,25 @@ export function AccionesEstado({
                     </span>
                     <input type="date" name="fecha_entrega" defaultValue={hoy < salida ? salida : hoy} min={salida} max={hoy} required className={estiloCampo} />
                   </label>
+                  {sinIdentificar.length > 0 && (
+                    <p className="text-sm font-medium break-words text-advertencia-fuerte">
+                      Antes de entregar, cargá patente o chasis de:{" "}
+                      {sinIdentificar.map((a, i) => (
+                        <span key={a.item_id}>
+                          {i > 0 && ", "}
+                          <a href={`#auto-${a.item_id}`} className="underline underline-offset-2">
+                            {a.cliente ? `${a.nombre} (${a.cliente})` : a.nombre}
+                          </a>
+                        </span>
+                      ))}
+                      .
+                    </p>
+                  )}
                   <Deslizar
                     texto={pendientes.length > 1 ? `Marcar entregado${sinFirma} (todos)` : `Marcar entregado${sinFirma}`}
                     variante="secundario"
                     enviando={enviando}
+                    disabled={sinIdentificar.length > 0}
                   />
                 </form>
                 {pendientes.length > 1 && (
@@ -110,7 +131,17 @@ export function AccionesEstado({
                     {pendientes.map((a) => (
                       <div key={a.item_id}>
                         <p className="text-sm text-tinta-3">{a.nombre}</p>
-                        <EntregaAuto viajeId={viajeId} itemId={a.item_id} nombre={a.nombre} fechaEntrega={null} salida={salida} hoy={hoy} puedeEntregar puedeDeshacer={false} />
+                        <EntregaAuto
+                          viajeId={viajeId}
+                          itemId={a.item_id}
+                          nombre={a.nombre}
+                          fechaEntrega={null}
+                          salida={salida}
+                          hoy={hoy}
+                          puedeEntregar
+                          puedeDeshacer={false}
+                          sinIdentificar={a.sinIdentificar ? { viajeId, vehiculoId: a.vehiculo_id ?? null } : null}
+                        />
                       </div>
                     ))}
                   </div>

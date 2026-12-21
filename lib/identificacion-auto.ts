@@ -16,7 +16,80 @@ export const MENSAJE_PATENTE = `Revisá la patente: tiene que tener entre ${PATE
 export const MENSAJE_CHASIS = `Revisá el N.º de chasis: tiene que tener hasta ${CHASIS_MAX} letras y números.`;
 export const MENSAJE_BUSQUEDA_CORTA = `Escribí al menos ${BUSQUEDA_MIN} letras o números.`;
 export const AVISO_PATENTE = "No parece una patente argentina. Si es de otro país, dejala así.";
-export const AYUDA_PATENTE = "Si es 0 km, dejala vacía.";
+export const AYUDA_PATENTE = "Sin patente (0 km): cargá el N.º de chasis.";
+/** Desde 1981 el N.º de chasis tiene 17 caracteres; los autos de colección pueden tener menos: solo avisa. */
+export const CHASIS_MODERNO = 17;
+export const AVISO_CHASIS = "Los autos desde 1981 tienen 17 letras y números. Revisá que no falte ninguno.";
+export const DESPUES = "Lo completo después";
+export const DETALLE_DESPUES = "Va a quedar marcado hasta que lo cargues. Sin eso no se puede entregar.";
+/** Al chofer, si el chasis que cargó ya está en otro auto (sin decir de quién). */
+export const REPETIDO_CHOFER =
+  "Ojo: este N.º de chasis ya está cargado en otro auto. Si lo copiaste bien de la plaquita, está bien así: la oficina lo revisa.";
+
+/** Un auto está identificado si tiene patente o N.º de chasis. */
+export function estaIdentificado(a: { dominio?: string | null; chasis?: string | null }): boolean {
+  return Boolean(a.dominio || a.chasis);
+}
+
+/** Estados de viaje en los que un auto sin identificar cuenta como pendiente (igual que autos_sin_identificar). */
+export const ESTADOS_PENDIENTES = ["programado", "reprogramado", "en_retiro", "en_viaje"] as const;
+
+/**
+ * Auto pendiente de identificar (la misma regla que autos_sin_identificar en la base): sin patente
+ * ni chasis, no cancelado, sin entregar y en un viaje que todavía no terminó. Los autos ya
+ * entregados sin datos no cuentan.
+ */
+export function pendienteDeIdentificar(
+  a: { dominio?: string | null; chasis?: string | null; cancelado: boolean; fecha_entrega: string | null },
+  estadoViaje: string,
+): boolean {
+  return !estaIdentificado(a) && !a.cancelado && a.fecha_entrega === null && (ESTADOS_PENDIENTES as readonly string[]).includes(estadoViaje);
+}
+
+/** "1 auto sin patente ni chasis" / "3 autos sin patente ni chasis". */
+export function textoSinIdentificar(n: number): string {
+  return `${n} ${n === 1 ? "auto" : "autos"} sin patente ni chasis`;
+}
+
+/** Después de guardar un viaje: «1 auto quedó sin patente ni chasis: cargalo antes de entregarlo.» */
+export function avisoQuedaronSinIdentificar(n: number): string {
+  return n === 1
+    ? "1 auto quedó sin patente ni chasis: cargalo antes de entregarlo."
+    : `${n} autos quedaron sin patente ni chasis: cargalos antes de entregarlos.`;
+}
+
+/** Debajo de «Entregar con firma»: «2 autos sin patente ni chasis: te lo vamos a pedir al entregar.» */
+export function avisoAlEntregar(n: number): string {
+  return `${textoSinIdentificar(n)}: te lo vamos a pedir al entregar.`;
+}
+
+/** Error del formulario cuando un auto no tiene patente ni chasis ni «Lo completo después». */
+export function mensajeFaltaIdentificacion(n: number): string {
+  return `Auto ${n}: cargá la patente o el N.º de chasis, o marcá «${DESPUES}».`;
+}
+
+/** Aviso suave (no bloquea) si el chasis no tiene 17 caracteres. null si está vacío o tiene 17. */
+export function avisoChasis(chasis: string | null | undefined): string | null {
+  const n = normalizarIdentificacion(chasis);
+  return n === null || n.length === CHASIS_MODERNO ? null : AVISO_CHASIS;
+}
+
+/** Para leerlo contra la plaquita: 17 caracteres en grupos de 3, 6 y 8 ("8AJ BA3CD5 K1234567"); otro largo, tal cual. */
+export function agruparChasis(chasis: string): string {
+  if (chasis.startsWith("…")) return chasis;
+  const n = normalizarIdentificacion(chasis) ?? "";
+  return n.length === CHASIS_MODERNO ? `${n.slice(0, 3)} ${n.slice(3, 9)} ${n.slice(9)}` : chasis;
+}
+
+/** El chasis que ve el chofer viene enmascarado («…234567»): el link se puede reenviar. */
+export const esChasisEnmascarado = (chasis: string | null | undefined): boolean => Boolean(chasis?.startsWith("…"));
+
+/** «La oficina ya había cargado el N.º de chasis …234567. Quedó ese.» (o la patente). */
+export function mensajeYaCargado(r: { dominio: string | null; chasis: string | null; ya_cargado_chasis?: boolean; ya_cargado_patente?: boolean }): string {
+  if (r.ya_cargado_chasis && r.chasis) return `La oficina ya había cargado el N.º de chasis ${r.chasis}. Quedó ese.`;
+  if (r.dominio) return `La oficina ya había cargado la patente ${formatearPatente(r.dominio)}. Quedó esa.`;
+  return "La oficina ya lo había cargado. Quedó ese.";
+}
 
 // Autos: AB 123 CD (desde 2016) y ABC 123. Motos: A 123 BCD (desde 2016) y 123 ABC.
 const FORMATOS: RegExp[] = [

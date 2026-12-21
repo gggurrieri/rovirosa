@@ -7,7 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChipEstado } from "@/components/ChipEstado";
 import { MenuMas } from "@/components/MenuMas";
-import { Boton } from "@/components/ui";
+import { Aviso as AvisoUI, Boton } from "@/components/ui";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { obtenerHistorial } from "@/lib/datos-historial";
 import { obtenerViaje } from "@/lib/datos-viajes";
@@ -27,7 +27,7 @@ import { veoGanancia } from "@/lib/datos-ganancia";
 import { GananciaViaje } from "./GananciaViaje";
 import { GastosViaje } from "./GastosViaje";
 import { IdentificarAuto } from "./IdentificarAuto";
-import { textoIdentificacion } from "@/lib/identificacion-auto";
+import { avisoQuedaronSinIdentificar, pendienteDeIdentificar, textoIdentificacion } from "@/lib/identificacion-auto";
 
 export const metadata: Metadata = { title: "Viaje · TrakRoad" };
 
@@ -64,6 +64,10 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
     `${await urlBase()}/viajes/${viaje.id}`,
   );
   const clientes = [...new Set(viaje.autos.filter((a) => a.estado_cobro !== "cancelado").map((a) => a.cliente_nombre))].join(" y ");
+  // Sin patente ni chasis y todavía por entregar (los ya entregados sin datos no cuentan)
+  const esPendiente = (a: (typeof viaje.autos)[number]) =>
+    pendienteDeIdentificar({ dominio: a.dominio, chasis: a.chasis, cancelado: a.estado_cobro === "cancelado", fecha_entrega: a.fecha_entrega }, viaje.estado);
+  const sinIdentificar = viaje.autos.filter(esPendiente);
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
@@ -74,7 +78,11 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         <Tour id="viaje" />
       </div>
 
-      {creado && <Aviso>Viaje #{viaje.numero} guardado.</Aviso>}
+      {creado && (
+        <Aviso>
+          Viaje #{viaje.numero} guardado.{sinIdentificar.length > 0 && ` ${avisoQuedaronSinIdentificar(sinIdentificar.length)}`}
+        </Aviso>
+      )}
       {typeof editado === "string" && /^\d+$/.test(editado) && (
         <Aviso>
           Viaje #{viaje.numero} actualizado ({editado} {editado === "1" ? "cambio" : "cambios"}).
@@ -134,7 +142,9 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         salida={viaje.fecha_salida}
         hoy={hoy}
         entregaParcial={progreso.entregados > 0}
-        pendientes={viaje.autos.filter((a) => a.estado_cobro !== "cancelado" && !a.fecha_entrega).map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "auto" }))}
+        pendientes={viaje.autos
+          .filter((a) => a.estado_cobro !== "cancelado" && !a.fecha_entrega)
+          .map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "auto", cliente: a.cliente_nombre, vehiculo_id: a.vehiculo_id, sinIdentificar: esPendiente(a) }))}
         conFirma={funciones.has("constancia")}
       />
 
@@ -149,15 +159,23 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
       />
 
       <section className="flex flex-col gap-3" data-tour="autos">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-semibold">Autos ({viaje.autos.length})</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-lg font-semibold">Autos ({viaje.autos.length})</h2>
+            {sinIdentificar.length > 0 && (
+              <a href={`#auto-${sinIdentificar[0].item_id}`} className="inline-flex min-h-toque items-center text-sm font-medium text-advertencia-fuerte">
+                ⚠️ {sinIdentificar.length} sin patente ni chasis
+              </a>
+            )}
+          </div>
           {conEntrega && <p className="text-sm font-medium text-tinta-3">{progreso.texto}</p>}
         </div>
         <ul className="flex flex-col gap-3">
           {viaje.autos.map((a) => {
             const cobro = a.vencido ? { texto: "Vencido", clases: "text-peligro font-semibold" } : COBRO[a.estado_cobro];
+            const pendiente = esPendiente(a);
             return (
-              <li key={a.item_id} className="rounded-2xl bg-superficie p-4 shadow-sm">
+              <li key={a.item_id} id={`auto-${a.item_id}`} className="scroll-mt-20 rounded-2xl bg-superficie p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <Link href={`/clientes/${a.cliente_id}`} className="inline-flex min-h-toque items-center text-base font-semibold break-words text-tinta underline decoration-borde underline-offset-4">
@@ -170,11 +188,20 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
                   <p className={`shrink-0 text-sm ${cobro?.clases ?? ""}`}>{cobro?.texto}</p>
                 </div>
                 {/* Patente y chasis a todo el ancho de la tarjeta: el formulario en línea entra cómodo a 375 px */}
-                {a.vehiculo_id && (puedeEditar ? (
-                  <IdentificarAuto viajeId={viaje.id} vehiculoId={a.vehiculo_id} nombre={a.vehiculo ?? "auto"} dominio={a.dominio} chasis={a.chasis} />
+                {pendiente && (!puedeEditar || !a.vehiculo_id) ? (
+                  <div className="mt-1">
+                    <AvisoUI tono="advertencia">
+                      {puedeEditar ? "Falta patente o chasis. Este auto no tiene ficha: avisale a soporte." : "Falta patente o chasis. Pedile a la oficina que lo cargue."}
+                    </AvisoUI>
+                  </div>
                 ) : (
-                  textoIdentificacion(a.dominio, a.chasis) && <p className="text-sm font-medium break-all text-tinta-2">{textoIdentificacion(a.dominio, a.chasis)}</p>
-                ))}
+                  a.vehiculo_id &&
+                  (puedeEditar ? (
+                    <IdentificarAuto viajeId={viaje.id} vehiculoId={a.vehiculo_id} nombre={a.vehiculo ?? "auto"} dominio={a.dominio} chasis={a.chasis} pendiente={pendiente} />
+                  ) : (
+                    textoIdentificacion(a.dominio, a.chasis) && <p className="text-sm font-medium break-all text-tinta-2">{textoIdentificacion(a.dominio, a.chasis)}</p>
+                  ))
+                )}
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
                   <div>
                     <dt className="text-tinta-3">Precio</dt>

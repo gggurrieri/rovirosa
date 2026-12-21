@@ -21,7 +21,7 @@ import { CampoPedido } from "@/components/CampoPedido";
 import { CampoLugar } from "@/components/CampoLugar";
 import { avisosDisponibilidad, avisosFechaPedida } from "@/lib/viajes";
 import { editarViaje, type EstadoFormulario } from "../../actions";
-import { type AutoUI, autoVacio, TarjetaAuto } from "../../nuevo/FormularioViaje";
+import { type AutoUI, autoABorrador, autoVacio, TarjetaAuto } from "../../nuevo/FormularioViaje";
 import { CampoPlata } from "@/components/CampoPlata";
 
 const estadoInicial: EstadoFormulario = { error: null };
@@ -95,19 +95,7 @@ export function FormularioEdicion({
     pedidos,
     quitar,
     anticipos,
-    agregar: agregar.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad, dominio, chasis }) => ({
-      cliente_id,
-      cliente_nuevo,
-      vehiculo_id,
-      marca,
-      modelo,
-      precio,
-      entrega,
-      fecha_deseada,
-      flexibilidad,
-      dominio,
-      chasis,
-    })),
+    agregar: agregar.map((a) => autoABorrador(a, vehiculos)),
     motivo,
   };
   const armado = armarCambios(original, {
