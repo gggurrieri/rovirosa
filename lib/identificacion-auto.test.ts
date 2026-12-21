@@ -24,7 +24,6 @@ import {
   validarIdentificacion,
   AVISO_CHASIS,
   AYUDA_PATENTE,
-  REPETIDO_CHOFER,
   agruparChasis,
   avisoAlEntregar,
   avisoQuedaronSinIdentificar,
@@ -269,12 +268,8 @@ describe("textos de la entrega 1b", () => {
   it("error del formulario con el número de auto", () => {
     expect(mensajeFaltaIdentificacion(2)).toBe("Auto 2: cargá la patente o el N.º de chasis, o marcá «Lo completo después».");
   });
-  it("el aviso al chofer de un chasis repetido no nombra a nadie", () => {
-    expect(REPETIDO_CHOFER).not.toMatch(/ de [A-Z]/);
-    expect(REPETIDO_CHOFER).toContain("la oficina lo revisa");
-  });
   it("ningún texto dice «VIN»", () => {
-    for (const t of [AYUDA_PATENTE, AVISO_CHASIS, REPETIDO_CHOFER, mensajeFaltaIdentificacion(1)]) expect(t).not.toMatch(/VIN/i);
+    for (const t of [AYUDA_PATENTE, AVISO_CHASIS, mensajeFaltaIdentificacion(1)]) expect(t).not.toMatch(/VIN/i);
   });
 });
 

@@ -4,13 +4,17 @@
 --
 -- 1. identificar_auto_link: solo escribe en un auto SIN patente ni chasis; si ya tiene alguno
 --    no compara nada (no sirve para adivinar un chasis) y devuelve ya_cargado con lo que hay,
---    tapado. Pide la entrega con firma o las fotos activas. El motivo de la auditoría lleva el
---    id del link.
+--    tapado. No dice si el dato se repite en otro auto (ese aviso es solo para la oficina). Pide
+--    la entrega con firma o las fotos activas. El motivo de la auditoría lleva el id del link.
 -- 2. exigir_identificacion_items(): un solo mensaje con todos los autos que faltan; lo usan
 --    cambiar_estado_viaje (→ entregado) y entregar_auto antes de tocar nada.
--- 3. El trigger pasa a invoker, lee el vehículo con for share y también corre en INSERT con
---    fecha_entrega, solo para anon y authenticated (el seed y la demo insertan como dueño).
+-- 3. trg_identificacion_al_entregar: lee el vehículo con for share; corre al cambiar fecha_entrega
+--    o vehiculo_id (un ítem entregado tiene que apuntar a un auto identificado) y en INSERT con
+--    fecha_entrega cuando viene por la API (session_user authenticator: el seed y la demo cargan
+--    historia como dueño de la base).
 -- 4. identificar_auto: un auto entregado no puede quedar sin patente ni chasis.
+-- 5. trg_proteger_identificacion en vehiculos: lo mismo por UPDATE directo, y cambiar o borrar un
+--    dato ya cargado de un auto con constancia vigente pide motivo (rovirosa.motivo).
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -28,7 +32,6 @@ declare
   ve         public.vehiculos%rowtype;
   v_dominio  text;
   v_chasis   text;
-  v_repetido boolean := false;
 begin
   select * into v_link from public.viaje_de_link(p_token);
   if v_link.id is null then
@@ -70,7 +73,6 @@ begin
       'dominio', ve.dominio,
       'chasis', case when ve.vin is not null then '…' || right(ve.vin, 6) end,
       'identificado', true,
-      'repetido', false,
       'ya_cargado', true,
       'ya_cargado_patente', ve.dominio is not null,
       'ya_cargado_chasis', ve.vin is not null);
@@ -80,17 +82,11 @@ begin
   update public.vehiculos set dominio = v_dominio, vin = v_chasis where id = ve.id
   returning * into ve;
   perform set_config('rovirosa.motivo', '', true);
-  -- ¿Otro auto de la empresa ya tiene lo que se acaba de cargar? (solo sí o no)
-  v_repetido := exists (
-    select 1 from public.vehiculos o
-     where o.empresa_id = ve.empresa_id and o.id <> ve.id
-       and ((v_dominio is not null and o.dominio = v_dominio) or (v_chasis is not null and o.vin = v_chasis)));
 
   return jsonb_build_object(
     'dominio', ve.dominio,
     'chasis', case when ve.vin is not null then '…' || right(ve.vin, 6) end,
     'identificado', true,
-    'repetido', v_repetido,
     'ya_cargado', false,
     'ya_cargado_patente', false,
     'ya_cargado_chasis', false);
@@ -99,9 +95,12 @@ $$;
 
 -- -----------------------------------------------------------------------------
 -- 2. Antes de entregar: todos los autos que faltan en un solo mensaje
---    Invoker: corre con los permisos de quien entrega (RLS: solo ve su empresa; un vehículo que
---    no ve cuenta como sin datos). Bloquea con for share para que nadie borre el dato mientras se
---    entrega. La llaman entregar_auto y cambiar_estado_viaje (invoker).
+--    Security invoker, con execute para authenticated (la llaman entregar_auto y
+--    cambiar_estado_viaje, que también son invoker): corre con los permisos y la RLS de quien
+--    entrega, así que solo lee ítems y vehículos de su empresa (uno que no ve cuenta como sin
+--    datos y bloquea). Llamada directa por la API, a lo sumo dice cuáles de SUS autos no tienen
+--    patente ni chasis. Bloquea los vehículos con for share para que nadie borre el dato mientras
+--    se entrega. No cambia nada.
 -- -----------------------------------------------------------------------------
 create or replace function public.exigir_identificacion_items(p_items uuid[])
 returns void
@@ -250,28 +249,33 @@ $$;
 
 
 -- -----------------------------------------------------------------------------
--- 4. Trigger: con for share, y también en INSERT (solo anon y authenticated)
+-- 4. Trigger de ítems: con for share, al cambiar fecha_entrega o vehiculo_id, y en INSERT por la API
 -- -----------------------------------------------------------------------------
--- Invoker (antes era definer): así current_user es quien escribe. Por la API es authenticated,
--- que con puedo_editar() ve y puede bloquear los vehículos de su empresa (RLS); un vehículo que no
--- ve cuenta como sin datos. Las funciones definer (constancia, link) corren como dueño de la base.
+-- Definer: lee el vehículo aunque quien escribe no lo vea (la empresa es la misma: lo asegura
+-- trg_blindar_item, que corre antes).
 create or replace function public.exigir_identificacion_al_entregar()
 returns trigger
 language plpgsql
-security invoker
+security definer
 set search_path = public
 as $$
 declare
   v_nombre text;
   v_ok     boolean;
 begin
+  if new.fecha_entrega is null then
+    return new;
+  end if;
   if tg_op = 'INSERT' then
-    -- El seed y la demo cargan historia con autos entregados sin datos (como dueño de la base);
-    -- por la API (anon o authenticated) un auto nuevo ya entregado tiene que estar identificado.
-    if new.fecha_entrega is null or current_user not in ('anon', 'authenticated') then
+    -- El seed y la demo cargan historia con autos entregados sin datos, conectados como dueño de
+    -- la base. Por la API (PostgREST se conecta como authenticator, también dentro de funciones
+    -- definer) un ítem nuevo ya entregado tiene que tener el auto identificado.
+    if session_user <> 'authenticator' then
       return new;
     end if;
-  elsif not (old.fecha_entrega is null and new.fecha_entrega is not null) then
+  -- Update: al entregar (vacía → fecha) o al cambiar el auto de un ítem entregado. Lo ya entregado
+  -- sin datos (anterior a esta regla) sigue andando mientras no cambie de auto.
+  elsif old.fecha_entrega is not null and new.vehiculo_id is not distinct from old.vehiculo_id then
     return new;
   end if;
   select nullif(trim(concat_ws(' ', ve.marca, ve.modelo)), ''), ve.dominio is not null or ve.vin is not null
@@ -289,8 +293,43 @@ $$;
 
 drop trigger if exists trg_identificacion_al_entregar on public.items_viaje;
 create trigger trg_identificacion_al_entregar
-  before insert or update of fecha_entrega on public.items_viaje
+  before insert or update of fecha_entrega, vehiculo_id on public.items_viaje
   for each row execute function public.exigir_identificacion_al_entregar();
+
+-- Vehículos (UPDATE directo por la API o cualquier función): un auto con un ítem entregado no
+-- queda sin patente ni chasis, y cambiar o borrar un dato ya cargado de un auto con una constancia
+-- vigente pide motivo (identificar_auto lo pide y lo fija; el link del chofer solo completa vacíos).
+create or replace function public.proteger_identificacion()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.dominio is null and new.vin is null and (old.dominio is not null or old.vin is not null)
+     and exists (select 1 from public.items_viaje i
+                  where i.vehiculo_id = new.id and not i.cancelado and i.fecha_entrega is not null) then
+    raise exception 'Este auto ya se entregó: no puede quedar sin patente ni N.º de chasis. Corregí el dato en lugar de borrarlo'
+      using errcode = '22023';
+  end if;
+  if ((old.dominio is not null and new.dominio is distinct from old.dominio)
+      or (old.vin is not null and new.vin is distinct from old.vin))
+     and coalesce(current_setting('rovirosa.motivo', true), '') = ''
+     and exists (select 1
+                   from public.items_viaje i
+                   join public.constancia_items ci on ci.item_id = i.id
+                   join public.constancias co on co.id = ci.constancia_id
+                  where i.vehiculo_id = new.id and not ci.anulado and co.anulada_en is null) then
+    raise exception 'Escribí el motivo: este auto ya tiene una constancia firmada' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_proteger_identificacion on public.vehiculos;
+create trigger trg_proteger_identificacion
+  before update of dominio, vin on public.vehiculos
+  for each row execute function public.proteger_identificacion();
 
 -- -----------------------------------------------------------------------------
 -- 5. identificar_auto (copia completa de 20270116000000): un auto entregado no queda sin datos
@@ -391,6 +430,7 @@ grant  execute on function public.identificar_auto_link(text, uuid, text, text) 
 revoke execute on function public.exigir_identificacion_items(uuid[]) from public, anon;
 grant  execute on function public.exigir_identificacion_items(uuid[]) to authenticated;
 revoke execute on function public.exigir_identificacion_al_entregar() from public, anon, authenticated;
+revoke execute on function public.proteger_identificacion() from public, anon, authenticated;
 revoke execute on function public.entregar_auto(uuid, date) from public, anon;
 grant  execute on function public.entregar_auto(uuid, date) to authenticated;
 revoke execute on function public.cambiar_estado_viaje(uuid, text, text, date) from public, anon;

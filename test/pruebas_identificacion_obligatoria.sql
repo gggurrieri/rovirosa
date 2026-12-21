@@ -332,12 +332,12 @@ declare
 begin
   -- Fiat Uno sin datos: el chofer copia el chasis de la plaquita (el mismo del Toro: repetido)
   d := public.identificar_auto_link(tok, c, null, '9bd 11111 22222');
-  if d ->> 'chasis' <> '…122222' or not (d ->> 'identificado')::boolean or not (d ->> 'repetido')::boolean
+  if d ->> 'chasis' <> '…122222' or not (d ->> 'identificado')::boolean or d ? 'repetido'
      or (d ->> 'ya_cargado')::boolean then
     raise exception 'FALLA 12a: %', d;
   end if;
   if (select array_agg(k order by k) from jsonb_object_keys(d) k)
-     <> array['chasis', 'dominio', 'identificado', 'repetido', 'ya_cargado', 'ya_cargado_chasis', 'ya_cargado_patente'] then
+     <> array['chasis', 'dominio', 'identificado', 'ya_cargado', 'ya_cargado_chasis', 'ya_cargado_patente'] then
     raise exception 'FALLA 14: claves de más o de menos: %', d;
   end if;
   -- Otro chasis: no pisa, avisa ya_cargado y devuelve el que quedó
@@ -349,7 +349,7 @@ begin
   -- El mismo valor: tampoco escribe y responde igual que con otro (ya_cargado): el link no
   -- sirve para adivinar un chasis comparando respuestas (M1)
   d := public.identificar_auto_link(tok, c, null, '9BD1111122222');
-  if not (d ->> 'ya_cargado')::boolean or (d ->> 'repetido')::boolean or d ->> 'chasis' <> '…122222' then raise exception 'FALLA 12c: %', d; end if;
+  if not (d ->> 'ya_cargado')::boolean or d ->> 'chasis' <> '…122222' then raise exception 'FALLA 12c: %', d; end if;
   if d <> public.identificar_auto_link(tok, c, null, 'OTRO000000001') then raise exception 'FALLA 12c: igual y distinto responden distinto'; end if;
   -- Cronos tiene patente: con el link NO se completa el chasis (M2: queda para la oficina)
   d := public.identificar_auto_link(tok, a, null, 'CRONOS0000001');
@@ -373,7 +373,7 @@ begin
     raise exception 'FALLA 12: auditoría % ', (select json_agg(a) from public.auditoria a where tabla = 'vehiculos' and registro_id = uno);
   end if;
   raise notice 'OK 12: el chofer carga solo un auto sin datos (auditoría con el id del link y sin usuario); si ya tiene algo no escribe y responde ya_cargado sin comparar (igual o distinto); no completa el chasis de un auto con patente; errores de patente, chasis y vacío';
-  raise notice 'OK 14: la respuesta trae solo dominio, chasis enmascarado, identificado, repetido y ya_cargado (sin clientes, ids ni precios)';
+  raise notice 'OK 14: la respuesta trae solo dominio, chasis enmascarado, identificado y ya_cargado (sin clientes, ids, precios ni aviso de repetido: aunque el chasis del Uno es el del Toro)';
 end $$;
 
 -- Repetido con un auto de OTRA empresa: no cuenta (el chofer no se entera de autos ajenos)
@@ -381,8 +381,8 @@ set role anon;
 set request.jwt.claim.sub = '';
 do $$ declare d jsonb; begin
   d := public.identificar_auto_link((select valor from t where cual = 'link1'), (select valor::uuid from t where cual = 'x5'), null, 'OTRAEMPRESA1');
-  if (d ->> 'repetido')::boolean then raise exception 'FALLA 14b: avisó repetido con un auto de otra empresa: %', d; end if;
-  raise notice 'OK 14b: un chasis igual en otra empresa no cuenta como repetido';
+  if d ? 'repetido' then raise exception 'FALLA 14b: el link dice si se repite: %', d; end if;
+  raise notice 'OK 14b: el link no dice si el chasis está en otro auto (ni de su empresa ni de otra)';
 end $$;
 
 -- -----------------------------------------------------------------------------
@@ -491,8 +491,11 @@ end $$;
 -- 10. Lo entregado sin datos sigue andando: constancia_publica, buscar_autos, precio con motivo, cierre
 -- 11. Una constancia anulada: volver a entregar pide identificación
 -- -----------------------------------------------------------------------------
--- Como una constancia «vieja»: al Cronos se le borran patente y chasis después de firmar
+-- Como una constancia «vieja» (anterior a la regla): al Cronos se le borran patente y chasis
+-- después de firmar. Hoy trg_proteger_identificacion no lo deja: se simula sin el trigger.
+alter table public.vehiculos disable trigger trg_proteger_identificacion;
 update public.vehiculos set dominio = null, vin = null where modelo = 'Cronos';
+alter table public.vehiculos enable trigger trg_proteger_identificacion;
 set role anon;
 do $$ declare d jsonb := public.constancia_publica((select valor from t where cual = 'constancia')); begin
   if d is null or jsonb_array_length(d -> 'autos') <> 3
@@ -666,6 +669,12 @@ end $$;
 -- -----------------------------------------------------------------------------
 insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo)
 select '77777777-1b00-4000-8000-0000000000f1', '00000000-0000-4000-8000-000000000001', juan, 'Renault', 'Torino Insert' from r;
+-- Como en Supabase: PostgREST se conecta como authenticator y cambia a authenticated
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'authenticator') then create role authenticator noinherit nologin; end if;
+end $$;
+grant anon, authenticated to authenticator;
+set session authorization authenticator;
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 do $$ begin
@@ -674,10 +683,11 @@ do $$ begin
     'Cargá la patente o el N.º de chasis de Renault Torino Insert antes de entregarlo', '23a');
 end $$;
 reset role;
+reset session authorization;
 do $$ begin
   insert into public.items_viaje (empresa_id, viaje_id, cliente_id, vehiculo_id, precio_centavos, fecha_entrega)
   select '00000000-0000-4000-8000-000000000001', v11, juan, '77777777-1b00-4000-8000-0000000000f1', 1, public.hoy_ar() - 3 from r;
-  raise notice 'OK 23: un ítem ya entregado sin patente ni chasis no se inserta por la API (authenticated); el seed (dueño de la base) sí';
+  raise notice 'OK 23: un ítem ya entregado sin patente ni chasis no se inserta por la API (session_user authenticator); el seed (dueño de la base) sí';
 end $$;
 
 -- -----------------------------------------------------------------------------
@@ -699,3 +709,40 @@ do $$ declare d jsonb; begin
   raise notice 'OK 24: un auto entregado no queda sin patente ni chasis (corregirlo sí); uno sin entregar se puede vaciar';
 end $$;
 reset role;
+
+-- -----------------------------------------------------------------------------
+-- 25. (Seguridad M1) UPDATE directo por la API (authenticator → authenticated):
+--     vehículos: borrar los dos datos de un auto entregado no; cambiar un dato con constancia
+--     vigente pide motivo. Ítems: un ítem entregado no pasa a un auto sin datos.
+-- -----------------------------------------------------------------------------
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo)
+select '77777777-1b00-4000-8000-0000000000f3', '00000000-0000-4000-8000-000000000001',
+       (select cliente_id from public.items_viaje where id = (select valor::uuid from t where cual = 'c')), 'Fiat', 'Sin datos';
+set session authorization authenticator;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$
+declare
+  c uuid := (select valor::uuid from t where cual = 'c');
+  uno uuid := (select vehiculo_id from public.items_viaje where id = (select valor::uuid from t where cual = 'c'));
+begin
+  -- El Uno (chasis 9BD1111122222) se entrega con firma: queda con constancia vigente
+  perform public.registrar_constancia((select v2 from r), array[c], 'Ana Gómez', '27888999', null, (select firma from r));
+  perform pg_temp.espera_error(format($q$update public.vehiculos set vin = '9BD1111199999' where id = %L$q$, uno),
+    'Escribí el motivo: este auto ya tiene una constancia firmada', '25a');
+  perform pg_temp.espera_error(format($q$update public.vehiculos set dominio = null, vin = null where id = %L$q$, uno),
+    'Este auto ya se entregó: no puede quedar sin patente ni N.º de chasis', '25b');
+  perform pg_temp.espera_error(format($q$update public.items_viaje set vehiculo_id = '77777777-1b00-4000-8000-0000000000f3' where id = %L$q$, c),
+    'Cargá la patente o el N.º de chasis de Fiat Sin datos antes de entregarlo', '25c');
+  -- Con motivo, corregir el dato sí se puede (y completar uno vacío no pide motivo)
+  perform set_config('rovirosa.motivo', 'Mal copiado de la plaquita', true);
+  update public.vehiculos set vin = '9BD1111199999' where id = uno;
+  perform set_config('rovirosa.motivo', '', true);
+  update public.vehiculos set dominio = 'AE250AA' where id = uno;
+  if (select vin || ' ' || dominio from public.vehiculos where id = uno) <> '9BD1111199999 AE250AA' then
+    raise exception 'FALLA 25d: %', (select vin || ' ' || dominio from public.vehiculos where id = uno);
+  end if;
+  raise notice 'OK 25: por UPDATE directo, un auto entregado no queda sin datos, cambiar un dato con constancia pide motivo (con motivo sí) y un ítem entregado no pasa a un auto sin datos';
+end $$;
+reset role;
+reset session authorization;

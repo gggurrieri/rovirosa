@@ -22,9 +22,6 @@ export const CHASIS_MODERNO = 17;
 export const AVISO_CHASIS = "Los autos desde 1981 tienen 17 letras y números. Revisá que no falte ninguno.";
 export const DESPUES = "Lo completo después";
 export const DETALLE_DESPUES = "Va a quedar marcado hasta que lo cargues. Sin eso no se puede entregar.";
-/** Al chofer, si el chasis que cargó ya está en otro auto (sin decir de quién). */
-export const REPETIDO_CHOFER =
-  "Ojo: este N.º de chasis ya está cargado en otro auto. Si lo copiaste bien de la plaquita, está bien así: la oficina lo revisa.";
 
 /** Un auto está identificado si tiene patente o N.º de chasis. */
 export function estaIdentificado(a: { dominio?: string | null; chasis?: string | null }): boolean {

@@ -549,8 +549,11 @@ do $$ begin
   raise notice 'OK 7: chofer, usuario sin perfil, usuario inactivo y anon no buscan ni identifican autos';
 end $$;
 
--- 8. Constraints de la tabla: valen también para un UPDATE directo (superusuario o por la API)
+-- 8. Constraints de la tabla: valen también para un UPDATE directo (superusuario o por la API).
+--    El Porsche tiene constancia firmada: con motivo (trg_proteger_identificacion, 20270118) para
+--    que lo que se pruebe sean los CHECK.
 do $$ begin
+  perform set_config('rovirosa.motivo', 'Prueba de los CHECK', true);
   perform pg_temp.espera_error(format('update public.vehiculos set dominio = %L where id = %L', 'AB', (select porsche from r)), 'new row for relation "vehiculos" violates check constraint "vehiculos_dominio_normalizado"', '8');
   perform pg_temp.espera_error(format('update public.vehiculos set dominio = %L where id = %L', 'af-001 gj', (select porsche from r)), 'new row for relation "vehiculos" violates check constraint', '8b');
   perform pg_temp.espera_error(format('update public.vehiculos set vin = %L where id = %L', 'ab1', (select porsche from r)), 'new row for relation "vehiculos" violates check constraint "vehiculos_vin_normalizado"', '8c');
@@ -560,6 +563,7 @@ end $$;
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 do $$ begin
+  perform set_config('rovirosa.motivo', 'Prueba de los CHECK', true);
   perform pg_temp.espera_error(format('update public.vehiculos set dominio = %L where id = %L', 'AB', (select porsche from r)), 'new row for relation "vehiculos" violates check constraint', '8e');
   raise notice 'OK 8: la tabla rechaza una patente de 2 caracteres, valores sin normalizar o un chasis fuera de largo, también por UPDATE directo';
 end $$;

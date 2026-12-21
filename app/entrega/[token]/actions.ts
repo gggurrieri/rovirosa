@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { DatosEntrega, ResultadoEntrega } from "@/components/entrega/FormularioEntrega";
 import { type Identificar, registrarEntrega } from "@/lib/entregas-servidor";
 import { mensajeDeBase } from "@/lib/errores";
-import { type IdentificacionACargar, limpiarIdentificaciones, mensajeYaCargado, REPETIDO_CHOFER } from "@/lib/identificacion-auto";
+import { type IdentificacionACargar, limpiarIdentificaciones, mensajeYaCargado } from "@/lib/identificacion-auto";
 import { anotarFlujoLink, inicio } from "@/lib/flujos";
 import { limpiarUbicacion, validarFoto } from "@/lib/fotos";
 import { type DatosGasto, type ResultadoGasto, registrarGasto } from "@/lib/gastos-servidor";
@@ -24,17 +24,18 @@ const MENSAJE_DATOS = "Revisá los autos elegidos, la patente y el N.º de chasi
 
 /**
  * El chofer completa la patente o el chasis de un auto de su viaje. La base valida el link, solo
- * completa lo vacío (no pisa lo que cargó la oficina) y dice si se repite, sin decir de quién.
+ * carga un auto sin patente ni chasis (no pisa lo que cargó la oficina). El aviso de repetido es
+ * solo para la oficina: al chofer no se le dice si el dato está en otro auto.
  */
 function identificarConLink(supabase: Anonimo, token: string): Identificar {
   return async (id: IdentificacionACargar) => {
     const { data, error } = await supabase.rpc("identificar_auto_link", { p_token: token, p_item_id: id.item, p_dominio: id.dominio, p_chasis: id.chasis });
     if (error) return { error: mensajeDeBase(error) };
-    const r = (data ?? {}) as { dominio: string | null; chasis: string | null; repetido?: boolean; ya_cargado?: boolean; ya_cargado_patente?: boolean; ya_cargado_chasis?: boolean };
+    const r = (data ?? {}) as { dominio: string | null; chasis: string | null; ya_cargado?: boolean; ya_cargado_patente?: boolean; ya_cargado_chasis?: boolean };
     // La base no compara (no dice si lo que mandó es igual): si lo que quedó coincide con lo que
     // escribió el chofer (por ejemplo, un reintento), no hay nada que avisar.
     const igual = Boolean((id.chasis && r.chasis === `…${id.chasis.slice(-6)}`) || (id.dominio && r.dominio === id.dominio));
-    return { aviso: r.ya_cargado && !igual ? mensajeYaCargado(r) : r.repetido ? REPETIDO_CHOFER : null };
+    return { aviso: r.ya_cargado && !igual ? mensajeYaCargado(r) : null };
   };
 }
 
