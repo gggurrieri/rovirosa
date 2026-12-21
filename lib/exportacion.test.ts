@@ -34,6 +34,14 @@ const csv = (nombre: string) => {
 };
 
 describe("archivosExportacion", () => {
+  it("vehículos: «Patente» y «N.º de chasis», nunca «VIN»", () => {
+    const d = { ...datos, vehiculos: [{ id: "ve1", cliente_id: "c1", marca: "Porsche", modelo: "911", dominio: "AB123CD", vin: "WP0ZZZ99ZTS392124", moneda_valor: "USD" }] };
+    const a = archivosExportacion(d, new Date("2026-11-30T21:00:00Z")).find((x) => x.nombre === "vehiculos.csv");
+    const [encabezado, fila] = String(a?.contenido).slice(1).split("\r\n");
+    expect(encabezado).toContain("Patente;N.º de chasis");
+    expect(encabezado).not.toMatch(/VIN|Dominio/);
+    expect(fila).toContain("AB123CD;WP0ZZZ99ZTS392124");
+  });
   it("trae el LEEME y un CSV por tema, con nombres simples", () => {
     const nombres = archivosExportacion(vacio, new Date()).map((a) => a.nombre);
     expect(nombres[0]).toBe("LEEME.txt");

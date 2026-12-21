@@ -4,6 +4,7 @@
 import { celularNuevo, MENSAJE_CELULAR } from "./cliente-nuevo";
 import { parsearPlata, type ResultadoParseo } from "./cobros";
 import { formatearFecha, type Moneda } from "./formato";
+import { validarIdentificacion } from "./identificacion-auto";
 
 export type EstadoViaje =
   | "programado"
@@ -85,6 +86,9 @@ export type AutoBorrador = {
   /** Fecha que pidió el cliente ("AAAA-MM-DD"; "" = sin fecha) y su margen en días. */
   fecha_deseada?: string;
   flexibilidad?: number;
+  /** Patente y N.º de chasis (opcionales). En un auto ya cargado, solo completan lo que le falta. */
+  dominio?: string;
+  chasis?: string;
 };
 
 export type ViajeBorrador = {
@@ -106,7 +110,8 @@ export type ItemNuevo = {
   cliente_id?: string;
   cliente_nuevo?: { nombre: string; whatsapp: string | null };
   vehiculo_id?: string;
-  vehiculo?: { marca: string; modelo: string };
+  /** Auto nuevo: marca y modelo (y patente o chasis). Auto ya cargado: solo patente o chasis para completarlo. */
+  vehiculo?: { marca?: string; modelo?: string; dominio?: string; chasis?: string };
   precio_centavos: number;
   entrega?: string;
   fecha_deseada?: string;
@@ -214,13 +219,19 @@ export function armarItem(a: AutoBorrador, n: number): { ok: true; item: ItemNue
     return falla(`Elegí el cliente del auto ${n}.`);
   }
 
+  const id = validarIdentificacion({ dominio: a.dominio, chasis: a.chasis });
+  const identificacion = id.ok ? { ...(id.dominio && { dominio: id.dominio }), ...(id.chasis && { chasis: id.chasis }) } : {};
   if (a.vehiculo_id) {
     item.vehiculo_id = a.vehiculo_id;
+    // Auto ya cargado: lo escrito solo completa lo que le falta (la base no pisa lo que tiene).
+    if (!id.ok) return falla(`Auto ${n}: ${id.error}`);
+    if (id.dominio || id.chasis) item.vehiculo = identificacion;
   } else {
     const marca = a.marca.trim();
     const modelo = a.modelo.trim();
     if (marca === "" || modelo === "") return falla(`Escribí marca y modelo del auto ${n}.`);
-    item.vehiculo = { marca, modelo };
+    if (!id.ok) return falla(`Auto ${n}: ${id.error}`);
+    item.vehiculo = { marca, modelo, ...identificacion };
   }
 
   const precio = parsearPrecio(a.precio);

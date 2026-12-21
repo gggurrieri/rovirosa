@@ -1,7 +1,7 @@
 "use client";
 
 import { BarraAcciones, Boton, ErrorFormulario, estiloCampo } from "@/components/ui";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import type { OpcionesViaje, Vehiculo } from "@/lib/datos-viajes";
 import { formatearPlata, type Moneda } from "@/lib/formato";
 import { celularNuevo, mismoWhatsApp } from "@/lib/cliente-nuevo";
@@ -10,8 +10,10 @@ import { CampoEntrega } from "@/components/CampoEntrega";
 import { CampoPedido } from "@/components/CampoPedido";
 import { CampoLugar } from "@/components/CampoLugar";
 import { descartarPedido, rutaHacia } from "@/lib/asistente-pedidos";
-import { crearViaje, type EstadoFormulario } from "../actions";
+import { buscarAutosCargados, crearViaje, type EstadoFormulario } from "../actions";
 import { CampoPlata } from "@/components/CampoPlata";
+import { CamposIdentificacion } from "@/components/CamposIdentificacion";
+import { type AutoCargado, buscarAutoCargado, mensajeAutoCargado, nombreAuto, normalizarIdentificacion } from "@/lib/identificacion-auto";
 
 export type AutoUI = AutoBorrador & { key: number; busqueda: string; modoNuevo: boolean; precioEditado: boolean };
 
@@ -23,7 +25,7 @@ const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const campo = estiloCampo;
 const chip = (activo: boolean) =>
   `min-h-12 rounded-xl border px-3 py-2 text-left text-base font-medium ${
-    activo ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-800"
+    activo ? "border-primario bg-primario-suave text-primario-fuerte" : "border-borde-campo bg-superficie text-tinta"
   }`;
 
 let siguienteClave = 1;
@@ -34,6 +36,8 @@ export const autoVacio = (precio: string): AutoUI => ({
   vehiculo_id: null,
   marca: "",
   modelo: "",
+  dominio: "",
+  chasis: "",
   precio,
   busqueda: "",
   modoNuevo: false,
@@ -114,7 +118,7 @@ export function FormularioViaje({
     capacidad: unidad?.capacidad_autos ?? null,
     chofer_id: choferId,
     notas,
-    autos: autos.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad }) => ({
+    autos: autos.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad, dominio, chasis }) => ({
       cliente_id,
       cliente_nuevo,
       vehiculo_id,
@@ -124,6 +128,8 @@ export function FormularioViaje({
       entrega,
       fecha_deseada,
       flexibilidad,
+      dominio,
+      chasis,
     })),
   };
   const armado = armarViaje(borrador);
@@ -189,9 +195,9 @@ export function FormularioViaje({
       {/* 1. Ruta */}
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-700">Ruta</h2>
+          <h2 className="text-base font-semibold text-tinta-2">Ruta</h2>
           {soloPedido && (
-            <button type="button" onClick={() => setSoloPedido(false)} className="min-h-11 px-1 text-base font-medium text-sky-700">
+            <button type="button" onClick={() => setSoloPedido(false)} className="min-h-11 px-1 text-base font-medium text-primario">
               Cambiar ruta
             </button>
           )}
@@ -203,12 +209,12 @@ export function FormularioViaje({
                 <span>
                   {t.origen} → {t.destino}
                 </span>
-                <span className="shrink-0 text-sm text-slate-600 tabular-nums">{formatearPlata(t.precio_base_centavos, t.moneda)}</span>
+                <span className="shrink-0 text-sm text-tinta-3 tabular-nums">{formatearPlata(t.precio_base_centavos, t.moneda)}</span>
               </span>
             </button>
           ))}
           {!soloPedido && !todasLasRutas && tarifas.length > RUTAS_FRECUENTES && (
-            <button type="button" onClick={() => setTodasLasRutas(true)} className="min-h-12 text-left text-base font-medium text-sky-700">
+            <button type="button" onClick={() => setTodasLasRutas(true)} className="min-h-12 text-left text-base font-medium text-primario">
               Ver todas las rutas ({tarifas.length})
             </button>
           )}
@@ -237,18 +243,18 @@ export function FormularioViaje({
 
       {/* 2. Fecha */}
       <label className="flex flex-col gap-2">
-        <span className="text-base font-semibold text-slate-700">Fecha de salida</span>
+        <span className="text-base font-semibold text-tinta-2">Fecha de salida</span>
         <input type="date" value={fechaSalida} onChange={(e) => setFechaSalida(e.target.value)} className={`${campo} h-14 text-lg`} />
       </label>
 
       {/* 3. Unidad y chofer */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold text-slate-700">Unidad</h2>
+        <h2 className="text-base font-semibold text-tinta-2">Unidad</h2>
         <div className="grid grid-cols-3 gap-2">
           {unidades.map((u) => (
             <button key={u.id} type="button" onClick={() => elegirUnidad(u.id)} className={`${chip(unidadId === u.id)} text-center`}>
               <span className="block">{u.nombre}</span>
-              <span className="block text-xs font-normal text-slate-600">
+              <span className="block text-xs font-normal text-tinta-3">
                 {u.capacidad_autos} {u.capacidad_autos === 1 ? "auto" : "autos"}
               </span>
             </button>
@@ -256,7 +262,7 @@ export function FormularioViaje({
         </div>
         {unidad && (
           <label className="flex items-center gap-3">
-            <span className="shrink-0 text-base text-slate-700">Chofer</span>
+            <span className="shrink-0 text-base text-tinta-2">Chofer</span>
             <select value={choferId ?? ""} onChange={(e) => setChoferId(e.target.value || null)} className={campo}>
               <option value="">Sin asignar</option>
               {choferes.map((c) => (
@@ -269,12 +275,12 @@ export function FormularioViaje({
           </label>
         )}
         {avisos.map((aviso) => (
-          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+          <p key={aviso} role="status" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-fuerte">
             ⚠️ {aviso} Podés guardar igual.
           </p>
         ))}
         {avisosPedido.map((aviso) => (
-          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+          <p key={aviso} role="status" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-fuerte">
             ⚠️ {aviso} Podés guardar igual.
           </p>
         ))}
@@ -284,7 +290,7 @@ export function FormularioViaje({
 
       {/* 4. Autos */}
       <section className="flex flex-col gap-3 lg:row-span-2">
-        <h2 className="text-base font-semibold text-slate-700">Autos</h2>
+        <h2 className="text-base font-semibold text-tinta-2">Autos</h2>
         {autos.map((a, i) => (
           <TarjetaAuto
             key={a.key}
@@ -302,22 +308,22 @@ export function FormularioViaje({
           type="button"
           disabled={lleno}
           onClick={() => setAutos((lista) => [...lista, autoVacio(precioTarifa)])}
-          className="h-12 rounded-xl border-2 border-dashed border-borde-campo text-base font-medium text-sky-700 disabled:text-slate-600"
+          className="h-12 rounded-xl border-2 border-dashed border-borde-campo text-base font-medium text-primario disabled:text-tinta-3"
         >
           {lleno ? `${unidad?.nombre} está completo (${unidad?.capacidad_autos})` : "+ Agregar otro auto"}
         </button>
       </section>
 
       {/* 5. Más datos */}
-      <details className="rounded-xl bg-white p-4 shadow-sm">
-        <summary className="text-base font-medium text-slate-700">Más datos (opcional)</summary>
+      <details className="rounded-xl bg-superficie p-4 shadow-sm">
+        <summary className="text-base font-medium text-tinta-2">Más datos (opcional)</summary>
         <div className="mt-3 flex flex-col gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-slate-600">Llegada estimada</span>
+            <span className="text-sm text-tinta-3">Llegada estimada</span>
             <input type="date" value={fechaLlegada} min={fechaSalida} onChange={(e) => setFechaLlegada(e.target.value)} className={campo} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm text-slate-600">Notas (direcciones, contactos, horarios)</span>
+            <span className="text-sm text-tinta-3">Notas (direcciones, contactos, horarios)</span>
             <textarea value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={1000} rows={3} className="rounded-lg border border-borde-campo px-3 py-2 text-base" />
           </label>
         </div>
@@ -327,7 +333,7 @@ export function FormularioViaje({
       <div className="flex flex-col gap-3 lg:col-span-2">
         {necesitaConfirmar && (
           <label className="flex items-start gap-3 rounded-control bg-advertencia-suave p-4 text-base text-advertencia-fuerte">
-            <input type="checkbox" checked={confirmarCero} onChange={(e) => setConfirmarCero(e.target.checked)} className="mt-1 h-5 w-5 accent-amber-700" />
+            <input type="checkbox" checked={confirmarCero} onChange={(e) => setConfirmarCero(e.target.checked)} className="mt-1 h-5 w-5 accent-advertencia" />
             Confirmo que {armado.autosEnCero === 1 ? "hay un auto" : `hay ${armado.autosEnCero} autos`} a $ 0.
           </label>
         )}
@@ -405,12 +411,31 @@ export function TarjetaAuto({
   const elegirCliente = (id: string) =>
     onCambiar({ cliente_id: id, cliente_nuevo: null, modoNuevo: false, busqueda: "", vehiculo_id: null });
 
+  // Auto ya cargado con la misma patente o chasis: se consulta al salir del campo. Lo encontrado
+  // se compara siempre con lo escrito ahora (si se corrige la patente, el aviso desaparece).
+  const [cargados, setCargados] = useState<AutoCargado[]>([]);
+  const consulta = useRef(0);
+  async function buscarCargado() {
+    if (auto.vehiculo_id) return;
+    const pedido = ++consulta.current;
+    const encontrados = await buscarAutosCargados({ dominio: auto.dominio ?? "", chasis: auto.chasis ?? "" }).catch(() => []);
+    if (pedido === consulta.current) setCargados(encontrados);
+  }
+  const vehiculo = vehiculos.find((v) => v.id === auto.vehiculo_id) ?? null;
+  const cargado = auto.vehiculo_id ? null : buscarAutoCargado(cargados, { dominio: auto.dominio, chasis: auto.chasis }, auto.cliente_id ?? undefined);
+  const delMismoCliente = cargado !== null && cargado.cliente_id === auto.cliente_id && autosDelCliente.some((v) => v.id === cargado.id);
+  const porChasis = cargado !== null && !(cargado.dominio !== null && cargado.dominio === normalizarIdentificacion(auto.dominio));
+  const usarAuto = (id: string) => {
+    setCargados([]);
+    onCambiar({ vehiculo_id: id, dominio: "", chasis: "" });
+  };
+
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
+    <div className="flex flex-col gap-3 rounded-2xl bg-superficie p-4 shadow-sm">
       <div className="flex items-center justify-between">
         <p className="text-base font-semibold">Auto {numero}</p>
         {onQuitar && (
-          <button type="button" onClick={onQuitar} className="text-sm font-medium text-red-700">
+          <button type="button" onClick={onQuitar} className="text-sm font-medium text-peligro">
             Quitar
           </button>
         )}
@@ -418,15 +443,15 @@ export function TarjetaAuto({
 
       {/* Cliente */}
       {cliente ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2">
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-fondo px-3 py-2">
           <span className="text-base font-medium">{cliente.nombre}</span>
-          <button type="button" onClick={() => onCambiar({ cliente_id: null, vehiculo_id: null })} className="text-sm font-medium text-sky-700">
+          <button type="button" onClick={() => onCambiar({ cliente_id: null, vehiculo_id: null })} className="text-sm font-medium text-primario">
             Cambiar
           </button>
         </div>
       ) : auto.modoNuevo ? (
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-slate-600">Cliente nuevo</p>
+          <p className="text-sm font-medium text-tinta-3">Cliente nuevo</p>
           <input
             aria-label={`Nombre del cliente nuevo (auto ${numero})`}
             placeholder="Nombre"
@@ -443,16 +468,16 @@ export function TarjetaAuto({
             className={campo}
           />
           {avisoNumero && (
-            <button type="button" onClick={() => elegirCliente(avisoNumero.id)} className="min-h-toque rounded-lg bg-amber-50 px-3 py-2 text-left text-base text-amber-900">
+            <button type="button" onClick={() => elegirCliente(avisoNumero.id)} className="min-h-toque rounded-lg bg-advertencia-suave px-3 py-2 text-left text-base text-advertencia-fuerte">
               Ese WhatsApp ya es de <strong>{avisoNumero.nombre}</strong>. Usar ese cliente
             </button>
           )}
           {parecidos.map((c) => (
-            <button key={c.id} type="button" onClick={() => elegirCliente(c.id)} className="min-h-toque rounded-lg bg-amber-50 px-3 py-2 text-left text-base text-amber-900">
+            <button key={c.id} type="button" onClick={() => elegirCliente(c.id)} className="min-h-toque rounded-lg bg-advertencia-suave px-3 py-2 text-left text-base text-advertencia-fuerte">
               ¿Es <strong>{c.nombre}</strong>? Usar ese cliente
             </button>
           ))}
-          <button type="button" onClick={() => onCambiar({ modoNuevo: false, cliente_nuevo: null })} className="self-start text-sm font-medium text-sky-700">
+          <button type="button" onClick={() => onCambiar({ modoNuevo: false, cliente_nuevo: null })} className="self-start text-sm font-medium text-primario">
             Buscar un cliente existente
           </button>
         </div>
@@ -461,7 +486,7 @@ export function TarjetaAuto({
           {atajos.size > 0 && (
             <div className="flex flex-wrap gap-2">
               {[...atajos].map(([nombre, cambios]) => (
-                <button key={nombre} type="button" onClick={() => onCambiar({ ...cambios, busqueda: "", vehiculo_id: null })} className="rounded-full bg-sky-50 px-3 py-2 text-sm font-medium text-sky-800">
+                <button key={nombre} type="button" onClick={() => onCambiar({ ...cambios, busqueda: "", vehiculo_id: null })} className="rounded-full bg-primario-suave px-3 py-2 text-sm font-medium text-primario-fuerte">
                   {nombre}
                 </button>
               ))}
@@ -476,14 +501,14 @@ export function TarjetaAuto({
             className={campo}
           />
           {resultados.map((c) => (
-            <button key={c.id} type="button" onClick={() => elegirCliente(c.id)} className="min-h-12 rounded-lg px-3 py-2 text-left text-base active:bg-slate-50">
+            <button key={c.id} type="button" onClick={() => elegirCliente(c.id)} className="min-h-12 rounded-lg px-3 py-2 text-left text-base active:bg-fondo">
               {c.nombre}
             </button>
           ))}
           <button
             type="button"
             onClick={() => onCambiar({ modoNuevo: true, cliente_nuevo: { nombre: auto.busqueda.trim(), whatsapp: "" }, busqueda: "" })}
-            className="inline-flex min-h-toque items-center self-start rounded-full bg-slate-100 px-4 text-sm font-medium text-slate-800"
+            className="inline-flex min-h-toque items-center self-start rounded-full bg-fondo px-4 text-sm font-medium text-tinta"
           >
             + Cliente nuevo
           </button>
@@ -499,26 +524,50 @@ export function TarjetaAuto({
                 <button
                   key={v.id}
                   type="button"
-                  onClick={() => onCambiar({ vehiculo_id: auto.vehiculo_id === v.id ? null : v.id })}
-                  className={`rounded-full border px-3 py-2 text-sm font-medium ${auto.vehiculo_id === v.id ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo text-slate-700"}`}
+                  aria-pressed={auto.vehiculo_id === v.id}
+                  onClick={() => onCambiar({ vehiculo_id: auto.vehiculo_id === v.id ? null : v.id, dominio: "", chasis: "" })}
+                  className={`rounded-full border px-3 py-2 text-sm font-medium ${auto.vehiculo_id === v.id ? "border-primario bg-primario-suave text-primario-fuerte" : "border-borde-campo text-tinta-2"}`}
                 >
-                  {v.marca} {v.modelo}
+                  {nombreAuto(v)}
                 </button>
               ))}
             </div>
           )}
-          {!auto.vehiculo_id && (
-            <div className="grid grid-cols-2 gap-2">
-              <input aria-label={`Marca del auto ${numero}`} placeholder="Marca" value={auto.marca} onChange={(e) => onCambiar({ marca: e.target.value })} className={campo} />
-              <input aria-label={`Modelo del auto ${numero}`} placeholder="Modelo" value={auto.modelo} onChange={(e) => onCambiar({ modelo: e.target.value })} className={campo} />
-            </div>
+          {vehiculo ? (
+            // Auto ya cargado: lo que tiene se ve como texto; lo que le falta se puede completar.
+            <CamposIdentificacion
+              numero={numero}
+              dominio={auto.dominio ?? ""}
+              chasis={auto.chasis ?? ""}
+              onCambiar={onCambiar}
+              patenteFija={vehiculo.dominio}
+              chasisFijo={vehiculo.vin}
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <input aria-label={`Marca del auto ${numero}`} placeholder="Marca" value={auto.marca} onChange={(e) => onCambiar({ marca: e.target.value })} className={campo} />
+                <input aria-label={`Modelo del auto ${numero}`} placeholder="Modelo" value={auto.modelo} onChange={(e) => onCambiar({ modelo: e.target.value })} className={campo} />
+              </div>
+              <CamposIdentificacion numero={numero} dominio={auto.dominio ?? ""} chasis={auto.chasis ?? ""} onCambiar={onCambiar} onSalir={buscarCargado} />
+              {cargado && (
+                <div role="status" className="flex flex-col gap-2 rounded-lg bg-advertencia-suave px-3 py-2 text-sm text-advertencia-fuerte">
+                  <p>{mensajeAutoCargado(cargado, auto.cliente_id ?? undefined, porChasis)}</p>
+                  {delMismoCliente && (
+                    <button type="button" onClick={() => usarAuto(cargado.id)} className="inline-flex min-h-toque items-center self-start rounded-full bg-superficie px-4 text-sm font-semibold text-primario">
+                      Usar ese auto
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
 
       {/* Precio */}
       <label className="flex items-center justify-between gap-3">
-        <span className="shrink-0 text-base text-slate-700">Precio ({moneda === "ARS" ? "$" : "US$"})</span>
+        <span className="shrink-0 text-base text-tinta-2">Precio ({moneda === "ARS" ? "$" : "US$"})</span>
         <CampoPlata
           aria-label={`Precio del auto ${numero}`}
           placeholder="0"

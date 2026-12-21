@@ -163,6 +163,53 @@ describe("armarViaje", () => {
   });
 });
 
+describe("Patente y N.º de chasis (opcionales)", () => {
+  it("auto nuevo: los manda normalizados dentro de vehiculo", () => {
+    const r = armarViaje(borrador({ autos: [auto({ dominio: "ab-123 cd", chasis: " 8ap zz9 87654321 " })] }));
+    expect(r.ok && r.items[0]).toEqual({
+      cliente_id: "c1",
+      vehiculo: { marca: "Ford", modelo: "Mustang", dominio: "AB123CD", chasis: "8APZZ987654321" },
+      precio_centavos: 95_000_000,
+    });
+  });
+  it("vacíos no agregan nada (el viaje sigue igual que antes)", () => {
+    const r = armarViaje(borrador({ autos: [auto({ dominio: "", chasis: "  " })] }));
+    expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo: { marca: "Ford", modelo: "Mustang" }, precio_centavos: 95_000_000 });
+  });
+  it("auto existente: manda lo que se escribió para completarlo (la base no pisa lo que ya tiene)", () => {
+    const r = armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", dominio: "ab 123 cd" })] }));
+    expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo_id: "v1", vehiculo: { dominio: "AB123CD" }, precio_centavos: 95_000_000 });
+  });
+  it("auto existente sin nada escrito: solo el vehiculo_id, como antes", () => {
+    const r = armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", dominio: "", chasis: "" })] }));
+    expect(r.ok && r.items[0]).toEqual({ cliente_id: "c1", vehiculo_id: "v1", precio_centavos: 95_000_000 });
+  });
+  it("auto existente: también valida lo que se escribió", () => {
+    expect(armarViaje(borrador({ autos: [auto({ vehiculo_id: "v1", dominio: "AB1" })] }))).toEqual({
+      ok: false,
+      error: "Auto 1: Revisá la patente: tiene que tener entre 5 y 10 letras y números.",
+    });
+  });
+  it("tildes: «ÁB 123 CD» se manda como AB123CD", () => {
+    const r = armarViaje(borrador({ autos: [auto({ dominio: "ÁB 123 CD" })] }));
+    expect(r.ok && r.items[0]).toMatchObject({ vehiculo: { dominio: "AB123CD" } });
+  });
+  it("chasis de 1 carácter vale (hay autos viejos con chasis cortos)", () => {
+    const r = armarViaje(borrador({ autos: [auto({ chasis: "7" })] }));
+    expect(r.ok && r.items[0]).toMatchObject({ vehiculo: { chasis: "7" } });
+  });
+  it.each<[string, Partial<AutoBorrador>, string]>([
+    ["patente corta", { dominio: "AB-1" }, "Auto 1: Revisá la patente: tiene que tener entre 5 y 10 letras y números."],
+    ["patente larga", { dominio: "ABCDEFGHIJK" }, "Auto 1: Revisá la patente: tiene que tener entre 5 y 10 letras y números."],
+    ["chasis largo", { chasis: "9".repeat(26) }, "Auto 1: Revisá el N.º de chasis: tiene que tener hasta 25 letras y números."],
+  ])("rechaza %s", (_caso, cambios, error) => {
+    expect(armarViaje(borrador({ autos: [auto(cambios)] }))).toEqual({ ok: false, error });
+  });
+  it("una patente que no parece argentina no frena (solo es un aviso en la pantalla)", () => {
+    expect(armarViaje(borrador({ autos: [auto({ dominio: "XYZ9999" })] })).ok).toBe(true);
+  });
+});
+
 describe("avisosDisponibilidad", () => {
   const viajes = [
     { numero: 5, unidad_id: "u1", chofer_id: "ch1", fecha_salida: "2026-11-26", fecha_llegada_estimada: "2026-11-28", estado: "programado" as const },

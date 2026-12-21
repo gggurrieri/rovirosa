@@ -72,6 +72,8 @@ Tablas de la fase 1: `empresas`, `perfiles` (usuario → empresa y rol), `client
 
 Después: `links_entrega`, `constancias` y `constancia_items` (entrega con firma), `gastos` y `gastos_fotos` (gastos de viaje: se escriben solo con funciones; la foto del ticket va en la base porque el chofer no tiene usuario para subir a Storage), `controles_mantenimiento`, `mantenimientos` y `mantenimientos_fotos` (plan y registros por unidad, solo con funciones), `registros_auto` y `fotos_auto` (retiro y entrega de cada auto con hora, ubicación y fotos; los archivos van a Storage `fotos-autos` y los sube el servidor con la clave de servicio, solo con funciones que validan el link) y `cotizaciones` (pesos por unidad de moneda extranjera; los gastos guardan moneda, monto original y cotización).
 
+`vehiculos.dominio` (patente) y `vehiculos.vin` (N.º de chasis; en la interfaz nunca "VIN") se guardan normalizados (mayúsculas, solo A-Z y 0-9, con CHECK de largo) y `vehiculos` está en la auditoría.
+
 Estados de viaje: `programado → en_retiro → en_viaje → entregado → cerrado`, más `reprogramado` y `cancelado`.
 Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y `vencido` si pasaron más de `empresas.dias_vencimiento` días desde la entrega sin cobrar todo.
 
@@ -80,8 +82,8 @@ Estados de cobro de un ítem (calculados): `pendiente → parcial → pagado`, y
 Lógica: primero recuperar plata, después controlar gastos, después automatizar y al final diferenciarse para vender.
 
 1. **Antes de la demo — hecho (Rodrigo ya vio la demo y le gustó):** viajes, clientes, cobros con conciliación, cobranza con un toque por WhatsApp (recordatorios escalonados a los 7 y 15 días y aviso al dueño a los 30), calendario, tablero, inicio de sesión con Face ID (passkeys, bloqueo por inactividad configurable por empresa y rol) y constancia de entrega con firma (link sin login para el chofer).
-2. **Ahora, con el piloto en marcha:** control de gastos y combustible por chofer (hecho por entregas: A carga y revisión de gastos, B combustible esperado contra real y C ganancia real por viaje), mantenimiento con avisos de service y vencimientos (hecho, con gastos en moneda extranjera), fotos guiadas y ubicación al confirmar retiro y entrega (hecho).
-3. **Con los primeros ingresos:** asistente por WhatsApp con IA, link de seguimiento para el dueño del auto, mapa y retornos vacíos.
+2. **Ahora, con el piloto en marcha:** control de gastos y combustible por chofer (hecho por entregas: A carga y revisión de gastos, B combustible esperado contra real y C ganancia real por viaje), mantenimiento con avisos de service y vencimientos (hecho, con gastos en moneda extranjera), fotos guiadas y ubicación al confirmar retiro y entrega (hecho). Pedidos de Rodrigo (responde mensajes mientras maneja), en este orden: buscar por patente o N.º de chasis (entrega 1), constancia al cliente por WhatsApp y mail, link de seguimiento del cliente (solo sus autos, estado y fecha estimada, sin precios) y próximas salidas con lugares libres (el cliente pide lugar y Rodrigo aprueba; sin direcciones exactas ni horario, solo ciudad y día).
+3. **Con los primeros ingresos:** asistente por WhatsApp con IA, mapa y retornos vacíos.
 4. **Para escalar:** pasaporte del auto, reseñas de clientes, detección de daños con IA y bolsa de cargas.
 
 **No construir nada de los puntos 3 y 4 hasta que el piloto muestre que se usa** (viajes cargados, cobros registrados, plata recuperada).

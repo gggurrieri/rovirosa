@@ -82,6 +82,19 @@ describe("generarPDF", () => {
     expect(doc.getPageCount()).toBe(1);
     expect(doc.getTitle()).toBe("Constancia de entrega N° 7");
   });
+  it("con patente y N.º de chasis también arma el PDF (el «º» entra en la fuente del PDF)", async () => {
+    const bytes = await generarPDF({
+      numero: 9, empresa: "Rovirosa (demo)", cuit: null, fecha: "2026-11-25", entregado_en: "2026-11-25T18:30:00Z",
+      viaje: 12, origen: "Buenos Aires", destino: "Córdoba", unidad: null, chofer: null, cliente: "Norte",
+      receptor_nombre: "Juan Pérez", receptor_dni: "30123456", observaciones: null, firma: FIRMA,
+      autos: [{ vehiculo: "Porsche 911", dominio: "AB123CD", vin: "…392124", entrega: "Córdoba" }],
+    });
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+    expect(textoPDF("N.º de chasis")).toBe("N.º de chasis");
+  });
+  it("el chasis tapado («…392124») se ve en el PDF como «...392124» (la fuente no tiene «…»)", () => {
+    expect(textoPDF("N.º de chasis …392124")).toBe("N.º de chasis ...392124");
+  });
   it("con fotos suma una página al final (y una foto rota no rompe la constancia)", async () => {
     const fotos = [
       { momento: "retiro" as const, angulo: "frente", nota: null, ruta: "a/frente-r.jpg" },

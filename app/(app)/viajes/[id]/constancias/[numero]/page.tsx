@@ -5,6 +5,7 @@ import { BotonPDF } from "@/components/entrega/BotonPDF";
 import { LinkVolver } from "@/components/ui";
 import { type DatosConstancia, formatearDNI, horaConstancia } from "@/lib/constancias";
 import { formatearFecha } from "@/lib/formato";
+import { textoIdentificacionConstancia } from "@/lib/identificacion-auto";
 import { crearClienteAnonimo } from "@/lib/supabase/anonimo";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
@@ -37,20 +38,20 @@ export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/
     <div className="flex flex-col gap-4 lg:max-w-2xl">
       <LinkVolver href={`/viajes/${id}`}>Volver al viaje{viajeNumero ? ` #${viajeNumero}` : ""}</LinkVolver>
       {!d ? (
-        <p className="rounded-2xl bg-white p-5 text-base text-slate-700 shadow-sm">
+        <p className="rounded-2xl bg-superficie p-5 text-base text-tinta-2 shadow-sm">
           El link de esta constancia venció o se anuló. Renovalo desde el viaje para verla y mandarla.
         </p>
       ) : (
         <>
-          <article aria-label={`Constancia de entrega N° ${d.numero}`} className="relative flex flex-col gap-4 overflow-hidden rounded-2xl bg-white p-5 shadow-sm">
+          <article aria-label={`Constancia de entrega N° ${d.numero}`} className="relative flex flex-col gap-4 overflow-hidden rounded-2xl bg-superficie p-5 shadow-sm">
             {d.anulada && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-base font-semibold text-red-800">Constancia ANULADA</p>
+              <p className="rounded-lg bg-peligro-suave px-3 py-2 text-base font-semibold text-peligro-fuerte">Constancia ANULADA</p>
             )}
             <header className="flex flex-col gap-1">
               <p className="text-lg font-bold break-words">{d.empresa}</p>
-              {d.cuit && <p className="text-sm text-slate-600">CUIT {d.cuit}</p>}
+              {d.cuit && <p className="text-sm text-tinta-3">CUIT {d.cuit}</p>}
               <h1 className="mt-2 text-xl font-bold text-primario">Constancia de entrega N° {d.numero}</h1>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-tinta-3">
                 {formatearFecha(d.fecha)} a las {horaConstancia(d.entregado_en)} hs
               </p>
             </header>
@@ -58,7 +59,7 @@ export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/
               <p>
                 Viaje #{d.viaje}: {d.origen} → {d.destino}
               </p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-tinta-3">
                 Unidad: {d.unidad ?? "-"} · Chofer: {d.chofer ?? "-"}
               </p>
               <p>Cliente: {d.cliente}</p>
@@ -67,12 +68,12 @@ export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/
               <h2 className="text-base font-semibold">{d.autos.length === 1 ? "Vehículo entregado" : `Vehículos entregados (${d.autos.length})`}</h2>
               <ul className="flex flex-col gap-2">
                 {d.autos.map((a, i) => {
-                  const extra = [a.dominio && `dominio ${a.dominio}`, a.vin && `VIN ${a.vin}`].filter(Boolean).join(", ");
+                  const extra = textoIdentificacionConstancia(a.dominio, a.vin);
                   return (
                     <li key={i} className="text-base break-words">
                       {a.vehiculo ?? "Auto"}
                       {extra ? ` (${extra})` : ""}
-                      <span className="block text-sm text-slate-600">Entregado en: {a.entrega}</span>
+                      <span className="block text-sm text-tinta-3">Entregado en: {a.entrega}</span>
                     </li>
                   );
                 })}
@@ -83,10 +84,10 @@ export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/
               <p className="text-base break-words">
                 {d.receptor_nombre} · DNI {formatearDNI(d.receptor_dni)}
               </p>
-              {d.observaciones && <p className="text-sm whitespace-pre-line text-slate-700">Observaciones: {d.observaciones}</p>}
+              {d.observaciones && <p className="text-sm whitespace-pre-line text-tinta-2">Observaciones: {d.observaciones}</p>}
               {/* eslint-disable-next-line @next/next/no-img-element -- la firma es una imagen en base64 */}
-              <img src={d.firma} alt={`Firma de ${d.receptor_nombre}`} className="mt-2 max-h-32 w-full max-w-72 border-b border-slate-400 object-contain object-left" />
-              <p className="text-sm text-slate-600">Firma de {d.receptor_nombre}</p>
+              <img src={d.firma} alt={`Firma de ${d.receptor_nombre}`} className="mt-2 max-h-32 w-full max-w-72 border-b border-borde-campo object-contain object-left" />
+              <p className="text-sm text-tinta-3">Firma de {d.receptor_nombre}</p>
             </section>
           </article>
           <BotonPDF token={fila.token} numero={d.numero} ancho tamano="accion">

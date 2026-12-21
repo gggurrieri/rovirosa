@@ -3,6 +3,7 @@
 
 import { degrees, PDFDocument, type PDFFont, rgb, StandardFonts } from "pdf-lib";
 import { formatearFecha, ZONA_HORARIA } from "./formato";
+import { textoIdentificacionConstancia } from "./identificacion-auto";
 
 export type AutoAEntregar = {
   item_id: string;
@@ -116,6 +117,7 @@ export type DatosConstancia = {
   autos: {
     vehiculo: string | null;
     dominio: string | null;
+    /** N.º de chasis tapado: «…» y los últimos 6 (constancia_publica; la base lo llama vin, en la interfaz nunca «VIN»). */
     vin: string | null;
     entrega: string;
     retirado_en?: string | null;
@@ -166,7 +168,7 @@ export function fotosParaPDF(autos: DatosConstancia["autos"], pesos: Map<string,
 export const horaConstancia = (iso: string) => new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
 /** Las fuentes estándar de PDF solo tienen letras latinas: "→" pasa a "-" y lo demás se saca. */
-export const textoPDF = (t: string) => t.replace(/→/g, "-").replace(/[\r\n\t]+/g, " ").replace(/[^ -~ -ÿ]/g, "");
+export const textoPDF = (t: string) => t.replace(/→/g, "-").replace(/…/g, "...").replace(/[\r\n\t]+/g, " ").replace(/[^ -~ -ÿ]/g, "");
 
 /** PDF (A4) con la constancia, lista para mandar o imprimir; con fotos, suma páginas al final. */
 export async function generarPDF(d: DatosConstancia, archivos?: Map<string, Uint8Array>): Promise<Uint8Array> {
@@ -213,7 +215,7 @@ export async function generarPDF(d: DatosConstancia, archivos?: Map<string, Uint
 
   linea(d.autos.length === 1 ? "Vehículo entregado" : `Vehículos entregados (${d.autos.length})`, { tam: 12, fuente: negrita });
   for (const a of d.autos) {
-    const extra = [a.dominio && `dominio ${a.dominio}`, a.vin && `VIN ${a.vin}`].filter(Boolean).join(", ");
+    const extra = textoIdentificacionConstancia(a.dominio, a.vin);
     linea(`- ${a.vehiculo ?? "Auto"}${extra ? ` (${extra})` : ""}`);
     linea(`Entregado en: ${a.entrega}`, { color: gris, x: M + 12 });
   }

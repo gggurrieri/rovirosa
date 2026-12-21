@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { ChipEstado } from "@/components/ChipEstado";
 import { MenuMas } from "@/components/MenuMas";
 import { Boton } from "@/components/ui";
-import { obtenerSesion } from "@/lib/datos";
+import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { obtenerHistorial } from "@/lib/datos-historial";
 import { obtenerViaje } from "@/lib/datos-viajes";
 import { formatearFecha, formatearPlata, hoyEnArgentina } from "@/lib/formato";
@@ -26,16 +26,18 @@ import { FotosViaje } from "./FotosViaje";
 import { veoGanancia } from "@/lib/datos-ganancia";
 import { GananciaViaje } from "./GananciaViaje";
 import { GastosViaje } from "./GastosViaje";
+import { IdentificarAuto } from "./IdentificarAuto";
+import { textoIdentificacion } from "@/lib/identificacion-auto";
 
 export const metadata: Metadata = { title: "Viaje · TrakRoad" };
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const COBRO: Record<string, { texto: string; clases: string }> = {
-  pendiente: { texto: "Pendiente", clases: "text-red-700" },
-  parcial: { texto: "Parcial", clases: "text-amber-800" },
-  pagado: { texto: "Pagado", clases: "text-emerald-700" },
-  cancelado: { texto: "Cancelado", clases: "text-slate-600" },
+  pendiente: { texto: "Pendiente", clases: "text-peligro" },
+  parcial: { texto: "Parcial", clases: "text-advertencia" },
+  pagado: { texto: "Pagado", clases: "text-exito" },
+  cancelado: { texto: "Cancelado", clases: "text-tinta-3" },
 };
 
 export default async function DetalleViaje({ params, searchParams }: PageProps<"/viajes/[id]">) {
@@ -47,6 +49,8 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
   if (!viaje) notFound();
   // El historial sale de la auditoría, que solo ve el dueño.
   const historial = perfil?.rol === "dueno" ? await obtenerHistorial(viaje) : null;
+  // Patente y chasis: los carga o corrige quien puede editar (dueño y administración).
+  const puedeEditar = puedeVerOperacion(perfil);
 
   const hoy = hoyEnArgentina();
   const progreso = progresoEntrega(viaje.autos);
@@ -82,10 +86,10 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         <Aviso>Estado actualizado: {NOMBRE_ESTADO[cambio as keyof typeof NOMBRE_ESTADO]}.</Aviso>
       )}
 
-      <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <section className="rounded-2xl bg-superficie p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-slate-600">
-            <span className="font-semibold text-slate-700">#{viaje.numero}</span> · {formatearFecha(viaje.fecha_salida)}
+          <p className="text-sm text-tinta-3">
+            <span className="font-semibold text-tinta-2">#{viaje.numero}</span> · {formatearFecha(viaje.fecha_salida)}
             {viaje.fecha_llegada_estimada && ` → ${formatearFecha(viaje.fecha_llegada_estimada)}`}
           </p>
           <div className="-my-2 -mr-2 flex items-center gap-1" data-tour="estado">
@@ -107,10 +111,10 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         <h1 className="mt-2 text-2xl font-bold break-words">
           {viaje.origen} → {viaje.destino}
         </h1>
-        <p className="mt-1 text-base text-slate-600">
+        <p className="mt-1 text-base text-tinta-3">
           {viaje.unidad ?? "Sin unidad"} · {viaje.chofer ?? "sin chofer"}
         </p>
-        {viaje.notas && <p className="mt-3 text-base wrap-anywhere whitespace-pre-line text-slate-700">{viaje.notas}</p>}
+        {viaje.notas && <p className="mt-3 text-base wrap-anywhere whitespace-pre-line text-tinta-2">{viaje.notas}</p>}
         {viaje.estado === "cancelado" && (
           <p className="mt-3 text-base wrap-anywhere text-tinta-2">
             <span className="font-semibold text-tinta">Motivo:</span> {textoCancelado(viaje.cancelado_tipo, viaje.cancelado_motivo)}
@@ -147,40 +151,46 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
       <section className="flex flex-col gap-3" data-tour="autos">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Autos ({viaje.autos.length})</h2>
-          {conEntrega && <p className="text-sm font-medium text-slate-600">{progreso.texto}</p>}
+          {conEntrega && <p className="text-sm font-medium text-tinta-3">{progreso.texto}</p>}
         </div>
         <ul className="flex flex-col gap-3">
           {viaje.autos.map((a) => {
-            const cobro = a.vencido ? { texto: "Vencido", clases: "text-red-700 font-semibold" } : COBRO[a.estado_cobro];
+            const cobro = a.vencido ? { texto: "Vencido", clases: "text-peligro font-semibold" } : COBRO[a.estado_cobro];
             return (
-              <li key={a.item_id} className="rounded-2xl bg-white p-4 shadow-sm">
+              <li key={a.item_id} className="rounded-2xl bg-superficie p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Link href={`/clientes/${a.cliente_id}`} className="inline-flex min-h-toque items-center text-base font-semibold break-words text-slate-900 underline decoration-slate-300 underline-offset-4">
+                    <Link href={`/clientes/${a.cliente_id}`} className="inline-flex min-h-toque items-center text-base font-semibold break-words text-tinta underline decoration-borde underline-offset-4">
                       {a.cliente_nombre}
                     </Link>
-                    <p className="text-sm text-slate-600">{a.vehiculo ?? "Auto sin datos"}</p>
-                    {a.entrega && <p className="text-sm font-medium break-words text-slate-700">📍 Se entrega en {a.entrega}</p>}
-                    {a.fecha_deseada && <p className="text-sm text-slate-700">Lo pidió para el {textoPedido(a.fecha_deseada, a.flexibilidad)}</p>}
+                    <p className="text-sm text-tinta-3">{a.vehiculo ?? "Auto sin datos"}</p>
+                    {a.entrega && <p className="text-sm font-medium break-words text-tinta-2">📍 Se entrega en {a.entrega}</p>}
+                    {a.fecha_deseada && <p className="text-sm text-tinta-2">Lo pidió para el {textoPedido(a.fecha_deseada, a.flexibilidad)}</p>}
                   </div>
                   <p className={`shrink-0 text-sm ${cobro?.clases ?? ""}`}>{cobro?.texto}</p>
                 </div>
+                {/* Patente y chasis a todo el ancho de la tarjeta: el formulario en línea entra cómodo a 375 px */}
+                {a.vehiculo_id && (puedeEditar ? (
+                  <IdentificarAuto viajeId={viaje.id} vehiculoId={a.vehiculo_id} nombre={a.vehiculo ?? "auto"} dominio={a.dominio} chasis={a.chasis} />
+                ) : (
+                  textoIdentificacion(a.dominio, a.chasis) && <p className="text-sm font-medium break-all text-tinta-2">{textoIdentificacion(a.dominio, a.chasis)}</p>
+                ))}
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
                   <div>
-                    <dt className="text-slate-600">Precio</dt>
+                    <dt className="text-tinta-3">Precio</dt>
                     <dd className="font-medium tabular-nums">{formatearPlata(a.precio_centavos, a.moneda)}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-600">Cobrado</dt>
+                    <dt className="text-tinta-3">Cobrado</dt>
                     <dd className="font-medium tabular-nums">{formatearPlata(a.cobrado_centavos, a.moneda)}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-600">Saldo</dt>
+                    <dt className="text-tinta-3">Saldo</dt>
                     <dd className="font-semibold tabular-nums">{formatearPlata(Math.max(a.saldo_centavos, 0), a.moneda)}</dd>
                   </div>
                 </dl>
                 {a.estado_cobro === "cancelado" && a.cobrado_centavos > 0 && (
-                  <p className="mt-2 text-sm font-medium text-slate-700">Seña retenida: {formatearPlata(a.cobrado_centavos, a.moneda)}</p>
+                  <p className="mt-2 text-sm font-medium text-tinta-2">Seña retenida: {formatearPlata(a.cobrado_centavos, a.moneda)}</p>
                 )}
                 {a.estado_cobro !== "cancelado" &&
                   (conEntrega ? (
@@ -195,10 +205,10 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
                       puedeDeshacer
                     />
                   ) : (
-                    a.fecha_entrega && <p className="mt-2 text-sm text-slate-600">Entregado el {formatearFecha(a.fecha_entrega)}</p>
+                    a.fecha_entrega && <p className="mt-2 text-sm text-tinta-3">Entregado el {formatearFecha(a.fecha_entrega)}</p>
                   ))}
                 {a.saldo_centavos > 0 && a.estado_cobro !== "cancelado" && (
-                  <Link href={`/cobros/nuevo?cliente=${a.cliente_id}`} className="mt-1 inline-flex min-h-toque items-center text-sm font-medium text-sky-700">
+                  <Link href={`/cobros/nuevo?cliente=${a.cliente_id}`} className="mt-1 inline-flex min-h-toque items-center text-sm font-medium text-primario">
                     Registrar pago →
                   </Link>
                 )}
@@ -236,15 +246,15 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
 
 function Historial({ lineas }: { lineas: LineaHistorial[] }) {
   return (
-    <details className="rounded-2xl bg-white p-4 shadow-sm">
-      <summary className="text-base font-semibold text-slate-700">Historial de cambios ({lineas.length})</summary>
+    <details className="rounded-2xl bg-superficie p-4 shadow-sm">
+      <summary className="text-base font-semibold text-tinta-2">Historial de cambios ({lineas.length})</summary>
       {lineas.length === 0 ? (
-        <p className="mt-3 text-base text-slate-600">Todavía no hay cambios registrados.</p>
+        <p className="mt-3 text-base text-tinta-3">Todavía no hay cambios registrados.</p>
       ) : (
         <ol className="mt-3 flex flex-col gap-3">
           {lineas.map((l) => (
-            <li key={`${l.en}-${l.quien}`} className="border-l-2 border-slate-200 pl-3">
-              <p className="text-sm text-slate-600">
+            <li key={`${l.en}-${l.quien}`} className="border-l-2 border-borde pl-3">
+              <p className="text-sm text-tinta-3">
                 {formatearMomento(l.en)} · {l.quien}
               </p>
               <ul className="text-base">
@@ -252,7 +262,7 @@ function Historial({ lineas }: { lineas: LineaHistorial[] }) {
                   <li key={c}>{c}</li>
                 ))}
               </ul>
-              {l.motivo && <p className="text-sm text-slate-600">Motivo: {l.motivo}</p>}
+              {l.motivo && <p className="text-sm text-tinta-3">Motivo: {l.motivo}</p>}
             </li>
           ))}
         </ol>
@@ -263,7 +273,7 @@ function Historial({ lineas }: { lineas: LineaHistorial[] }) {
 
 function Aviso({ children }: { children: React.ReactNode }) {
   return (
-    <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-medium text-emerald-900">
+    <p role="status" className="rounded-xl bg-exito-suave px-4 py-3 text-base font-medium text-exito-fuerte">
       ✅ {children}
     </p>
   );
