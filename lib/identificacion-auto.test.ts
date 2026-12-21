@@ -7,6 +7,7 @@ import {
   MENSAJE_PATENTE,
   avisoPatente,
   bloqueoSinIdentificar,
+  mensajeYaEstaba,
   limpiarIdentificaciones,
   buscarAutoCargado,
   cambiosIdentificacion,
@@ -340,5 +341,21 @@ describe("bloqueoSinIdentificar", () => {
   it("nombra el auto", () => {
     expect(bloqueoSinIdentificar("Porsche 911")).toBe("Falta el N.º de chasis de Porsche 911. Cargalo arriba o destildalo para entregar los otros.");
     expect(bloqueoSinIdentificar(null)).toContain("de un auto.");
+  });
+});
+
+describe("mensajeYaEstaba (entrega desde la app)", () => {
+  it("reintento con el mismo dato: no avisa", () => {
+    expect(mensajeYaEstaba({ dominio: null, chasis: "WP0ZZZ99ZTS392124" }, { dominio: null, chasis: "WP0ZZZ99ZTS392124" })).toBeNull();
+  });
+  it("lo cargaron mientras tanto con otro valor: avisa qué quedó", () => {
+    expect(mensajeYaEstaba({ dominio: null, chasis: "WP0ZZZ99ZTS999999" }, { dominio: null, chasis: "WP0ZZZ99ZTS392124" })).toBe(
+      "Este auto ya tenía el N.º de chasis WP0ZZZ99ZTS999999. Quedó así; si está mal, corregilo desde el viaje.",
+    );
+  });
+  it("tenía patente y se escribió el chasis: no lo completa y lo dice", () => {
+    expect(mensajeYaEstaba({ dominio: "AB123CD", chasis: null }, { dominio: null, chasis: "X1" })).toBe(
+      "Este auto ya tenía la patente AB 123 CD. Quedó así; si está mal, corregilo desde el viaje.",
+    );
   });
 });

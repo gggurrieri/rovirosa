@@ -1,4 +1,4 @@
--- Pruebas de la entrega 1b «cada auto con patente o N.º de chasis» (20270117): crear y editar
+-- Pruebas de la entrega 1b «cada auto con patente o N.º de chasis» (20270117 y ajustes 20270118): crear y editar
 -- viajes exigen patente o chasis (o «Lo completo después», solo el JSON true), toda entrega
 -- (con firma, por link y sin firma) exige identificación sin dejar nada a medias, lo ya entregado
 -- sin datos sigue andando, el chofer completa lo vacío con su link (sin pisar, con auditoría y sin
@@ -243,8 +243,12 @@ set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 do $$ begin
   perform pg_temp.espera_error(format($q$select public.entregar_auto(%L)$q$, (select porsche_item from r)),
-    'Cargá la patente o el N.º de chasis de Porsche 911 Carrera antes de entregarlo', 'T1');
+    'Cargá la patente o el N.º de chasis de Porsche 911 Carrera antes de entregar', 'T1');
   perform pg_temp.espera_codigo(format($q$select public.cambiar_estado_viaje(%L, 'en_viaje', 'entregado')$q$, (select v12 from r)), '22023', 'T2');
+  -- Un solo mensaje con TODOS los autos que faltan (control previo, no el primero que encuentra el trigger)
+  perform pg_temp.espera_error(format($q$select public.cambiar_estado_viaje(%L, 'en_viaje', 'entregado')$q$, (select v12 from r)),
+    'Cargá la patente o el N.º de chasis de ' || (select string_agg(n, ', ' order by i) from (values
+      ((select porsche_item from r), 'Porsche 911 Carrera'), ((select mustang_item from r), 'Ford Mustang GT')) x(i, n)) || ' antes de entregar', 'T2b');
   perform pg_temp.espera_error(format($q$update public.items_viaje set fecha_entrega = public.hoy_ar() where id = %L$q$, (select mustang_item from r)),
     'Cargá la patente o el N.º de chasis de Ford Mustang GT antes de entregarlo', 'T3');
 end $$;
@@ -342,12 +346,15 @@ begin
      or d ->> 'chasis' <> '…122222' then
     raise exception 'FALLA 12b: %', d;
   end if;
-  -- El mismo valor: nada
+  -- El mismo valor: tampoco escribe y responde igual que con otro (ya_cargado): el link no
+  -- sirve para adivinar un chasis comparando respuestas (M1)
   d := public.identificar_auto_link(tok, c, null, '9BD1111122222');
-  if (d ->> 'ya_cargado')::boolean or (d ->> 'repetido')::boolean then raise exception 'FALLA 12c: %', d; end if;
-  -- Cronos tiene patente: el chofer completa el chasis (único: no repetido)
+  if not (d ->> 'ya_cargado')::boolean or (d ->> 'repetido')::boolean or d ->> 'chasis' <> '…122222' then raise exception 'FALLA 12c: %', d; end if;
+  if d <> public.identificar_auto_link(tok, c, null, 'OTRO000000001') then raise exception 'FALLA 12c: igual y distinto responden distinto'; end if;
+  -- Cronos tiene patente: con el link NO se completa el chasis (M2: queda para la oficina)
   d := public.identificar_auto_link(tok, a, null, 'CRONOS0000001');
-  if d ->> 'dominio' <> 'AB123CD' or d ->> 'chasis' <> '…000001' or (d ->> 'repetido')::boolean then raise exception 'FALLA 12d: %', d; end if;
+  if d ->> 'dominio' <> 'AB123CD' or d ->> 'chasis' is not null or not (d ->> 'ya_cargado')::boolean
+     or not (d ->> 'ya_cargado_patente')::boolean or (d ->> 'ya_cargado_chasis')::boolean then raise exception 'FALLA 12d: %', d; end if;
   perform pg_temp.espera_error(format($q$select public.identificar_auto_link(%L, %L, ' - ', '')$q$, tok, c), 'Escribí la patente o el N.º de chasis', '12e');
   perform pg_temp.espera_error(format($q$select public.identificar_auto_link(%L, %L, 'ab12', null)$q$, tok, c), 'Revisá la patente', '12f');
   perform pg_temp.espera_error(format($q$select public.identificar_auto_link(%L, %L, null, repeat('A', 26))$q$, tok, c), 'Revisá el N.º de chasis', '12g');
@@ -358,12 +365,14 @@ declare
   uno uuid := (select id from public.vehiculos where modelo = 'Uno');
 begin
   if (select vin from public.vehiculos where id = uno) <> '9BD1111122222' then raise exception 'FALLA 12: pisó el chasis'; end if;
+  if (select vin from public.vehiculos where modelo = 'Cronos') is not null then raise exception 'FALLA 12d: el link completó el chasis de un auto con patente'; end if;
   if (select count(*) from public.auditoria where tabla = 'vehiculos' and registro_id = uno and accion = 'UPDATE') <> 1
      or not exists (select 1 from public.auditoria where tabla = 'vehiculos' and registro_id = uno and accion = 'UPDATE'
-                     and motivo = 'Cargado por el chofer en el link' and usuario is null) then
+                     and motivo = format('Cargado por el chofer en el link %s', (select id from public.links_entrega where token = (select valor from t where cual = 'link2')))
+                     and usuario is null) then
     raise exception 'FALLA 12: auditoría % ', (select json_agg(a) from public.auditoria a where tabla = 'vehiculos' and registro_id = uno);
   end if;
-  raise notice 'OK 12: el chofer completa solo lo vacío (con auditoría, motivo y sin usuario); otro valor no pisa (ya_cargado); el mismo no hace nada; errores de patente, chasis y vacío';
+  raise notice 'OK 12: el chofer carga solo un auto sin datos (auditoría con el id del link y sin usuario); si ya tiene algo no escribe y responde ya_cargado sin comparar (igual o distinto); no completa el chasis de un auto con patente; errores de patente, chasis y vacío';
   raise notice 'OK 14: la respuesta trae solo dominio, chasis enmascarado, identificado, repetido y ya_cargado (sin clientes, ids ni precios)';
 end $$;
 
@@ -402,7 +411,7 @@ reset role;
 do $$ begin
   if (select vin_firmado from public.constancia_items where item_id = (select valor::uuid from t where cual = 'c')) <> '9BD1111122222'
      or (select dominio_firmado from public.constancia_items where item_id = (select valor::uuid from t where cual = 'a')) <> 'AB123CD'
-     or (select vin_firmado from public.constancia_items where item_id = (select valor::uuid from t where cual = 'a')) <> 'CRONOS0000001' then
+     or (select vin_firmado from public.constancia_items where item_id = (select valor::uuid from t where cual = 'a')) is not null then
     raise exception 'FALLA 9: la constancia no copió patente y chasis';
   end if;
   raise notice 'OK 9: identificados, se entregan y la constancia copia patente y chasis';
@@ -444,8 +453,37 @@ do $$ begin
   perform pg_temp.espera_codigo(format($q$select public.identificar_auto_link(%L, %L, 'AB999CD', null)$q$, (select valor from t where cual = 'link12'), (select porsche_item from r)), '42501', '13h');
 end $$;
 reset role;
+-- B1: con la entrega con firma y las fotos apagadas, el link no carga nada (con una sola prendida, sí)
+update public.links_entrega set revocado_en = null where token = (select valor from t where cual = 'link12');
+insert into public.funciones_empresa (empresa_id, funcion, activa, cambiado_por) values
+  ('00000000-0000-4000-8000-000000000001', 'constancia', false, 'aaaaaaaa-0000-4000-8000-000000000001'),
+  ('00000000-0000-4000-8000-000000000001', 'fotos', false, 'aaaaaaaa-0000-4000-8000-000000000001')
+on conflict (empresa_id, funcion) do update set activa = false;
+set role anon;
+do $$ begin
+  perform pg_temp.espera_codigo(format($q$select public.identificar_auto_link(%L, %L, 'AB999CD', null)$q$, (select valor from t where cual = 'link12'), (select porsche_item from r)), '42501', '13i');
+end $$;
+reset role;
+-- Las fotos dependen de la entrega con firma: con solo «fotos» prendida sigue apagado. Con la
+-- entrega con firma prendida (y las fotos apagadas) el link vuelve a cargar.
+update public.funciones_empresa set activa = true where empresa_id = '00000000-0000-4000-8000-000000000001' and funcion = 'fotos';
+set role anon;
+do $$ begin
+  perform pg_temp.espera_codigo(format($q$select public.identificar_auto_link(%L, %L, 'AB999CD', null)$q$, (select valor from t where cual = 'link12'), (select porsche_item from r)), '42501', '13i2');
+end $$;
+reset role;
+update public.funciones_empresa set activa = (funcion = 'constancia') where empresa_id = '00000000-0000-4000-8000-000000000001' and funcion in ('constancia', 'fotos');
+set role anon;
+do $$ begin
+  -- Pasa la validación de función (el error es el del dato, no el permiso)
+  perform pg_temp.espera_error(format($q$select public.identificar_auto_link(%L, %L, ' ', null)$q$, (select valor from t where cual = 'link12'), (select porsche_item from r)), 'Escribí la patente o el N.º de chasis', '13j');
+end $$;
+reset role;
+update public.funciones_empresa set activa = true where empresa_id = '00000000-0000-4000-8000-000000000001' and funcion in ('constancia', 'fotos');
+update public.links_entrega set revocado_en = now() where token = (select valor from t where cual = 'link12');
 do $$ begin
   if (select dominio from public.vehiculos where id = (select porsche from r)) is not null then raise exception 'FALLA 13: cambió el Porsche'; end if;
+  raise notice 'OK 13b: con la entrega con firma apagada (y por lo tanto las fotos), el link no carga patente ni chasis (42501); con la entrega con firma prendida, sí';
   raise notice 'OK 13: link vencido, anulado, inventado o de un viaje entregado → 42501; auto entregado, cancelado, de otro viaje o sin ficha → rechaza';
 end $$;
 
@@ -529,7 +567,7 @@ end $$;
 do $$ begin
   perform public.entregar_auto((select porsche_item from r));
   perform pg_temp.espera_error(format($q$select public.cambiar_estado_viaje(%L, 'en_viaje', 'entregado')$q$, (select v12 from r)),
-    'Cargá la patente o el N.º de chasis de Ford Mustang GT antes de entregarlo', 'T4');
+    'Cargá la patente o el N.º de chasis de Ford Mustang GT antes de entregar', 'T4');
   raise notice 'OK T2: identificado, el auto se entrega sin firma; el que falta sigue bloqueando «entregado (todos)»';
 end $$;
 reset role;
@@ -621,3 +659,43 @@ do $$ begin
   raise notice 'OK 21: crear y editar viaje de B con un auto de A se rechaza y no lo completa';
   raise notice 'OK 22: B no registra una entrega de un viaje de A («No se encontró el viaje»)';
 end $$;
+
+-- -----------------------------------------------------------------------------
+-- 23. (QA 3) INSERT de un ítem ya entregado: por la API (authenticated) exige patente o chasis;
+--     como dueño de la base (seed, demo) no
+-- -----------------------------------------------------------------------------
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo)
+select '77777777-1b00-4000-8000-0000000000f1', '00000000-0000-4000-8000-000000000001', juan, 'Renault', 'Torino Insert' from r;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ begin
+  perform pg_temp.espera_error(format($q$insert into public.items_viaje (empresa_id, viaje_id, cliente_id, vehiculo_id, precio_centavos, fecha_entrega)
+    values ('00000000-0000-4000-8000-000000000001', %L, %L, '77777777-1b00-4000-8000-0000000000f1', 1, public.hoy_ar())$q$, (select v1 from r), (select juan from r)),
+    'Cargá la patente o el N.º de chasis de Renault Torino Insert antes de entregarlo', '23a');
+end $$;
+reset role;
+do $$ begin
+  insert into public.items_viaje (empresa_id, viaje_id, cliente_id, vehiculo_id, precio_centavos, fecha_entrega)
+  select '00000000-0000-4000-8000-000000000001', v11, juan, '77777777-1b00-4000-8000-0000000000f1', 1, public.hoy_ar() - 3 from r;
+  raise notice 'OK 23: un ítem ya entregado sin patente ni chasis no se inserta por la API (authenticated); el seed (dueño de la base) sí';
+end $$;
+
+-- -----------------------------------------------------------------------------
+-- 24. (QA 6) identificar_auto: un auto entregado no puede quedar sin patente ni chasis
+--     (corregir el dato sí se puede; borrarlo en un auto sin entregar, también)
+-- -----------------------------------------------------------------------------
+update public.vehiculos set dominio = 'AE240AA' where id = '77777777-1b00-4000-8000-0000000000f1';
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo, dominio)
+select '77777777-1b00-4000-8000-0000000000f2', '00000000-0000-4000-8000-000000000001', juan, 'Renault', 'Sin viaje', 'AE241AA' from r;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ declare d jsonb; begin
+  perform pg_temp.espera_error($q$select public.identificar_auto('77777777-1b00-4000-8000-0000000000f1', '', null, 'Se cargó mal', 'AE240AA|')$q$,
+    'Este auto ya se entregó: no puede quedar sin patente ni N.º de chasis', '24a');
+  d := public.identificar_auto('77777777-1b00-4000-8000-0000000000f1', 'AE240AB', null, 'Se cargó mal', 'AE240AA|');
+  if d ->> 'dominio' <> 'AE240AB' then raise exception 'FALLA 24b: %', d; end if;
+  d := public.identificar_auto('77777777-1b00-4000-8000-0000000000f2', '', null, null, 'AE241AA|');
+  if d ->> 'dominio' is not null then raise exception 'FALLA 24c: %', d; end if;
+  raise notice 'OK 24: un auto entregado no queda sin patente ni chasis (corregirlo sí); uno sin entregar se puede vaciar';
+end $$;
+reset role;

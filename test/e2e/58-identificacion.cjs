@@ -121,6 +121,11 @@ async function firmar(page, grupo) {
   c.ok(await cel.locator("button[aria-label='Entregado: Porsche 911 Carrera']").first().isDisabled(), "«Entregado» sin firma deshabilitado para el auto sin identificar");
   c.ok(await cel.locator("form:has(input[name=fecha_entrega]) button[aria-label$='para confirmar']").isDisabled(), "«Marcar entregado sin firma (todos)» deshabilitado");
   await cel.screenshot({ path: `${c.CAPTURAS}/identificacion-6-sin-firma.png`, fullPage: true });
+  // «Cargar ahora» desde «Otras opciones» abre directo el formulario de la tarjeta del auto (un toque)
+  await cel.click("summary:has-text('Otras opciones')");
+  await cel.click("button[aria-label='Cargar ahora la patente o el chasis de Porsche 911 Carrera']");
+  await cel.locator("input[aria-label='N.º de chasis del auto Porsche 911 Carrera']").waitFor();
+  c.ok(await cel.locator("input[aria-label='N.º de chasis del auto Porsche 911 Carrera']").isVisible(), "«Cargar ahora» en Otras opciones abre el formulario del auto con un toque");
 
   // 5. Entrega con firma desde la app (computadora): bloqueada hasta cargar el chasis
   await pc.goto(`${c.APP}/viajes/${V12}/entregar`);
@@ -137,8 +142,18 @@ async function firmar(page, grupo) {
   await grupo.locator("input[autocapitalize=words]").fill("Laura Ruiz");
   await grupo.locator("input[inputmode=numeric]").fill("28.111.222");
   await firmar(pc, grupo);
+  // Reintento: el chasis se guarda pero la constancia falla (el viaje se cerró justo en ese momento).
+  // Al volver a intentar, con la misma firma, anda: no dice «El auto cambió…».
+  c.sql(`update viajes set estado = 'cerrado' where id = '${V12}'`);
+  await grupo.locator("button:visible:has-text('Guardar entrega')").click();
+  await grupo.locator("[role=alert]").waitFor();
+  c.ok(vinDe(PORSCHE) === "WP0ZZZ99ZTS392124" && c.sql(`select count(*) from constancias where viaje_id = '${V12}'`) === "0",
+    "Si la constancia falla, el chasis ya quedó cargado (y no hay constancia)");
+  c.sql(`update viajes set estado = 'en_viaje' where id = '${V12}'`);
   await grupo.locator("button:visible:has-text('Guardar entrega')").click();
   await pc.locator("[role=status]:has-text('Constancia N°')").waitFor();
+  t = await c.texto(pc);
+  c.ok(!t.includes("El auto cambió") && !t.includes("Quedó así"), "El reintento con el mismo chasis anda sin volver a firmar y sin avisos");
   c.ok(vinDe(PORSCHE) === "WP0ZZZ99ZTS392124", "El chasis se guarda normalizado y el auto queda entregado");
   c.ok(c.sql(`select count(*) from auditoria where tabla = 'vehiculos' and despues ->> 'vin' = 'WP0ZZZ99ZTS392124'`) === "1", "La carga queda en la auditoría");
   await Promise.all([pc.waitForURL(/\/constancias\/\d+$/), pc.click("a:has-text('Ver la constancia')")]);

@@ -37,6 +37,8 @@
   --color-borde-campo: #64748b;
   --color-superficie: #ffffff;
   --color-fondo: #f1f5f9;
+  /* Texto sobre un color lleno (botón primario, éxito o peligro): no cambia con el modo oscuro */
+  --color-sobre-color: #ffffff;
   /* Chat del asistente: globo de lo que escribe la persona */
   --color-burbuja-yo: #eef1f5;
 

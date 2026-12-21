@@ -290,3 +290,20 @@ export function limpiarIdentificaciones(
   }
   return { ok: true, lista };
 }
+
+/**
+ * Al entregar desde la app: el auto ya tenía patente o chasis (lo cargaron mientras tanto, o es un
+ * reintento). No se pisa nada; si lo escrito no coincide con lo que quedó, se avisa. null si coincide.
+ */
+export function mensajeYaEstaba(
+  actual: { dominio: string | null; chasis: string | null },
+  escrito: { dominio: string | null; chasis: string | null },
+): string | null {
+  const chasisDistinto = escrito.chasis !== null && escrito.chasis !== actual.chasis;
+  const patenteDistinta = escrito.dominio !== null && escrito.dominio !== actual.dominio;
+  if (!chasisDistinto && !patenteDistinta) return null;
+  const quedo = [actual.dominio && `la patente ${formatearPatente(actual.dominio)}`, actual.chasis && `el N.º de chasis ${actual.chasis}`]
+    .filter(Boolean)
+    .join(" y ");
+  return `Este auto ya tenía ${quedo}. Quedó así; si está mal, corregilo desde el viaje.`;
+}

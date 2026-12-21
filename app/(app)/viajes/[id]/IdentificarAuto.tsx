@@ -1,12 +1,18 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { CamposIdentificacion } from "@/components/CamposIdentificacion";
 import { Aviso, Boton, ErrorFormulario, estiloCampo } from "@/components/ui";
 import { mensajeRepetido, textoIdentificacion } from "@/lib/identificacion-auto";
 import { type EstadoIdentificar, identificarAuto } from "../actions";
 
 const inicial: EstadoIdentificar = { error: null };
+
+/** Abrir el formulario de un auto desde otra parte de la pantalla (por ejemplo, «Otras opciones»). */
+export const EVENTO_CARGAR = "trakroad:cargar-identificacion";
+export function pedirCargarIdentificacion(vehiculoId: string) {
+  window.dispatchEvent(new CustomEvent(EVENTO_CARGAR, { detail: vehiculoId }));
+}
 
 /**
  * Patente y N.º de chasis de un auto, en el detalle del viaje (en cualquier estado). Un toque abre
@@ -50,6 +56,18 @@ export function IdentificarAuto({
     setMotivo("");
     setAbierto(true);
   };
+
+  // «Cargar ahora» desde «Otras opciones»: abre este formulario (un toque) y lo trae a la vista.
+  useEffect(() => {
+    const alPedir = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== vehiculoId) return;
+      setValores({ dominio: dominio ?? "", chasis: chasis ?? "" });
+      setMotivo("");
+      setAbierto(true);
+    };
+    window.addEventListener(EVENTO_CARGAR, alPedir);
+    return () => window.removeEventListener(EVENTO_CARGAR, alPedir);
+  }, [vehiculoId, dominio, chasis]);
 
   return (
     <div className="mt-1 flex flex-col gap-2">

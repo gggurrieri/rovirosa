@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { validarFechaEntrega } from "@/lib/entregas";
 import { formatearFecha } from "@/lib/formato";
 import { deshacerEntrega, entregarAuto, type EstadoFormulario } from "../actions";
+import { pedirCargarIdentificacion } from "./IdentificarAuto";
 
 const estadoInicial: EstadoFormulario = { error: null };
 
@@ -13,7 +14,7 @@ export type SinIdentificar = { viajeId: string; vehiculoId: string | null };
 /**
  * Entregar un auto con su fecha, o deshacer su entrega. Botón grande: lo usa Rodrigo en la ruta.
  * Un auto sin patente ni chasis no se entrega (la base tampoco lo deja): «Entregado» queda
- * deshabilitado y «Cargar ahora» lleva a la tarjeta del auto, donde está el formulario.
+ * deshabilitado y «Cargar ahora» abre el formulario de la tarjeta del auto y lo trae a la vista.
  */
 export function EntregaAuto({
   viajeId,
@@ -67,9 +68,17 @@ export function EntregaAuto({
         <p className="min-w-0 text-sm break-words text-advertencia-fuerte">
           Para entregarlo, cargá la patente o el N.º de chasis.{" "}
           {sinIdentificar.vehiculoId ? (
-            <a href={`#auto-${itemId}`} className="inline-flex min-h-toque items-center font-medium text-primario underline underline-offset-2">
+            <button
+              type="button"
+              onClick={() => {
+                pedirCargarIdentificacion(sinIdentificar.vehiculoId!);
+                document.getElementById(`auto-${itemId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              aria-label={`Cargar ahora la patente o el chasis de ${nombre}`}
+              className="inline-flex min-h-toque items-center font-medium text-primario underline underline-offset-2"
+            >
               Cargar ahora
-            </a>
+            </button>
           ) : (
             "Pedile a la oficina que le cargue la ficha."
           )}
@@ -106,7 +115,7 @@ export function EntregaAuto({
           type="submit"
           disabled={entregando || problema !== null}
           aria-label={`Entregado: ${nombre}`}
-          className="h-12 shrink-0 rounded-lg bg-exito px-4 text-base font-semibold text-white active:bg-exito-fuerte disabled:bg-borde disabled:text-tinta-3"
+          className="h-12 shrink-0 rounded-lg bg-exito px-4 text-base font-semibold text-sobre-color active:bg-exito-fuerte disabled:bg-borde disabled:text-tinta-3"
         >
           {entregando ? "…" : "Entregado"}
         </button>

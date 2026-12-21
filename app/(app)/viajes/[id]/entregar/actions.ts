@@ -8,7 +8,7 @@ import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { mensajeChofer } from "@/lib/constancias";
 import { type Identificar, registrarEntrega } from "@/lib/entregas-servidor";
 import { mensajeDeBase } from "@/lib/errores";
-import { type AutoRepetido, mensajeRepetido, versionIdentificacion } from "@/lib/identificacion-auto";
+import { type AutoRepetido, estaIdentificado, mensajeRepetido, mensajeYaEstaba, versionIdentificacion } from "@/lib/identificacion-auto";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { urlBase } from "@/lib/url-base";
 
@@ -17,17 +17,27 @@ export async function entregarDesdeApp(viajeId: string, d: DatosEntrega): Promis
   await exigirAppAccion();
   if (!z.guid().safeParse(viajeId).success) return { ok: false, error: "No se encontró el viaje." };
   const supabase = await crearClienteServidor();
-  // Patente o chasis de los autos que no tenían: con identificar_auto (la misma de la ficha del
-  // auto). La versión "|" hace que la base no pise algo cargado mientras tanto.
+  // Patente o chasis de los autos que no tenían, con identificar_auto (la misma de la ficha). Se
+  // lee lo que tiene ahora: si ya está identificado (lo cargaron mientras tanto, o es un reintento
+  // después de un corte) no se escribe nada y se sigue con la constancia; si no, se manda la
+  // versión real, así la base no pisa algo cargado en el medio.
   const identificar: Identificar = async (id) => {
-    const { data: item } = await supabase.from("items_viaje").select("vehiculo_id").eq("id", id.item).eq("viaje_id", viajeId).maybeSingle();
+    const { data: item } = await supabase
+      .from("items_viaje")
+      .select("vehiculo_id, vehiculos(dominio, vin)")
+      .eq("id", id.item)
+      .eq("viaje_id", viajeId)
+      .maybeSingle();
     if (!item?.vehiculo_id) return { error: "Este auto no tiene ficha: no se le puede cargar la patente." };
+    const v = (Array.isArray(item.vehiculos) ? item.vehiculos[0] : item.vehiculos) as { dominio: string | null; vin: string | null } | null;
+    const actual = { dominio: v?.dominio ?? null, chasis: v?.vin ?? null };
+    if (estaIdentificado(actual)) return { aviso: mensajeYaEstaba(actual, id) };
     const { data, error } = await supabase.rpc("identificar_auto", {
       p_vehiculo_id: item.vehiculo_id,
       p_dominio: id.dominio,
       p_chasis: id.chasis,
       p_motivo: null,
-      p_version: versionIdentificacion(null, null),
+      p_version: versionIdentificacion(actual.dominio, actual.chasis),
     });
     if (error) return { error: mensajeDeBase(error) };
     const repetido = (data as { repetidos?: AutoRepetido[] } | null)?.repetidos?.[0];

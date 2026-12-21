@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import type { DatosEntrega, ResultadoEntrega } from "@/components/entrega/FormularioEntrega";
 import { type Identificar, registrarEntrega } from "@/lib/entregas-servidor";
 import { mensajeDeBase } from "@/lib/errores";
@@ -13,6 +14,14 @@ import { subirFotoAuto } from "@/lib/supabase/servicio";
 type Resultado = { ok: true } | { ok: false; error: string };
 type Anonimo = ReturnType<typeof crearClienteAnonimo>;
 
+// Lo que manda el navegador del chofer: ids de ítems y patente o chasis por ítem (el largo y el
+// formato los revisa limpiarIdentificaciones, y después la base).
+const textoCorto = (max: number) => z.string().max(max).optional().default("");
+const esquemaIdentificacion = z.object({ dominio: textoCorto(40), chasis: textoCorto(60) });
+const esquemaIdentificaciones = z.record(z.guid(), esquemaIdentificacion).optional();
+const esquemaItems = z.array(z.guid()).max(50);
+const MENSAJE_DATOS = "Revisá los autos elegidos, la patente y el N.º de chasis.";
+
 /**
  * El chofer completa la patente o el chasis de un auto de su viaje. La base valida el link, solo
  * completa lo vacío (no pisa lo que cargó la oficina) y dice si se repite, sin decir de quién.
@@ -22,13 +31,20 @@ function identificarConLink(supabase: Anonimo, token: string): Identificar {
     const { data, error } = await supabase.rpc("identificar_auto_link", { p_token: token, p_item_id: id.item, p_dominio: id.dominio, p_chasis: id.chasis });
     if (error) return { error: mensajeDeBase(error) };
     const r = (data ?? {}) as { dominio: string | null; chasis: string | null; repetido?: boolean; ya_cargado?: boolean; ya_cargado_patente?: boolean; ya_cargado_chasis?: boolean };
-    return { aviso: r.ya_cargado ? mensajeYaCargado(r) : r.repetido ? REPETIDO_CHOFER : null };
+    // La base no compara (no dice si lo que mandó es igual): si lo que quedó coincide con lo que
+    // escribió el chofer (por ejemplo, un reintento), no hay nada que avisar.
+    const igual = Boolean((id.chasis && r.chasis === `…${id.chasis.slice(-6)}`) || (id.dominio && r.dominio === id.dominio));
+    return { aviso: r.ya_cargado && !igual ? mensajeYaCargado(r) : r.repetido ? REPETIDO_CHOFER : null };
   };
 }
 
 /** El chofer registra una entrega con su link (sin usuario): la base valida el token. */
 export async function entregarConLink(token: string, d: DatosEntrega): Promise<ResultadoEntrega> {
   if (!TOKEN_SECRETO.test(String(token))) return { ok: false, error: "El link de entrega no es válido." };
+  const items = esquemaItems.safeParse(d?.items);
+  const identificaciones = esquemaIdentificaciones.safeParse(d?.identificaciones ?? undefined);
+  if (!items.success || !identificaciones.success) return { ok: false, error: MENSAJE_DATOS };
+  d = { ...d, items: items.data, identificaciones: identificaciones.data };
   const desde = inicio();
   const supabase = crearClienteAnonimo();
   const u = limpiarUbicacion(d.ubicacion);
@@ -99,9 +115,12 @@ export async function retirarConLink(
   identificacion?: { dominio: string; chasis: string },
 ): Promise<Resultado & { conUbicacion?: boolean; aviso?: string | null }> {
   if (!TOKEN_SECRETO.test(String(token))) return { ok: false, error: "El link del viaje no es válido." };
+  const idItem = z.guid().safeParse(item);
+  const escrito = esquemaIdentificacion.optional().safeParse(identificacion ?? undefined);
+  if (!idItem.success || !escrito.success) return { ok: false, error: MENSAJE_DATOS };
   const u = limpiarUbicacion(ubicacion);
   const supabase = crearClienteAnonimo();
-  const ids = limpiarIdentificaciones(identificacion ? { [String(item)]: identificacion } : null, [String(item)]);
+  const ids = limpiarIdentificaciones(escrito.data ? { [idItem.data]: escrito.data } : null, [idItem.data]);
   if (!ids.ok) return { ok: false, error: ids.error };
   let aviso: string | null = null;
   for (const id of ids.lista) {
@@ -111,7 +130,7 @@ export async function retirarConLink(
   }
   const { data, error } = await supabase.rpc("retirar_con_link", {
     p_token: token,
-    p_item: String(item),
+    p_item: idItem.data,
     p_lat: u?.lat ?? null,
     p_lng: u?.lng ?? null,
     p_precision: u?.precision ?? null,
