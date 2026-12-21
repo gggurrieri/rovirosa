@@ -13,9 +13,37 @@ import { descartarPedido, rutaHacia } from "@/lib/asistente-pedidos";
 import { buscarAutosCargados, crearViaje, type EstadoFormulario } from "../actions";
 import { CampoPlata } from "@/components/CampoPlata";
 import { CamposIdentificacion } from "@/components/CamposIdentificacion";
-import { type AutoCargado, buscarAutoCargado, mensajeAutoCargado, nombreAuto, normalizarIdentificacion } from "@/lib/identificacion-auto";
+import {
+  type AutoCargado,
+  buscarAutoCargado,
+  estaIdentificado,
+  mensajeAutoCargado,
+  nombreAuto,
+  normalizarIdentificacion,
+} from "@/lib/identificacion-auto";
 
-export type AutoUI = AutoBorrador & { key: number; busqueda: string; modoNuevo: boolean; precioEditado: boolean };
+/** completarDespues: «Lo completo después» (solo para cargar; no se guarda). */
+export type AutoUI = AutoBorrador & { key: number; busqueda: string; modoNuevo: boolean; precioEditado: boolean; completarDespues: boolean };
+
+/** Lo que va a armarViaje / armarCambios. ya_identificado sale del auto ya cargado (en el servidor, de la base). */
+export function autoABorrador(a: AutoUI, vehiculos: readonly Vehiculo[]): AutoBorrador {
+  const v = a.vehiculo_id ? vehiculos.find((x) => x.id === a.vehiculo_id) : undefined;
+  return {
+    cliente_id: a.cliente_id,
+    cliente_nuevo: a.cliente_nuevo,
+    vehiculo_id: a.vehiculo_id,
+    marca: a.marca,
+    modelo: a.modelo,
+    precio: a.precio,
+    entrega: a.entrega,
+    fecha_deseada: a.fecha_deseada,
+    flexibilidad: a.flexibilidad,
+    dominio: a.dominio,
+    chasis: a.chasis,
+    identificar_despues: a.completarDespues,
+    ya_identificado: v ? estaIdentificado({ dominio: v.dominio, chasis: v.vin }) : false,
+  };
+}
 
 const estadoInicial: EstadoFormulario = { error: null };
 const RUTAS_FRECUENTES = 4;
@@ -42,6 +70,7 @@ export const autoVacio = (precio: string): AutoUI => ({
   busqueda: "",
   modoNuevo: false,
   precioEditado: false,
+  completarDespues: false,
 });
 
 /** El origen más usado en las tarifas de la empresa ("Buenos Aires"): de ahí salen casi todos los viajes. */
@@ -118,19 +147,7 @@ export function FormularioViaje({
     capacidad: unidad?.capacidad_autos ?? null,
     chofer_id: choferId,
     notas,
-    autos: autos.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad, dominio, chasis }) => ({
-      cliente_id,
-      cliente_nuevo,
-      vehiculo_id,
-      marca,
-      modelo,
-      precio,
-      entrega,
-      fecha_deseada,
-      flexibilidad,
-      dominio,
-      chasis,
-    })),
+    autos: autos.map((a) => autoABorrador(a, vehiculos)),
   };
   const armado = armarViaje(borrador);
   const avisos = unidadId
@@ -346,6 +363,9 @@ export function FormularioViaje({
             armado.ok ? (
               <span className="font-semibold tabular-nums">
                 {autos.length} {autos.length === 1 ? "auto" : "autos"} · {formatearPlata(armado.total, moneda)}
+                {armado.sinIdentificar > 0 && (
+                  <span className="text-advertencia-fuerte"> · {armado.sinIdentificar} sin patente ni chasis</span>
+                )}
               </span>
             ) : (
               <span className="text-tinta-3">Falta: {armado.error}</span>
@@ -409,7 +429,8 @@ export function TarjetaAuto({
   const avisoNumero = delMismoNumero && !parecidos.some((c) => c.id === delMismoNumero.id) ? delMismoNumero : undefined;
 
   const elegirCliente = (id: string) =>
-    onCambiar({ cliente_id: id, cliente_nuevo: null, modoNuevo: false, busqueda: "", vehiculo_id: null });
+    onCambiar({ cliente_id: id, cliente_nuevo: null, modoNuevo: false, busqueda: "", vehiculo_id: null, completarDespues: false });
+  const despues = { marcado: auto.completarDespues, onCambiar: (completarDespues: boolean) => onCambiar({ completarDespues }) };
 
   // Auto ya cargado con la misma patente o chasis: se consulta al salir del campo. Lo encontrado
   // se compara siempre con lo escrito ahora (si se corrige la patente, el aviso desaparece).
@@ -427,7 +448,7 @@ export function TarjetaAuto({
   const porChasis = cargado !== null && !(cargado.dominio !== null && cargado.dominio === normalizarIdentificacion(auto.dominio));
   const usarAuto = (id: string) => {
     setCargados([]);
-    onCambiar({ vehiculo_id: id, dominio: "", chasis: "" });
+    onCambiar({ vehiculo_id: id, dominio: "", chasis: "", completarDespues: false });
   };
 
   return (
@@ -525,7 +546,7 @@ export function TarjetaAuto({
                   key={v.id}
                   type="button"
                   aria-pressed={auto.vehiculo_id === v.id}
-                  onClick={() => onCambiar({ vehiculo_id: auto.vehiculo_id === v.id ? null : v.id, dominio: "", chasis: "" })}
+                  onClick={() => onCambiar({ vehiculo_id: auto.vehiculo_id === v.id ? null : v.id, dominio: "", chasis: "", completarDespues: false })}
                   className={`rounded-full border px-3 py-2 text-sm font-medium ${auto.vehiculo_id === v.id ? "border-primario bg-primario-suave text-primario-fuerte" : "border-borde-campo text-tinta-2"}`}
                 >
                   {nombreAuto(v)}
@@ -542,6 +563,7 @@ export function TarjetaAuto({
               onCambiar={onCambiar}
               patenteFija={vehiculo.dominio}
               chasisFijo={vehiculo.vin}
+              despues={despues}
             />
           ) : (
             <>
@@ -549,7 +571,7 @@ export function TarjetaAuto({
                 <input aria-label={`Marca del auto ${numero}`} placeholder="Marca" value={auto.marca} onChange={(e) => onCambiar({ marca: e.target.value })} className={campo} />
                 <input aria-label={`Modelo del auto ${numero}`} placeholder="Modelo" value={auto.modelo} onChange={(e) => onCambiar({ modelo: e.target.value })} className={campo} />
               </div>
-              <CamposIdentificacion numero={numero} dominio={auto.dominio ?? ""} chasis={auto.chasis ?? ""} onCambiar={onCambiar} onSalir={buscarCargado} />
+              <CamposIdentificacion numero={numero} dominio={auto.dominio ?? ""} chasis={auto.chasis ?? ""} onCambiar={onCambiar} onSalir={buscarCargado} despues={despues} />
               {cargado && (
                 <div role="status" className="flex flex-col gap-2 rounded-lg bg-advertencia-suave px-3 py-2 text-sm text-advertencia-fuerte">
                   <p>{mensajeAutoCargado(cargado, auto.cliente_id ?? undefined, porChasis)}</p>

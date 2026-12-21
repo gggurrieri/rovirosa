@@ -6,6 +6,9 @@ import {
   MENSAJE_CHASIS,
   MENSAJE_PATENTE,
   avisoPatente,
+  bloqueoSinIdentificar,
+  mensajeYaEstaba,
+  limpiarIdentificaciones,
   buscarAutoCargado,
   cambiosIdentificacion,
   versionIdentificacion,
@@ -19,6 +22,18 @@ import {
   textoIdentificacion,
   textoIdentificacionConstancia,
   validarIdentificacion,
+  AVISO_CHASIS,
+  AYUDA_PATENTE,
+  agruparChasis,
+  avisoAlEntregar,
+  avisoQuedaronSinIdentificar,
+  avisoChasis,
+  esChasisEnmascarado,
+  estaIdentificado,
+  mensajeFaltaIdentificacion,
+  mensajeYaCargado,
+  pendienteDeIdentificar,
+  textoSinIdentificar,
 } from "./identificacion-auto";
 
 describe("normalizarIdentificacion", () => {
@@ -205,5 +220,137 @@ describe("cambiosIdentificacion (corregir desde el detalle del viaje)", () => {
     expect(versionIdentificacion("AB123CD", null)).toBe("AB123CD|");
     expect(versionIdentificacion(null, "XYZ9")).toBe("|XYZ9");
     expect(versionIdentificacion(null, null)).toBe("|");
+  });
+});
+
+describe("estaIdentificado", () => {
+  it("alcanza con la patente o con el chasis", () => {
+    expect(estaIdentificado({ dominio: "AB123CD", chasis: null })).toBe(true);
+    expect(estaIdentificado({ dominio: null, chasis: "8AJBA3CD5K1234567" })).toBe(true);
+    expect(estaIdentificado({ dominio: "AB123CD", chasis: "X" })).toBe(true);
+  });
+  it("sin ninguno de los dos (o vacíos) no está identificado", () => {
+    expect(estaIdentificado({ dominio: null, chasis: null })).toBe(false);
+    expect(estaIdentificado({ dominio: "", chasis: "" })).toBe(false);
+    expect(estaIdentificado({})).toBe(false);
+  });
+});
+
+describe("pendienteDeIdentificar (la misma regla que autos_sin_identificar)", () => {
+  const sinDatos = { dominio: null, chasis: null, cancelado: false, fecha_entrega: null };
+  it("sin datos, sin entregar y en un viaje activo: pendiente", () => {
+    for (const estado of ["programado", "reprogramado", "en_retiro", "en_viaje"]) expect(pendienteDeIdentificar(sinDatos, estado)).toBe(true);
+  });
+  it("los ya entregados, los cancelados y los de viajes terminados o cancelados no cuentan", () => {
+    expect(pendienteDeIdentificar({ ...sinDatos, fecha_entrega: "2026-11-21" }, "en_viaje")).toBe(false);
+    expect(pendienteDeIdentificar({ ...sinDatos, cancelado: true }, "programado")).toBe(false);
+    for (const estado of ["entregado", "cerrado", "cancelado"]) expect(pendienteDeIdentificar(sinDatos, estado)).toBe(false);
+  });
+  it("con patente o chasis no está pendiente", () => {
+    expect(pendienteDeIdentificar({ ...sinDatos, dominio: "AB123CD" }, "programado")).toBe(false);
+    expect(pendienteDeIdentificar({ ...sinDatos, chasis: "123" }, "programado")).toBe(false);
+  });
+});
+
+describe("textos de la entrega 1b", () => {
+  it("la ayuda pide el chasis a los 0 km (ya no dice «dejala vacía»)", () => {
+    expect(AYUDA_PATENTE).toBe("Sin patente (0 km): cargá el N.º de chasis.");
+  });
+  it("singular y plural de los pendientes", () => {
+    expect(textoSinIdentificar(1)).toBe("1 auto sin patente ni chasis");
+    expect(textoSinIdentificar(3)).toBe("3 autos sin patente ni chasis");
+  });
+  it("aviso después de guardar y antes de entregar, en singular y plural", () => {
+    expect(avisoQuedaronSinIdentificar(1)).toBe("1 auto quedó sin patente ni chasis: cargalo antes de entregarlo.");
+    expect(avisoQuedaronSinIdentificar(2)).toBe("2 autos quedaron sin patente ni chasis: cargalos antes de entregarlos.");
+    expect(avisoAlEntregar(2)).toBe("2 autos sin patente ni chasis: te lo vamos a pedir al entregar.");
+  });
+  it("error del formulario con el número de auto", () => {
+    expect(mensajeFaltaIdentificacion(2)).toBe("Auto 2: cargá la patente o el N.º de chasis, o marcá «Lo completo después».");
+  });
+  it("ningún texto dice «VIN»", () => {
+    for (const t of [AYUDA_PATENTE, AVISO_CHASIS, mensajeFaltaIdentificacion(1)]) expect(t).not.toMatch(/VIN/i);
+  });
+});
+
+describe("avisoChasis", () => {
+  it("avisa (sin bloquear) si no tiene 17", () => {
+    expect(avisoChasis("ABC12345678")).toBe(AVISO_CHASIS);
+    expect(avisoChasis("8AJ-BA3CD5-K12345678")).toBe(AVISO_CHASIS);
+  });
+  it("con 17 (contando sin guiones ni espacios) o vacío, nada", () => {
+    expect(avisoChasis("8AJ BA3CD5 K1234567")).toBeNull();
+    expect(avisoChasis("")).toBeNull();
+    expect(avisoChasis(null)).toBeNull();
+  });
+});
+
+describe("agruparChasis", () => {
+  it("17 caracteres en grupos de 3, 6 y 8", () => {
+    expect(agruparChasis("8AJBA3CD5K1234567")).toBe("8AJ BA3CD5 K1234567");
+  });
+  it("otro largo o enmascarado, tal cual", () => {
+    expect(agruparChasis("ABC123")).toBe("ABC123");
+    expect(agruparChasis("…234567")).toBe("…234567");
+    expect(esChasisEnmascarado("…234567")).toBe(true);
+    expect(esChasisEnmascarado("8AJBA3CD5K1234567")).toBe(false);
+    expect(esChasisEnmascarado(null)).toBe(false);
+  });
+});
+
+describe("mensajeYaCargado", () => {
+  it("chasis: el enmascarado que quedó", () => {
+    expect(mensajeYaCargado({ dominio: null, chasis: "…234567", ya_cargado_chasis: true })).toBe(
+      "La oficina ya había cargado el N.º de chasis …234567. Quedó ese.",
+    );
+  });
+  it("patente: con formato", () => {
+    expect(mensajeYaCargado({ dominio: "AB123CD", chasis: null, ya_cargado_patente: true })).toBe(
+      "La oficina ya había cargado la patente AB 123 CD. Quedó esa.",
+    );
+  });
+});
+
+describe("limpiarIdentificaciones (entrega con firma)", () => {
+  it("sin nada, no carga nada", () => {
+    expect(limpiarIdentificaciones(undefined, ["a"])).toEqual({ ok: true, lista: [] });
+    expect(limpiarIdentificaciones({}, ["a"])).toEqual({ ok: true, lista: [] });
+  });
+  it("normaliza y deja solo los autos elegidos y con algo escrito", () => {
+    const r = limpiarIdentificaciones(
+      { a: { dominio: "ab 123 cd", chasis: "" }, b: { dominio: "", chasis: "" }, c: { chasis: "8ajba3cd5k1234567" }, otro: { dominio: "AA111AA" } },
+      ["a", "b", "c"],
+    );
+    expect(r).toEqual({ ok: true, lista: [{ item: "a", dominio: "AB123CD", chasis: null }, { item: "c", dominio: null, chasis: "8AJBA3CD5K1234567" }] });
+  });
+  it("rechaza una patente mal escrita con el mensaje de siempre", () => {
+    expect(limpiarIdentificaciones({ a: { dominio: "AB1" } }, ["a"])).toEqual({ ok: false, error: MENSAJE_PATENTE });
+  });
+  it("rechaza cualquier cosa que no sea un objeto", () => {
+    expect(limpiarIdentificaciones("AB123CD", ["a"]).ok).toBe(false);
+    expect(limpiarIdentificaciones([], ["a"]).ok).toBe(false);
+  });
+});
+
+describe("bloqueoSinIdentificar", () => {
+  it("nombra el auto", () => {
+    expect(bloqueoSinIdentificar("Porsche 911")).toBe("Falta el N.º de chasis de Porsche 911. Cargalo arriba o destildalo para entregar los otros.");
+    expect(bloqueoSinIdentificar(null)).toContain("de un auto.");
+  });
+});
+
+describe("mensajeYaEstaba (entrega desde la app)", () => {
+  it("reintento con el mismo dato: no avisa", () => {
+    expect(mensajeYaEstaba({ dominio: null, chasis: "WP0ZZZ99ZTS392124" }, { dominio: null, chasis: "WP0ZZZ99ZTS392124" })).toBeNull();
+  });
+  it("lo cargaron mientras tanto con otro valor: avisa qué quedó", () => {
+    expect(mensajeYaEstaba({ dominio: null, chasis: "WP0ZZZ99ZTS999999" }, { dominio: null, chasis: "WP0ZZZ99ZTS392124" })).toBe(
+      "Este auto ya tenía el N.º de chasis WP0ZZZ99ZTS999999. Quedó así; si está mal, corregilo desde el viaje.",
+    );
+  });
+  it("tenía patente y se escribió el chasis: no lo completa y lo dice", () => {
+    expect(mensajeYaEstaba({ dominio: "AB123CD", chasis: null }, { dominio: null, chasis: "X1" })).toBe(
+      "Este auto ya tenía la patente AB 123 CD. Quedó así; si está mal, corregilo desde el viaje.",
+    );
   });
 });

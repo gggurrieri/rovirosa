@@ -1,12 +1,18 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { CamposIdentificacion } from "@/components/CamposIdentificacion";
-import { Boton, ErrorFormulario, estiloCampo } from "@/components/ui";
+import { Aviso, Boton, ErrorFormulario, estiloCampo } from "@/components/ui";
 import { mensajeRepetido, textoIdentificacion } from "@/lib/identificacion-auto";
 import { type EstadoIdentificar, identificarAuto } from "../actions";
 
 const inicial: EstadoIdentificar = { error: null };
+
+/** Abrir el formulario de un auto desde otra parte de la pantalla (por ejemplo, «Otras opciones»). */
+export const EVENTO_CARGAR = "trakroad:cargar-identificacion";
+export function pedirCargarIdentificacion(vehiculoId: string) {
+  window.dispatchEvent(new CustomEvent(EVENTO_CARGAR, { detail: vehiculoId }));
+}
 
 /**
  * Patente y N.º de chasis de un auto, en el detalle del viaje (en cualquier estado). Un toque abre
@@ -15,6 +21,7 @@ const inicial: EstadoIdentificar = { error: null };
  * base lo rechaza. Si el auto ya tiene una constancia firmada, cambiar o borrar un dato que estaba
  * pide motivo (aparece el campo cuando la base lo pide).
  * Si otro auto de la empresa ya tiene esa patente o chasis, avisa sin bloquear.
+ * Pendiente (sin datos y todavía sin entregar): en vez del enlace discreto, un aviso con «Cargar ahora».
  */
 export function IdentificarAuto({
   viajeId,
@@ -22,12 +29,17 @@ export function IdentificarAuto({
   nombre,
   dominio,
   chasis,
+  pendiente = false,
+  textoPendiente = "Falta patente o chasis",
 }: {
   viajeId: string;
   vehiculoId: string;
   nombre: string;
   dominio: string | null;
   chasis: string | null;
+  /** Sin patente ni chasis y sin entregar: se ve el aviso (sin eso no se puede entregar). */
+  pendiente?: boolean;
+  textoPendiente?: string;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [valores, setValores] = useState({ dominio: dominio ?? "", chasis: chasis ?? "" });
@@ -45,9 +57,33 @@ export function IdentificarAuto({
     setAbierto(true);
   };
 
+  // «Cargar ahora» desde «Otras opciones»: abre este formulario (un toque) y lo trae a la vista.
+  useEffect(() => {
+    const alPedir = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== vehiculoId) return;
+      setValores({ dominio: dominio ?? "", chasis: chasis ?? "" });
+      setMotivo("");
+      setAbierto(true);
+    };
+    window.addEventListener(EVENTO_CARGAR, alPedir);
+    return () => window.removeEventListener(EVENTO_CARGAR, alPedir);
+  }, [vehiculoId, dominio, chasis]);
+
   return (
     <div className="mt-1 flex flex-col gap-2">
-      {!abierto && (
+      {!abierto && pendiente && !texto && (
+        <Aviso
+          tono="advertencia"
+          accion={
+            <Boton type="button" tamano="compacto" onClick={abrir} aria-label={`Cargar patente o chasis de ${nombre}`}>
+              Cargar ahora
+            </Boton>
+          }
+        >
+          {textoPendiente}
+        </Aviso>
+      )}
+      {!abierto && !(pendiente && !texto) && (
         <div className="flex flex-wrap items-center gap-x-3">
           {texto && <p className="text-sm font-medium break-all text-tinta-2">{texto}</p>}
           <button
@@ -74,7 +110,7 @@ export function IdentificarAuto({
             chasis={valores.chasis}
             onCambiar={(c) => setValores((v) => ({ ...v, ...c }))}
           />
-          <p className="text-xs text-tinta-3">Para borrar un dato mal cargado, dejá el campo vacío.</p>
+          {texto && <p className="text-xs text-tinta-3">Para borrar un dato mal cargado, dejá el campo vacío.</p>}
           {(estado.pideMotivo || motivo !== "") && (
             <label className="flex flex-col gap-1">
               <span className="text-sm text-tinta-2">Motivo del cambio</span>

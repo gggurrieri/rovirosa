@@ -24,11 +24,14 @@ const c = require("./comun.cjs");
   await page.click("button:has-text('Juan Pérez')");
   await page.fill("input[aria-label='Marca del auto 1']", "Ford");
   await page.fill("input[aria-label='Modelo del auto 1']", "Mustang");
+  await page.fill("input[aria-label='Patente del auto 1']", "AC 100 AA"); // patente o chasis: obligatorio (entrega 1b)
   c.ok((await page.inputValue("input[aria-label='Precio del auto 1']")) === "950.000", "Precio de la tarifa: 950.000");
   await page.click("text=+ Agregar otro auto");
   await page.fill("input[aria-label='Cliente del auto 2']", "ruiz");
   await page.click("button:has-text('Colección Ruiz')");
   await page.click(`button:has-text('${autoRuiz}')`);
+  // El auto de Ruiz no tiene patente ni chasis: se carga después (se prueba en 58-identificacion)
+  if (await page.getByLabel("Lo completo después").count()) await page.getByLabel("Lo completo después").check();
   c.ok(await c.sinScrollHorizontal(page), "Nuevo viaje sin scroll horizontal a 375 px");
   const resumen = await page.locator("[data-barra-acciones]").innerText();
   c.ok(resumen.includes("2 autos") && resumen.includes("$ 1.900.000") && resumen.includes("Guardar viaje"), `Resumen junto a Guardar: "${resumen.replace(/\s+/g, " ")}"`);
@@ -101,6 +104,7 @@ const c = require("./comun.cjs");
   await page.fill("input[aria-label='WhatsApp del cliente nuevo (auto 1)']", "11 5555-0000");
   await page.fill("input[aria-label='Marca del auto 1']", "BMW");
   await page.fill("input[aria-label='Modelo del auto 1']", "M3");
+  await page.fill("input[aria-label='N.º de chasis del auto 1']", "WBS8M9C50J5K12345");
   await page.fill("input[aria-label='Precio del auto 1']", "500000");
   c.ok(await page.locator("button:has-text('Camioneta está completo')").isDisabled(), "Camioneta: no deja agregar un segundo auto");
   await guardar();

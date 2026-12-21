@@ -53,7 +53,7 @@ end $$;
 
 do $$ declare n bigint; begin
   perform public.crear_viaje('44444444-0000-4000-8000-000000000001', public.hoy_ar() + 5, null, 'Buenos Aires', 'Rosario', null, 'ARS', (select mosquito1 from r), null, null,
-    (select jsonb_agg(jsonb_build_object('cliente_id', (select juan from r), 'vehiculo', jsonb_build_object('marca', 'M' || g, 'modelo', 'X'), 'precio_centavos', 1)) from generate_series(1, 3) g));
+    (select jsonb_agg(jsonb_build_object('cliente_id', (select juan from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'M' || g, 'modelo', 'X'), 'precio_centavos', 1)) from generate_series(1, 3) g));
   select numero into n from public.viajes where id = '44444444-0000-4000-8000-000000000001';
   perform pg_temp.espera_error(format($q$select public.guardar_unidad(%L, 'Mosquito 1', 'aa000aa', 'mosquito', 2, null, true)$q$, (select mosquito1 from r)),
     format('El viaje #%s lleva 3 autos: la capacidad no puede ser menor', n), '2');

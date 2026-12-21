@@ -19,6 +19,7 @@ const c = require("./comun.cjs");
   await page.click("button:has-text('Juan Pérez')");
   await page.fill("input[aria-label='Marca del auto 1']", "Audi");
   await page.fill("input[aria-label='Modelo del auto 1']", "A4");
+  await page.fill("input[aria-label='Patente del auto 1']", "AE261AA");
   await page.click("text=+ Fecha que pidió el cliente (opcional)");
   await page.fill("input[aria-label='Fecha que pidió el cliente, auto 1']", c.dias(5));
   await page.click("[aria-label='Margen de la fecha, auto 1'] >> text=±2 días");

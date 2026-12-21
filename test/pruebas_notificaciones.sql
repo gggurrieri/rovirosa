@@ -45,7 +45,7 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 select public.crear_viaje('77770000-0000-4000-8000-000000000001', public.hoy_ar() + 1, null, 'Buenos Aires', 'Rosario', null, 'ARS',
   (select id from public.unidades where nombre = 'Mosquito 1'), null, null,
   (select jsonb_agg(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'),
-     'vehiculo', jsonb_build_object('marca', 'N' || n, 'modelo', 'Prueba'), 'precio_centavos', 100000)) from generate_series(1, 2) n));
+     'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'N' || n, 'modelo', 'Prueba'), 'precio_centavos', 100000)) from generate_series(1, 2) n));
 
 -- 1. Suscribirse: solo servicios de push conocidos; anon no puede
 do $$ begin

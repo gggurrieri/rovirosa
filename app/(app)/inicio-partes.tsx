@@ -5,6 +5,7 @@ import { Montos } from "@/components/Montos";
 import { type Alerta, formatearDesvio } from "@/lib/combustible";
 import type { obtenerResultados } from "@/lib/datos-hoy";
 import { esMesFuturo, type Mes, mesAnterior, mesATexto, mesSiguiente, nombreMes } from "@/lib/hoy";
+import { textoSinIdentificar } from "@/lib/identificacion-auto";
 import { type Aviso as AvisoMantenimiento, cuandoToca } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
 import { NOMBRE_ESTADO, type EstadoViaje } from "@/lib/viajes";
@@ -81,7 +82,7 @@ export function AlertasCombustible({ alertas }: { alertas: Alerta[] }) {
   return (
     <section aria-label="Avisos de combustible" className="order-4 flex flex-col gap-2 lg:order-none">
       <TituloSeccion titulo="Combustible de más" tono="peligro" />
-      <ul className="divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta">
+      <ul className="divide-y divide-borde rounded-tarjeta bg-superficie shadow-tarjeta">
         {alertas.map((a) => (
           <li key={a.clave}>
             <Link href={`/viajes/${a.viajes[0].id}`} className="block p-4 active:bg-fondo">
@@ -106,7 +107,7 @@ export function AvisosMantenimiento({ avisos }: { avisos: AvisoMantenimiento[] }
   return (
     <section aria-label="Avisos de mantenimiento" className="order-4 flex flex-col gap-2 lg:order-none">
       <TituloSeccion titulo="Mantenimiento" tono={vencidos > 0 ? "peligro" : "advertencia"} />
-      <ul className="divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta">
+      <ul className="divide-y divide-borde rounded-tarjeta bg-superficie shadow-tarjeta">
         {avisos.slice(0, 4).map((a) => (
           <li key={a.control_id}>
             <Link href={`/mantenimiento/${a.unidad_id}`} className="block p-4 active:bg-fondo">
@@ -123,6 +124,21 @@ export function AvisosMantenimiento({ avisos }: { avisos: AvisoMantenimiento[] }
           Ver los {avisos.length} avisos →
         </Link>
       )}
+    </section>
+  );
+}
+
+/** Autos sin patente ni chasis por entregar: una sola fila que lleva a la lista de Viajes filtrada. */
+export function AvisoIdentificacion({ total }: { total: number }) {
+  if (total === 0) return null;
+  return (
+    <section aria-label="Autos sin patente ni chasis" className="order-5 flex flex-col gap-2 lg:order-none">
+      <TituloSeccion titulo="Patente o chasis" tono="advertencia" />
+      <Link href="/viajes?falta=identificacion" className="block rounded-tarjeta bg-superficie p-4 shadow-tarjeta active:bg-fondo">
+        <p className="text-lg font-semibold">{textoSinIdentificar(total)}</p>
+        <p className="text-base text-tinta-2">Sin eso no se puede entregar.</p>
+        <p className="mt-1 text-base font-medium text-primario">Ver cuáles →</p>
+      </Link>
     </section>
   );
 }

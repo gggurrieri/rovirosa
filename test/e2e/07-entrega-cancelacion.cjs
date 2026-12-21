@@ -7,7 +7,7 @@ const JUAN = "(select id from public.clientes where nombre like 'Juan Pérez%')"
 const viaje = (id, autos, salida) =>
   `select public.crear_viaje('${id}', '${salida}', null, 'Buenos Aires', 'Rosario', null, 'ARS',
      (select id from public.unidades where nombre = 'Mosquito 1'), null, null,
-     (select jsonb_agg(jsonb_build_object('cliente_id', ${JUAN}, 'vehiculo', jsonb_build_object('marca', 'A' || n, 'modelo', 'Test'), 'precio_centavos', 100000000))
+     (select jsonb_agg(jsonb_build_object('cliente_id', ${JUAN}, 'vehiculo', jsonb_build_object('marca', 'A' || n, 'modelo', 'Test', 'chasis', left(md5('${id}' || n), 17)), 'precio_centavos', 100000000))
       from generate_series(1, ${autos}) n));`;
 const auto = (v, n) => `(select i.id from public.items_viaje i join public.vehiculos x on x.id = i.vehiculo_id where i.viaje_id = '${v}' and x.marca = 'A${n}')`;
 const pagar = (pago, monto, v, n) =>

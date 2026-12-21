@@ -27,6 +27,18 @@ insert into public.items_viaje (id, empresa_id, viaje_id, cliente_id, precio_cen
 select ('cccccccc-0000-4000-8000-00000000001' || n)::uuid, '00000000-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000001',
        (select id from public.clientes where nombre like 'Concesionaria Norte%'), 50000000, 'Concesionaria Norte, Av. Colón 1234'
 from generate_series(1, 2) n;
+-- Entrega 1b: para entregar, cada auto necesita patente o chasis. Los dos autos de Norte con su
+-- ficha y chasis; los del viaje #12 (seed, sin datos), con chasis. Lo que pasa sin identificar se
+-- prueba en pruebas_identificacion_obligatoria.sql.
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo, vin)
+select ('cccccccc-0000-4000-8000-00000000002' || n)::uuid, '00000000-0000-4000-8000-000000000001',
+       (select id from public.clientes where nombre like 'Concesionaria Norte%'), 'Toyota', 'Hilux ' || n, 'CHASISNORTE' || n
+from generate_series(1, 2) n;
+update public.items_viaje set vehiculo_id = ('cccccccc-0000-4000-8000-00000000002' || right(id::text, 1))::uuid
+where viaje_id = 'cccccccc-0000-4000-8000-000000000001';
+update public.vehiculos set vin = upper(left(md5(id::text), 12))
+where id in (select i.vehiculo_id from public.items_viaje i join public.viajes v on v.id = i.viaje_id where v.numero = 12)
+  and dominio is null and vin is null;
 
 create temp table r as
 select (select id from public.viajes where numero = 12) as v12,

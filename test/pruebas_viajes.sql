@@ -56,8 +56,8 @@ do $$ declare res jsonb; begin
   res := public.crear_viaje('22222222-0000-4000-8000-000000000001', public.hoy_ar() + 2, null,
     'Buenos Aires', 'Córdoba', (select tarifa_cba from r), 'ARS', (select mosquito1 from r), (select chofer_a from r), null,
     jsonb_build_array(
-      jsonb_build_object('cliente_id', (select juan from r), 'vehiculo', jsonb_build_object('marca', 'Ford', 'modelo', 'Mustang'), 'precio_centavos', 95000000),
-      jsonb_build_object('cliente_id', (select ruiz from r), 'vehiculo_id', (select auto_ruiz from r), 'precio_centavos', 95000000)));
+      jsonb_build_object('cliente_id', (select juan from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Ford', 'modelo', 'Mustang'), 'precio_centavos', 95000000),
+      jsonb_build_object('cliente_id', (select ruiz from r), 'identificar_despues', true, 'vehiculo_id', (select auto_ruiz from r), 'precio_centavos', 95000000)));
   if (res ->> 'numero')::int <> 13 or res ->> 'duplicado' <> 'false' then raise exception 'FALLA 1: %', res; end if;
   if pg_temp.por_cobrar() <> 1060000000 then raise exception 'FALLA 1: por cobrar %', pg_temp.por_cobrar(); end if;
   if (select count(*) from public.v_items_saldo where viaje_numero = 13) <> 2 then raise exception 'FALLA 1: faltan autos'; end if;
@@ -77,8 +77,8 @@ do $$ declare n int; begin
   perform public.crear_viaje('22222222-0000-4000-8000-000000000002', public.hoy_ar(), null,
     'Rosario', 'Tandil', null, 'ARS', (select mosquito1 from r), null, null,
     jsonb_build_array(
-      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Ana Nueva', 'whatsapp', '+5491100000000'), 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 0),
-      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'ana nueva ', 'whatsapp', ''), 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M5'), 'precio_centavos', 50000000)));
+      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Ana Nueva', 'whatsapp', '+5491100000000'), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 0),
+      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'ana nueva ', 'whatsapp', ''), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M5'), 'precio_centavos', 50000000)));
   select count(*) into n from public.clientes where nombre = 'Ana Nueva';
   if n <> 1 then raise exception 'FALLA 3: se crearon % clientes "Ana Nueva"', n; end if;
   if (select count(distinct cliente_id) from public.items_viaje i join public.viajes v on v.id = i.viaje_id where v.numero = 14) <> 1 then
@@ -90,15 +90,15 @@ end $$;
 do $$ begin
   perform pg_temp.espera_error(format($q$select public.crear_viaje(gen_random_uuid(), public.hoy_ar(), null, 'A', 'B', null, 'ARS', %L, null, null,
     jsonb_build_array(
-      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'No debe existir'), 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1),
-      jsonb_build_object('cliente_id', %L, 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Z'), 'precio_centavos', 1)))$q$,
+      jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'No debe existir'), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1),
+      jsonb_build_object('cliente_id', %L, 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Z'), 'precio_centavos', 1)))$q$,
     (select camioneta from r), (select juan from r)), 'La unidad lleva hasta 1 autos', '4');
   if exists (select 1 from public.clientes where nombre = 'No debe existir') then raise exception 'FALLA 4: quedó un cliente a medias'; end if;
   perform pg_temp.espera_error(format($q$select public.crear_viaje(gen_random_uuid(), public.hoy_ar(), null, 'A', 'B', null, 'ARS', %L, null, null,
-    jsonb_build_array(jsonb_build_object('cliente_id', %L, 'vehiculo_id', %L, 'precio_centavos', 1)))$q$,
+    jsonb_build_array(jsonb_build_object('cliente_id', %L, 'identificar_despues', true, 'vehiculo_id', %L, 'precio_centavos', 1)))$q$,
     (select mosquito1 from r), (select juan from r), (select auto_ruiz from r)), 'El vehículo no es de ese cliente', '4b');
   perform pg_temp.espera_error(format($q$select public.crear_viaje(gen_random_uuid(), public.hoy_ar(), null, 'A', 'B', null, 'ARS', %L, null, null,
-    jsonb_build_array(jsonb_build_object('cliente_id', %L, 'vehiculo', jsonb_build_object('marca', ' ', 'modelo', 'Y'), 'precio_centavos', 1)))$q$,
+    jsonb_build_array(jsonb_build_object('cliente_id', %L, 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', ' ', 'modelo', 'Y'), 'precio_centavos', 1)))$q$,
     (select mosquito1 from r), (select juan from r)), 'Falta la marca o el modelo', '4c');
   raise notice 'OK 4: rechaza pasarse de la capacidad (sin dejar nada a medias), autos ajenos y autos sin marca';
 end $$;
@@ -111,6 +111,11 @@ do $$ declare v uuid := '22222222-0000-4000-8000-000000000001'; begin
   perform public.cambiar_estado_viaje(v, 'en_retiro', 'en_viaje');
   perform pg_temp.espera_error(format($q$select public.cambiar_estado_viaje(%L, 'en_viaje', 'entregado', public.hoy_ar() - 13)$q$, v),
     'La fecha de entrega no puede ser antes de la salida', '5a');
+  -- Entrega 1b: para entregar, cada auto necesita patente o chasis (sin firma también)
+  perform pg_temp.espera_error(format($q$select public.cambiar_estado_viaje(%L, 'en_viaje', 'entregado', public.hoy_ar() - 10)$q$, v),
+    'Cargá la patente o el N.º de chasis de', '5a-1b');
+  update public.vehiculos set vin = upper(left(md5(id::text), 12))
+  where id in (select vehiculo_id from public.items_viaje where viaje_id = v) and dominio is null and vin is null;
   perform public.cambiar_estado_viaje(v, 'en_viaje', 'entregado', public.hoy_ar() - 10);
   if pg_temp.vencido() <> 460000000 then raise exception 'FALLA 5: vencido %', pg_temp.vencido(); end if;
   raise notice 'OK 5: entregado hace 10 días → sus autos impagos aparecen vencidos ($ 4.600.000)';
@@ -144,7 +149,7 @@ declare
   propia uuid := 'dddddddd-0000-4000-8000-000000000002';
   cliente_propio uuid := 'cccccccc-0000-4000-8000-000000000002';
   item_ok jsonb := jsonb_build_array(jsonb_build_object('cliente_id', 'cccccccc-0000-4000-8000-000000000002',
-                     'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1));
+                     'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1));
 begin
   if (select count(*) from public.viajes) <> 0 then raise exception 'FALLA 9: ve viajes de Rovirosa'; end if;
   perform pg_temp.espera_error(format($q$select public.crear_viaje(gen_random_uuid(), public.hoy_ar(), null, 'A', 'B', null, 'ARS', %L, null, null, %L)$q$,
@@ -154,7 +159,7 @@ begin
   perform pg_temp.espera_error(format($q$select public.crear_viaje(gen_random_uuid(), public.hoy_ar(), null, 'A', 'B', %L, 'ARS', %L, null, null, %L)$q$,
     (select tarifa_cba from r), propia, item_ok), 'La tarifa no existe', '9c');
   perform pg_temp.espera_error(format($q$select public.crear_viaje(gen_random_uuid(), public.hoy_ar(), null, 'A', 'B', null, 'ARS', %L, null, null,
-    jsonb_build_array(jsonb_build_object('cliente_id', %L, 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1)))$q$,
+    jsonb_build_array(jsonb_build_object('cliente_id', %L, 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1)))$q$,
     propia, (select juan from r)), 'El cliente no existe', '9d');
   perform pg_temp.espera_error(format($q$select public.cambiar_estado_viaje(%L, 'entregado', 'cerrado')$q$, (select viaje1 from r)),
     'No se encontró el viaje', '9e');

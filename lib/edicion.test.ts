@@ -21,7 +21,7 @@ const con = (cambios: Partial<EdicionBorrador>, base: ViajeOriginal = original):
   ...capacidad,
   ...cambios,
 });
-const autoNuevo = { cliente_id: "cli", cliente_nuevo: null, vehiculo_id: null, marca: "Ferrari", modelo: "Roma", precio: "1.200.000" };
+const autoNuevo = { cliente_id: "cli", cliente_nuevo: null, vehiculo_id: null, marca: "Ferrari", modelo: "Roma", precio: "1.200.000", dominio: "AB123CD" };
 
 describe("camposEditables", () => {
   it("antes de salir se cambia todo; en camino, chofer y notas; después, solo notas", () => {
@@ -71,7 +71,7 @@ describe("armarCambios", () => {
     const r = armarCambios(original, con({ quitar: ["i2"], agregar: [autoNuevo] }));
     expect(r).toEqual({
       ok: true,
-      cambios: { quitar: ["i2"], agregar: [{ cliente_id: "cli", vehiculo: { marca: "Ferrari", modelo: "Roma" }, precio_centavos: 120000000 }] },
+      cambios: { quitar: ["i2"], agregar: [{ cliente_id: "cli", vehiculo: { marca: "Ferrari", modelo: "Roma", dominio: "AB123CD" }, precio_centavos: 120000000 }] },
       cantidad: 2,
       autosEnCero: 0,
     });
@@ -208,5 +208,17 @@ describe("armarCambios: fecha que pidió el cliente", () => {
     expect(r.ok && r.cambios.pedidos).toBeUndefined();
     const cancelado = { ...conFecha, estado: "cancelado" as const };
     expect(armarCambios(cancelado, con({ pedidos: { i2: { fecha_deseada: "2026-12-10", flexibilidad: 0 } } }, cancelado)).ok).toBe(false);
+  });
+});
+
+describe("armarCambios · agregar autos con patente o chasis (entrega 1b)", () => {
+  it("un auto agregado sin patente ni chasis pide los datos o «Lo completo después»", () => {
+    const sinDatos = { ...autoNuevo, dominio: "" };
+    expect(armarCambios(original, con({ agregar: [sinDatos] }))).toEqual({
+      ok: false,
+      error: `Auto ${original.autos.length + 1}: cargá la patente o el N.º de chasis, o marcá «Lo completo después».`,
+    });
+    const r = armarCambios(original, con({ agregar: [{ ...sinDatos, identificar_despues: true }] }));
+    expect(r.ok && r.cambios.agregar?.[0]).toMatchObject({ identificar_despues: true });
   });
 });

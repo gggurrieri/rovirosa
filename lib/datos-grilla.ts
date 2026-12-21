@@ -1,7 +1,8 @@
 // Consultas de la grilla de viajes. Filtra, ordena y suma la base (buscar_viajes, con RLS).
 
 import { aCentavos, fallo } from "./datos";
-import { aParametrosBusqueda, type FilaGrilla, type FiltrosViajes } from "./grilla";
+import { autosSinIdentificar } from "./datos-identificacion";
+import { aParametrosBusqueda, type FilaGrilla, filtrarSinIdentificar, type FiltrosViajes } from "./grilla";
 import { crearClienteServidor } from "./supabase/server";
 
 export type ResultadoGrilla = {
@@ -10,11 +11,25 @@ export type ResultadoGrilla = {
   filas: FilaGrilla[];
 };
 
+/**
+ * Viajes de la grilla. Cada fila trae cuántos autos le faltan patente o chasis (solo para quien
+ * puede editar; si no, 0). Con «Falta patente o chasis», la base trae todos y se filtra acá.
+ */
 export async function buscarViajes(filtros: FiltrosViajes, porPagina: number): Promise<ResultadoGrilla> {
   const supabase = await crearClienteServidor();
-  const { data, error } = await supabase.rpc("buscar_viajes", { p_filtros: aParametrosBusqueda(filtros, porPagina) });
+  const [{ data, error }, pendientes] = await Promise.all([
+    supabase.rpc("buscar_viajes", { p_filtros: aParametrosBusqueda(filtros, porPagina) }),
+    // Con el filtro hace falta sí o sí; sin el filtro es solo la marca de cada fila (si falla, sin marca).
+    filtros.falta ? autosSinIdentificar(200) : autosSinIdentificar(200).catch(() => null),
+  ]);
   if (error) fallo("los viajes", error);
+  const sinIdentificar = new Map((pendientes?.viajes ?? []).map((v) => [v.viaje_id, v.autos]));
+  const resultado = leerResultado(data, sinIdentificar);
+  return filtros.falta ? filtrarSinIdentificar(resultado.filas, sinIdentificar, filtros.pagina, porPagina) : resultado;
+}
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function leerResultado(data: any, sinIdentificar: Map<string, number>): ResultadoGrilla {
   const t = data?.totales ?? {};
   return {
     total: Number(data?.total ?? 0),
@@ -41,6 +56,7 @@ export async function buscarViajes(filtros: FiltrosViajes, porPagina: number): P
       saldo_ars: aCentavos(f.saldo_ars),
       facturado_usd: aCentavos(f.facturado_usd),
       saldo_usd: aCentavos(f.saldo_usd),
+      sin_identificar: sinIdentificar.get(String(f.id)) ?? 0,
     })),
   };
 }

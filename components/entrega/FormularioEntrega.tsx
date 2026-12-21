@@ -5,6 +5,8 @@ import { useState } from "react";
 import { BotonPDF } from "./BotonPDF";
 import { type AutoAEntregar, agruparPorCliente, validarEntrega } from "@/lib/constancias";
 import { faltantes, textoFaltan } from "@/lib/fotos";
+import { bloqueoSinIdentificar, estaIdentificado, limpiarIdentificaciones, normalizarIdentificacion } from "@/lib/identificacion-auto";
+import { CompletarIdentificacion, type IdentificacionEscrita } from "./CompletarIdentificacion";
 import { pedirUbicacion } from "@/lib/fotos-navegador";
 import { useColaFotosSiHay } from "./fotos/ColaFotos";
 import { FotosAuto } from "./fotos/FotosAuto";
@@ -19,8 +21,12 @@ export type DatosEntrega = {
   firma: string;
   /** Solo con el link del chofer: la ubicación del celular al confirmar (o null). */
   ubicacion?: unknown;
+  /** Patente o chasis escritos al entregar, por ítem (de los autos que no tenían ninguno). */
+  identificaciones?: Record<string, IdentificacionEscrita>;
 };
-export type ResultadoEntrega = { ok: true; numero: number; token: string; viajeEntregado: boolean } | { ok: false; error: string };
+export type ResultadoEntrega =
+  | { ok: true; numero: number; token: string; viajeEntregado: boolean; /** Repetido o ya cargado por la oficina (no bloquea). */ avisos?: string[] }
+  | { ok: false; error: string };
 
 /**
  * Entregar con firma: los autos van agrupados por cliente (una constancia por cliente).
@@ -46,7 +52,7 @@ export function FormularioEntrega({
     const conPendientes = agruparPorCliente(autos).filter((g) => g.autos.some((a) => !a.entregado));
     return conPendientes.length === 1 ? conPendientes[0].cliente_id : null;
   });
-  const [hechas, setHechas] = useState<{ numero: number; token: string; cliente: string; autos: number }[]>([]);
+  const [hechas, setHechas] = useState<{ numero: number; token: string; cliente: string; autos: number; avisos: string[] }[]>([]);
   const [entregados, setEntregados] = useState<Set<string>>(new Set());
   const grupos = agruparPorCliente(autos.map((a) => (entregados.has(a.item_id) ? { ...a, entregado: true } : a)));
   const pendientes = grupos.filter((g) => g.autos.some((a) => !a.entregado));
@@ -54,10 +60,15 @@ export function FormularioEntrega({
   return (
     <div className="flex flex-col gap-4">
       {hechas.map((h) => (
-        <div key={h.token} role="status" className="rounded-2xl bg-emerald-50 p-4 text-base text-emerald-900">
+        <div key={h.token} role="status" className="rounded-2xl bg-exito-suave p-4 text-base text-exito-fuerte">
           <p className="font-semibold">
             ✅ Entregado{h.autos > 1 ? `s ${h.autos} autos` : ""} a {h.cliente}. Constancia N° {h.numero}.
           </p>
+          {h.avisos.map((a) => (
+            <p key={a} className="mt-1 text-base text-tinta-2">
+              {a}
+            </p>
+          ))}
           {viajeId ? (
             <Link href={`/viajes/${viajeId}/constancias/${h.numero}`} className="mt-1 inline-flex min-h-11 items-center font-medium underline">
               Ver la constancia
@@ -70,7 +81,7 @@ export function FormularioEntrega({
         </div>
       ))}
       {pendientes.length === 0 && (
-        <p className="rounded-2xl bg-white p-5 text-center text-lg font-semibold shadow-sm">🎉 Todos los autos de este viaje están entregados.</p>
+        <p className="rounded-2xl bg-superficie p-5 text-center text-lg font-semibold shadow-sm">🎉 Todos los autos de este viaje están entregados.</p>
       )}
       {grupos.map((g) => (
         <Grupo
@@ -83,7 +94,7 @@ export function FormularioEntrega({
           registrar={registrar}
           fotos={fotos}
           alTerminar={(r, items) => {
-            setHechas((h) => [...h, { numero: r.numero, token: r.token, cliente: g.cliente, autos: items.length }]);
+            setHechas((h) => [...h, { numero: r.numero, token: r.token, cliente: g.cliente, autos: items.length, avisos: r.avisos ?? [] }]);
             setEntregados((e) => new Set([...e, ...items]));
             setAbierto(null);
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -111,7 +122,7 @@ function Grupo({
   cerrar: () => void;
   registrar: (d: DatosEntrega) => Promise<ResultadoEntrega>;
   fotos?: { obligatorias: boolean };
-  alTerminar: (r: { numero: number; token: string }, items: string[]) => void;
+  alTerminar: (r: { numero: number; token: string; avisos?: string[] }, items: string[]) => void;
 }) {
   const disponibles = grupo.autos.filter((a) => !a.entregado);
   const [elegidos, setElegidos] = useState<Set<string>>(new Set(disponibles.map((a) => a.item_id)));
@@ -121,6 +132,7 @@ function Grupo({
   const [firma, setFirma] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [identificaciones, setIdentificaciones] = useState<Record<string, IdentificacionEscrita>>({});
   const lugares = [...new Set(grupo.autos.map((a) => a.entrega))];
   const cola = useColaFotosSiHay();
   const conFotos = Boolean(fotos && cola);
@@ -131,15 +143,26 @@ function Grupo({
     ? items.map((id) => ({ id, faltan: faltantes(fotosDe(id).filter((f) => f.estado === "lista").map((f) => f.angulo)) })).find((x) => x.faltan.length > 0)
     : undefined;
   const sinMandar = conFotos ? items.some((id) => fotosDe(id).some((f) => f.estado === "enviando" || f.estado === "esperando")) : false;
-  const bloqueo = faltaFoto
+  // Un auto elegido sin patente ni chasis no se puede entregar: se carga acá o se destilda.
+  const sinIdentificar = disponibles.find(
+    (a) =>
+      elegidos.has(a.item_id) &&
+      !estaIdentificado(a) &&
+      !normalizarIdentificacion(identificaciones[a.item_id]?.chasis) &&
+      !normalizarIdentificacion(identificaciones[a.item_id]?.dominio),
+  );
+  const bloqueo = sinIdentificar
+    ? bloqueoSinIdentificar(sinIdentificar.vehiculo)
+    : faltaFoto
     ? `${textoFaltan(faltaFoto.faltan)} de ${disponibles.find((a) => a.item_id === faltaFoto.id)?.vehiculo ?? "un auto"}`
     : sinMandar
       ? "Esperá que se manden las fotos"
       : null;
 
   async function guardar() {
-    const datos: DatosEntrega = { items, nombre, dni, observaciones, firma };
-    const invalido = validarEntrega(datos);
+    const datos: DatosEntrega = { items, nombre, dni, observaciones, firma, identificaciones };
+    const ids = limpiarIdentificaciones(identificaciones, items);
+    const invalido = ids.ok ? validarEntrega(datos) : ids.error;
     if (invalido) {
       setError(invalido);
       return;
@@ -163,16 +186,16 @@ function Grupo({
   }
 
   return (
-    <section aria-label={`Entrega a ${grupo.cliente}`} className="rounded-2xl bg-white p-4 shadow-sm">
+    <section aria-label={`Entrega a ${grupo.cliente}`} className="rounded-2xl bg-superficie p-4 shadow-sm">
       <h2 className="text-lg font-semibold break-words">{grupo.cliente}</h2>
-      <p className="text-sm text-slate-600">📍 {lugares.join(" · ")}</p>
+      <p className="text-sm text-tinta-3">📍 {lugares.join(" · ")}</p>
       <ul className="mt-3 flex flex-col gap-2">
         {grupo.autos.map((a) => (
           <li key={a.item_id}>
             {a.entregado || !abierto ? (
               a.entregado ? (
-              <p className="flex min-h-11 items-center gap-2 text-base text-emerald-800">
-                ✅ {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-600">({a.dominio})</span>}
+              <p className="flex min-h-11 items-center gap-2 text-base text-exito-fuerte">
+                ✅ {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-tinta-3">({a.dominio})</span>}
                 <span className="text-sm">{a.constancia ? `· constancia N° ${a.constancia}` : "· entregado"}</span>
               </p>
               ) : (
@@ -181,6 +204,7 @@ function Grupo({
                 </p>
               )
             ) : (
+              <>
               <label className="flex min-h-11 items-center gap-3 text-base">
                 <input
                   type="checkbox"
@@ -194,10 +218,25 @@ function Grupo({
                   className="h-6 w-6 shrink-0 accent-primario"
                 />
                 <span className="min-w-0 break-words">
-                  {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-slate-600">({a.dominio})</span>}
-                  {a.contacto && <span className="block text-sm text-slate-600">Contacto: {a.contacto}</span>}
+                  {a.vehiculo ?? "Auto"} {a.dominio && <span className="text-sm text-tinta-3">({a.dominio})</span>}
+                  {a.contacto && <span className="block text-sm text-tinta-3">Contacto: {a.contacto}</span>}
                 </span>
               </label>
+              {elegidos.has(a.item_id) && (
+                <div className="mt-1 mb-2 pl-9">
+                  <CompletarIdentificacion
+                    auto={a.vehiculo ?? "el auto"}
+                    dominio={a.dominio}
+                    chasis={a.chasis}
+                    valor={identificaciones[a.item_id] ?? { dominio: "", chasis: "" }}
+                    onCambiar={(v) => {
+                      setIdentificaciones((m) => ({ ...m, [a.item_id]: v }));
+                      setError(null);
+                    }}
+                  />
+                </div>
+              )}
+              </>
             )}
           </li>
         ))}
@@ -210,7 +249,7 @@ function Grupo({
       )}
 
       {abierto && (
-        <div className="mt-4 flex flex-col gap-4 border-t border-slate-100 pt-4">
+        <div className="mt-4 flex flex-col gap-4 border-t border-borde pt-4">
           {conFotos &&
             disponibles
               .filter((a) => elegidos.has(a.item_id))
@@ -260,7 +299,7 @@ function Grupo({
           <div className="flex flex-col gap-1">
             <span className="text-base font-medium text-tinta-2">Firma de quien recibe</span>
             {/* Ley 25.326, art. 6: para qué se piden los datos y quién los guarda */}
-            <span className="text-sm text-slate-600">
+            <span className="text-sm text-tinta-3">
               El nombre, el DNI y la firma se usan solo como constancia de esta entrega y los guarda {empresa}. Podés pedirle acceso o corrección.
             </span>
             <Firma
@@ -271,7 +310,7 @@ function Grupo({
             />
           </div>
           {conFotos && (
-            <span className="text-sm text-slate-600">
+            <span className="text-sm text-tinta-3">
               Al guardar, el celular te pide la ubicación de este momento: {empresa} la guarda solo como constancia de la entrega. Si no das permiso, se guarda igual, sin ubicación.
             </span>
           )}

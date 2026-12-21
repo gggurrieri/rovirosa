@@ -7,7 +7,7 @@ const CORDOBA = c.sql("select id from public.tarifas where origen = 'Buenos Aire
 c.sql(`select set_config('request.jwt.claim.sub', '${DUENO}', false);
   select public.crear_viaje(gen_random_uuid(), public.hoy_ar() + 5, null, 'Buenos Aires', 'Rosario', null, 'ARS',
     (select id from public.unidades where nombre = 'Mosquito 1'), null, null,
-    (select jsonb_agg(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'M' || g, 'modelo', 'X'), 'precio_centavos', 1)) from generate_series(1, 3) g));`);
+    (select jsonb_agg(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'M' || g, 'modelo', 'X', 'chasis', upper(left(md5(random()::text), 17))), 'precio_centavos', 1)) from generate_series(1, 3) g));`);
 const viaje3 = c.sql("select max(numero) from public.viajes");
 
 (async () => {

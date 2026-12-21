@@ -4,7 +4,7 @@
 import { celularNuevo, MENSAJE_CELULAR } from "./cliente-nuevo";
 import { parsearPlata, type ResultadoParseo } from "./cobros";
 import { formatearFecha, type Moneda } from "./formato";
-import { validarIdentificacion } from "./identificacion-auto";
+import { mensajeFaltaIdentificacion, validarIdentificacion } from "./identificacion-auto";
 
 export type EstadoViaje =
   | "programado"
@@ -86,9 +86,13 @@ export type AutoBorrador = {
   /** Fecha que pidió el cliente ("AAAA-MM-DD"; "" = sin fecha) y su margen en días. */
   fecha_deseada?: string;
   flexibilidad?: number;
-  /** Patente y N.º de chasis (opcionales). En un auto ya cargado, solo completan lo que le falta. */
+  /** Patente y N.º de chasis: uno de los dos, o «Lo completo después». En un auto ya cargado, solo completan lo que le falta. */
   dominio?: string;
   chasis?: string;
+  /** «Lo completo después»: se carga sin patente ni chasis a propósito (no se guarda; queda pendiente). */
+  identificar_despues?: boolean;
+  /** Auto ya cargado que ya tiene patente o chasis (lo calcula la pantalla y el servidor, de la base). */
+  ya_identificado?: boolean;
 };
 
 export type ViajeBorrador = {
@@ -112,6 +116,8 @@ export type ItemNuevo = {
   vehiculo_id?: string;
   /** Auto nuevo: marca y modelo (y patente o chasis). Auto ya cargado: solo patente o chasis para completarlo. */
   vehiculo?: { marca?: string; modelo?: string; dominio?: string; chasis?: string };
+  /** Sin patente ni chasis a propósito («Lo completo después»). La base solo acepta el JSON true. */
+  identificar_despues?: true;
   precio_centavos: number;
   entrega?: string;
   fecha_deseada?: string;
@@ -119,7 +125,7 @@ export type ItemNuevo = {
 };
 
 export type ViajeArmado =
-  | { ok: true; items: ItemNuevo[]; total: number; autosEnCero: number }
+  | { ok: true; items: ItemNuevo[]; total: number; autosEnCero: number; /** Autos con «Lo completo después». */ sinIdentificar: number }
   | { ok: false; error: string };
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -233,6 +239,11 @@ export function armarItem(a: AutoBorrador, n: number): { ok: true; item: ItemNue
     if (!id.ok) return falla(`Auto ${n}: ${id.error}`);
     item.vehiculo = { marca, modelo, ...identificacion };
   }
+  // Patente o chasis: obligatorios, salvo un auto ya cargado que los tenga o «Lo completo después».
+  if (!a.ya_identificado && !id.dominio && !id.chasis) {
+    if (!a.identificar_despues) return falla(mensajeFaltaIdentificacion(n));
+    item.identificar_despues = true;
+  }
 
   const precio = parsearPrecio(a.precio);
   if (!precio.ok) return falla(`Auto ${n}: ${precio.error}`);
@@ -275,6 +286,7 @@ export function armarViaje(b: ViajeBorrador): ViajeArmado {
     items,
     total: items.reduce((suma, i) => suma + i.precio_centavos, 0),
     autosEnCero: items.filter((i) => i.precio_centavos === 0).length,
+    sinIdentificar: items.filter((i) => i.identificar_despues).length,
   };
 }
 

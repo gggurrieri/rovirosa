@@ -39,6 +39,13 @@ exception when others then
 end $$;
 grant execute on all functions in schema pg_temp to anon, authenticated;
 
+-- Entrega 1b: para entregar, cada auto necesita ficha con patente o N.º de chasis (lo que pasa
+-- sin identificar se prueba en pruebas_identificacion_obligatoria.sql).
+insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo)
+select md5('auto' || i.id::text)::uuid, i.empresa_id, i.cliente_id, 'Auto', 'de prueba'
+from public.items_viaje i where i.vehiculo_id is null on conflict do nothing;
+update public.items_viaje set vehiculo_id = md5('auto' || id::text)::uuid where vehiculo_id is null;
+update public.vehiculos set vin = upper(left(md5(id::text), 12)) where dominio is null and vin is null;
 -- Preparación como dueño: un link de chofer, un calendario y una constancia.
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';

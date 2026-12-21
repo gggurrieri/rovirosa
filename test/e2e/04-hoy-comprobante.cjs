@@ -8,7 +8,7 @@ function crearViaje(fechaSalida, destino) {
     select (public.crear_viaje(gen_random_uuid(), '${fechaSalida}', null, 'Buenos Aires', '${destino}', null, 'ARS',
       (select id from public.unidades where nombre = 'Camioneta'), null, null,
       jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'),
-        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600'), 'precio_centavos', 100000)))) ->> 'numero'`)
+        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600', 'chasis', upper(left(md5(random()::text), 17))), 'precio_centavos', 100000)))) ->> 'numero'`)
     .split("\n")
     .pop()); // psql imprime "SET" por cada configuración: el número es la última línea
 }

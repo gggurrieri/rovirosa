@@ -16,7 +16,7 @@ import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
 import type { PrimerosPasos as DatosPrimerosPasos } from "@/lib/primeros-pasos";
 import { PrimerosPasos } from "./PrimerosPasos";
-import { AlertasCombustible, AvisoAccion, AvisosMantenimiento, type Resultados, ResultadosMes, tieneMonto } from "./inicio-partes";
+import { AlertasCombustible, AvisoAccion, AvisoIdentificacion, AvisosMantenimiento, type Resultados, ResultadosMes, tieneMonto } from "./inicio-partes";
 
 /**
  * Inicio responde dos preguntas: «¿qué tengo que hacer hoy?» (lo que necesita atención y los
@@ -40,6 +40,7 @@ export function InicioNuevo({
   llamar,
   alertasCombustible,
   avisosMant,
+  sinIdentificar,
   asistente,
   rol,
   conFirma,
@@ -60,6 +61,8 @@ export function InicioNuevo({
   llamar: FilaCobranza[];
   alertasCombustible: Alerta[];
   avisosMant: AvisoMantenimiento[];
+  /** Autos sin patente ni chasis por entregar (0 si el rol no ve la operación). */
+  sinIdentificar: number;
   asistente: "prototipo" | "beta" | null;
   rol: "dueno" | "administrativo" | "chofer" | null | undefined;
   /** Entrega con firma prendida: «Entregar» va a firmar; si no, al viaje. */
@@ -69,7 +72,7 @@ export function InicioNuevo({
 }) {
   const salenHoy = proximos.filter((v) => v.fecha_salida === hoy).length;
   const pila = nombreDePila(nombre);
-  const nadaPendiente = atrasados.length + recordar.length + llamar.length + alertasCombustible.length + avisosMant.length === 0;
+  const nadaPendiente = atrasados.length + recordar.length + llamar.length + alertasCombustible.length + avisosMant.length + sinIdentificar === 0;
   // Orden inteligente en el celular (docs/inicio-orden-inteligente.md); en la compu, dos columnas fijas.
   const { orden, paraHoy } = ordenarBloques({
     rol,
@@ -175,6 +178,7 @@ export function InicioNuevo({
               )}
               <AlertasCombustible alertas={alertasCombustible} />
               <AvisosMantenimiento avisos={avisosMant} />
+              <AvisoIdentificacion total={sinIdentificar} />
             </>
           )}
         </section>

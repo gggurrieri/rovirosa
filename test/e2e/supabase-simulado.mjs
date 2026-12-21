@@ -11,7 +11,7 @@ pg.types.setTypeParser(1082, (v) => v); // date como texto, igual que PostgREST
 const pool = new pg.Pool({ database: process.env.PGDATABASE ?? "rovirosa_e2e", max: 20 });
 const PUERTO = Number(process.env.SIMULADO_PUERTO ?? 54321);
 const PASSWORD = "demo1234";
-const RELACIONES = { empresas: "empresa_id", unidades: "unidad_id", choferes: "chofer_id", clientes: "cliente_id" };
+const RELACIONES = { empresas: "empresa_id", unidades: "unidad_id", choferes: "chofer_id", clientes: "cliente_id", vehiculos: "vehiculo_id" };
 const OPS = { eq: "=", neq: "<>", gte: ">=", lte: "<=", gt: ">", lt: "<" };
 const archivos = new Map(); // "bucket/ruta" → { tipo, datos }
 const claves = new Map(); // email → contraseña de los usuarios que se registran en la prueba

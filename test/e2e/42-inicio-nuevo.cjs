@@ -74,7 +74,7 @@ const GABI = "aaaaaaaa-0000-4000-8000-000000000001";
     select public.crear_viaje(gen_random_uuid(), '${c.dias(-1)}', null, 'Buenos Aires', 'Pinamar', null, 'ARS',
       (select id from public.unidades where nombre = 'Camioneta'), null, null,
       jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'),
-        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600'), 'precio_centavos', 100000)))`);
+        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600', 'chasis', upper(left(md5(random()::text), 17))), 'precio_centavos', 100000)))`);
   orden = await ordenVisible();
   c.ok(orden[0] === "Atención" && (await etiquetaEn("#atencion")) === 1, `Viaje atrasado: «Necesita tu atención» arriba con «Para hoy» (${orden.join(", ")})`);
   await page.screenshot({ path: `${c.CAPTURAS}/inicio-orden-atrasado.png` });

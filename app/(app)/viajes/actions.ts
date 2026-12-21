@@ -10,16 +10,26 @@ import { TIPOS_CANCELACION } from "@/lib/entregas";
 import { mensajeDeBase } from "@/lib/errores";
 import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { armarViaje } from "@/lib/viajes";
+import { type AutoBorrador, armarViaje } from "@/lib/viajes";
+import type { Vehiculo } from "@/lib/datos-viajes";
 import {
   type AutoCargado,
   type AutoRepetido,
   cambiosIdentificacion,
+  estaIdentificado,
   validarIdentificacion,
   versionIdentificacion,
 } from "@/lib/identificacion-auto";
 
 export type EstadoFormulario = { error: string | null };
+
+/** Si el auto ya cargado tiene patente o chasis lo dice la base, no el navegador. */
+function conIdentificacion<T extends AutoBorrador>(autos: T[], vehiculos: readonly Vehiculo[]): T[] {
+  return autos.map((a) => {
+    const v = a.vehiculo_id ? vehiculos.find((x) => x.id === a.vehiculo_id) : undefined;
+    return { ...a, ya_identificado: v ? estaIdentificado({ dominio: v.dominio, chasis: v.vin }) : false };
+  });
+}
 
 
 const texto = z.string().max(200);
@@ -49,6 +59,8 @@ const datosViaje = z.object({
         flexibilidad: z.number().int().min(0).max(30).optional(),
         dominio: z.string().max(40).optional(),
         chasis: z.string().max(60).optional(),
+        identificar_despues: z.boolean().optional(),
+        ya_identificado: z.boolean().optional(),
       }),
     )
     .max(20),
@@ -70,10 +82,11 @@ export async function crearViaje(_anterior: EstadoFormulario, formData: FormData
   if (await existeViaje(datos.id)) redirect(`/viajes/${datos.id}?creado=1`);
 
   // La capacidad y el nombre de la unidad salen de la base, no del navegador.
-  const { unidades } = await obtenerOpcionesViaje();
+  const { unidades, vehiculos } = await obtenerOpcionesViaje();
   const unidad = unidades.find((u) => u.id === datos.unidad_id);
   const armado = armarViaje({
     ...datos,
+    autos: conIdentificacion(datos.autos, vehiculos),
     unidad_nombre: unidad?.nombre ?? "La unidad",
     capacidad: unidad?.capacidad_autos ?? null,
   });
@@ -146,6 +159,8 @@ const auto = z.object({
   flexibilidad: z.number().int().min(0).max(30).optional(),
   dominio: z.string().max(40).optional(),
   chasis: z.string().max(60).optional(),
+  identificar_despues: z.boolean().optional(),
+  ya_identificado: z.boolean().optional(),
 });
 const datosEdicion = z.object({
   viaje_id: z.guid(),
@@ -185,11 +200,12 @@ export async function editarViaje(_anterior: EstadoFormulario, formData: FormDat
   // Los cambios se arman contra el viaje como está AHORA en la base (lo cobrado,
   // el estado), no contra lo que tenía la pantalla. La unidad sale de la base.
   const armar = async () => {
-    const [viaje, { unidades }] = await Promise.all([obtenerViaje(d.viaje_id), obtenerOpcionesViaje()]);
+    const [viaje, { unidades, vehiculos }] = await Promise.all([obtenerViaje(d.viaje_id), obtenerOpcionesViaje()]);
     if (!viaje) return null;
     const unidad = unidades.find((u) => u.id === d.unidad_id);
     return armarCambios(viajeOriginal(viaje), {
       ...d,
+      agregar: conIdentificacion(d.agregar, vehiculos),
       capacidad: unidad?.capacidad_autos ?? null,
       unidad_nombre: unidad?.nombre ?? "La unidad",
     });

@@ -3,6 +3,7 @@
 
 import { celda, montoExcel } from "./csv";
 import { formatearFecha } from "./formato";
+import { ESTADOS_PENDIENTES } from "./identificacion-auto";
 import { type EstadoViaje, NOMBRE_ESTADO } from "./viajes";
 
 export const ESTADOS_VIAJE = Object.keys(NOMBRE_ESTADO) as EstadoViaje[];
@@ -22,6 +23,8 @@ export type FiltrosViajes = {
   orden: Orden;
   dir: "asc" | "desc";
   pagina: number;
+  /** «Falta patente o chasis»: solo los viajes con autos por entregar sin identificar. */
+  falta: "identificacion" | null;
   /** Si "desde" venía después de "hasta" y se dieron vuelta (para avisarlo). */
   fechasInvertidas: boolean;
 };
@@ -37,6 +40,7 @@ export const FILTROS_VACIOS: FiltrosViajes = {
   orden: "fecha_salida",
   dir: "desc",
   pagina: 1,
+  falta: null,
   fechasInvertidas: false,
 };
 
@@ -77,6 +81,7 @@ export function filtrosDesdeURL(params: Parametros): FiltrosViajes {
     orden: (ORDENES as readonly string[]).includes(orden) ? (orden as Orden) : FILTROS_VACIOS.orden,
     dir: uno(params, "dir") === "asc" ? "asc" : "desc",
     pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : 1,
+    falta: uno(params, "falta") === "identificacion" ? "identificacion" : null,
     fechasInvertidas,
   };
 }
@@ -92,16 +97,24 @@ export function filtrosAURL(f: FiltrosViajes, cambios: Partial<FiltrosViajes> = 
   if (g.unidad) p.set("unidad", g.unidad);
   if (g.cliente) p.set("cliente", g.cliente);
   if (g.texto) p.set("q", g.texto);
+  if (g.falta) p.set("falta", g.falta);
   if (g.orden !== FILTROS_VACIOS.orden) p.set("orden", g.orden);
   if (g.dir !== FILTROS_VACIOS.dir) p.set("dir", g.dir);
   if (g.pagina > 1) p.set("pagina", String(g.pagina));
   return p.toString();
 }
 
-/** Lo que recibe buscar_viajes() en la base. */
+/** Con «Falta patente o chasis» se traen todos (la página se arma en filtrarSinIdentificar). */
+export const MAXIMO_SIN_IDENTIFICAR = 5000;
+
+/**
+ * Lo que recibe buscar_viajes() en la base. Con «Falta patente o chasis» se piden todos los viajes
+ * (sin paginar y, si no se eligió estado, solo los que todavía no terminaron) y después se filtran.
+ */
 export function aParametrosBusqueda(f: FiltrosViajes, porPagina: number) {
+  const todos = f.falta !== null;
   return {
-    estados: f.estados,
+    estados: todos && f.estados.length === 0 ? ([...ESTADOS_PENDIENTES] as EstadoViaje[]) : f.estados,
     cobro: f.cobro,
     desde: f.desde,
     hasta: f.hasta,
@@ -110,8 +123,8 @@ export function aParametrosBusqueda(f: FiltrosViajes, porPagina: number) {
     texto: f.texto,
     orden: f.orden,
     dir: f.dir,
-    pagina: f.pagina,
-    por_pagina: porPagina,
+    pagina: todos ? 1 : f.pagina,
+    por_pagina: todos ? MAXIMO_SIN_IDENTIFICAR : porPagina,
   };
 }
 
@@ -138,7 +151,34 @@ export type FilaGrilla = {
   saldo_ars: number;
   facturado_usd: number;
   saldo_usd: number;
+  /** Autos por entregar sin patente ni chasis (0 si no hay o no se sabe). */
+  sin_identificar: number;
 };
+
+type Totales = { facturado_ars: number; saldo_ars: number; facturado_usd: number; saldo_usd: number };
+
+/**
+ * «Falta patente o chasis»: de todos los viajes que trajo la base, los que tienen autos sin
+ * identificar (sinIdentificar: viaje_id → autos). Recalcula total y totales (centavos) y pagina acá.
+ */
+export function filtrarSinIdentificar(
+  filas: FilaGrilla[],
+  sinIdentificar: Map<string, number>,
+  pagina: number,
+  porPagina: number,
+): { total: number; totales: Totales; filas: FilaGrilla[] } {
+  const con = filas.filter((f) => (sinIdentificar.get(f.id) ?? 0) > 0).map((f) => ({ ...f, sin_identificar: sinIdentificar.get(f.id) ?? 0 }));
+  const totales = con.reduce(
+    (t, f) => ({
+      facturado_ars: t.facturado_ars + f.facturado_ars,
+      saldo_ars: t.saldo_ars + f.saldo_ars,
+      facturado_usd: t.facturado_usd + f.facturado_usd,
+      saldo_usd: t.saldo_usd + f.saldo_usd,
+    }),
+    { facturado_ars: 0, saldo_ars: 0, facturado_usd: 0, saldo_usd: 0 },
+  );
+  return { total: con.length, totales, filas: con.slice((pagina - 1) * porPagina, pagina * porPagina) };
+}
 
 export const NOMBRE_COBRO: Record<CobroViaje, string> = {
   pendiente: "Pendiente",

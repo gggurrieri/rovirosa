@@ -4,7 +4,7 @@ const c = require("./comun.cjs");
 const DUENO = "aaaaaaaa-0000-4000-8000-000000000001";
 const viaje = (id, salida, llegada) => `select public.crear_viaje('${id}', '${salida}', ${llegada ? `'${llegada}'` : "null"}, 'Buenos Aires', 'Córdoba', null, 'ARS',
   (select id from public.unidades where nombre = 'Mosquito 1'), null, null,
-  jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1)));`;
+  jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y', 'chasis', left(md5('${id}'), 17)), 'precio_centavos', 1)));`;
 c.sql(`select set_config('request.jwt.claim.sub', '${DUENO}', false);
   ${viaje("77777777-2222-4000-8000-000000000001", c.dias(2), c.dias(4))}
   ${viaje("77777777-2222-4000-8000-000000000002", c.dias(4), null)}`);

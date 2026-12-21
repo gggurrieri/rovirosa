@@ -32,7 +32,7 @@ do $$
 declare
   u uuid := (select id from public.unidades where nombre = 'Mosquito 1');
   auto jsonb := jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Fechas (ficticio)', 'whatsapp', '1155550001'),
-                                   'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 50000000);
+                                   'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 50000000);
   v uuid := '99999999-2222-4000-8000-000000000001';
 begin
   perform public.crear_viaje(v, public.hoy_ar() + 5, null, 'Buenos Aires', 'Rosario', null, 'ARS', u, null, null,
@@ -52,7 +52,7 @@ do $$
 declare
   u uuid := (select id from public.unidades where nombre = 'Mosquito 1');
   auto jsonb := jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Malo (ficticio)'),
-                                   'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', 'Uno'), 'precio_centavos', 1000);
+                                   'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', 'Uno'), 'precio_centavos', 1000);
 begin
   perform pg_temp.espera_error(format('select public.crear_viaje(%L, public.hoy_ar(), null, %L, %L, null, %L, %L, null, null, %L)',
     '99999999-2222-4000-8000-000000000002', 'A', 'B', 'ARS', u, jsonb_build_array(auto || '{"fecha_deseada": "2026-02-30"}')),
@@ -102,7 +102,7 @@ begin
   perform public.editar_viaje(v, public.version_viaje(v), jsonb_build_object(
     'quitar', jsonb_build_array((select id from public.items_viaje where viaje_id = v and fecha_deseada = '2026-12-01')),
     'agregar', jsonb_build_array(jsonb_build_object(
-    'cliente_nuevo', jsonb_build_object('nombre', 'Cliente Fechas (ficticio)'), 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'A4'),
+    'cliente_nuevo', jsonb_build_object('nombre', 'Cliente Fechas (ficticio)'), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'A4'),
     'precio_centavos', 1000, 'fecha_deseada', '2026-12-07', 'flexibilidad_dias', 1))));
   if not exists (select 1 from public.items_viaje i join public.vehiculos x on x.id = i.vehiculo_id
                  where i.viaje_id = v and x.modelo = 'A4' and i.fecha_deseada = '2026-12-07' and i.flexibilidad_dias = 1) then
@@ -131,7 +131,7 @@ declare
 begin
   perform public.crear_viaje(v, public.hoy_ar() + 2, null, 'Pilar', 'Tigre', null, 'ARS', u, null, null,
     jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Cancela (ficticio)'),
-      'vehiculo', jsonb_build_object('marca', 'Ford', 'modelo', 'Ka'), 'precio_centavos', 1000, 'fecha_deseada', '2026-12-03')));
+      'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Ford', 'modelo', 'Ka'), 'precio_centavos', 1000, 'fecha_deseada', '2026-12-03')));
   perform public.cancelar_viaje(v, 'programado', null, 'El cliente lo suspendió', 'cliente_desistio');
   item := (select id from public.items_viaje where viaje_id = v);
   perform pg_temp.espera_error(format('select public.editar_viaje(%L, public.version_viaje(%L), %L)', v, v,
@@ -158,7 +158,7 @@ begin
   perform pg_temp.espera_error(format('update public.items_viaje set fecha_deseada = %L where id = %L', '0001-01-01', item), 'new row for relation', '7c');
   perform pg_temp.espera_error(format('select public.crear_viaje(%L, public.hoy_ar(), null, %L, %L, null, %L, %L, null, null, %L)',
     '99999999-2222-4000-8000-000000000009', 'A', 'B', 'ARS', (select id from public.unidades where nombre = 'Camioneta'),
-    jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'X'), 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'),
+    jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'X'), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'A', 'modelo', 'B'),
       'precio_centavos', 1, 'fecha_deseada', '2101-01-01'))),
     'Revisá la fecha que pidió el cliente', '7d');
   raise notice 'OK 7: margen de 0 a 30, sin fecha no hay margen y años 2020 a 2100, también en un UPDATE directo';
@@ -180,7 +180,7 @@ begin
   insert into public.unidades (nombre, tipo, capacidad_autos) values ('Otra camioneta', 'camioneta_carro', 1);
   perform public.crear_viaje('99999999-3333-4000-8000-000000000001', public.hoy_ar() + 3, null, 'Córdoba', 'Salta', null, 'ARS',
     (select id from public.unidades where nombre = 'Otra camioneta'), null, null,
-    jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Otra'), 'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', 'Cronos'), 'precio_centavos', 1)));
+    jsonb_build_array(jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Otra'), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', 'Cronos'), 'precio_centavos', 1)));
   perform pg_temp.espera_error(format('select public.editar_viaje(%L, public.version_viaje(%L), %L)', '99999999-3333-4000-8000-000000000001', '99999999-3333-4000-8000-000000000001',
     jsonb_build_object('pedidos', jsonb_build_array(jsonb_build_object('item_id', item, 'fecha_deseada', '2027-01-01')))),
     'El auto no es de este viaje', '6b');

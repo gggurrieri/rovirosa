@@ -3,6 +3,10 @@
 const c = require("./comun.cjs");
 
 const V12 = c.sql("select id from public.viajes where numero = 12");
+// Los autos del viaje #12 no tienen patente ni chasis en la base de prueba: sin eso no se entregan
+// (entrega 1b, se prueba en 58-identificacion). Acá se les carga un chasis.
+c.sql(`update public.vehiculos set vin = upper(left(md5(id::text), 17)) where dominio is null and vin is null
+  and id in (select vehiculo_id from public.items_viaje where viaje_id = '${V12}')`);
 // Esta prueba es de la firma y la constancia: las fotos (obligatorias por defecto) se prueban en 34-fotos.
 c.sql("update public.empresas set fotos_obligatorias = false where id = '00000000-0000-4000-8000-000000000001'");
 

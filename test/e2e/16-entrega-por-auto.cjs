@@ -7,8 +7,8 @@ c.sql(`select set_config('request.jwt.claim.sub', '${DUENO}', false);
   select public.crear_viaje('${VIAJE}', public.hoy_ar() + 5, null, 'José C. Paz', 'Bariloche · Mendoza', null, 'ARS',
     (select id from public.unidades where nombre = 'Mosquito 1'), null, null,
     jsonb_build_array(
-      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8'), 'precio_centavos', 100000000, 'entrega', 'Bariloche'),
-      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 90000000)));`);
+      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8', 'dominio', 'AE161AA'), 'precio_centavos', 100000000, 'entrega', 'Bariloche'),
+      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3', 'dominio', 'AE162AA'), 'precio_centavos', 90000000)));`);
 const bmw = c.sql(`select i.id from public.items_viaje i join public.vehiculos v on v.id = i.vehiculo_id where i.viaje_id = '${VIAJE}' and v.marca = 'BMW'`);
 
 (async () => {

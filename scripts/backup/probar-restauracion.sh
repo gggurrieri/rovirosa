@@ -45,7 +45,7 @@ select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-000000000001
 set role authenticated;
 select public.crear_viaje(gen_random_uuid(), public.hoy_ar(), null, 'Buenos Aires', 'Rosario', null, 'ARS',
   (select id from public.unidades where nombre = 'Mosquito 1'), null, null, jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes limit 1),
-  'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 100)));
+  'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y', 'chasis', 'PRUEBARESTAURAR1'), 'precio_centavos', 100)));
 SQL
 n=$(psql -tA -d "$DESTINO" -c "select count(*) - count(distinct (empresa_id, numero)) from public.viajes")
 [ "$n" = "0" ] || { echo "FALLA: número de viaje repetido después de restaurar"; exit 1; }

@@ -10,6 +10,7 @@ import { Montos } from "@/components/Montos";
 import { buscarViajes, opcionesFiltros } from "@/lib/datos-grilla";
 import { formatearFecha, formatearPlata } from "@/lib/formato";
 import { type FilaGrilla, type FiltrosViajes as Filtros, filtrosAURL, filtrosDesdeURL, NOMBRE_COBRO, type Orden } from "@/lib/grilla";
+import { textoSinIdentificar } from "@/lib/identificacion-auto";
 import type { Montos as TipoMontos } from "@/lib/tablero";
 import { FiltrosViajes } from "./FiltrosViajes";
 
@@ -37,6 +38,8 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
   const hayFiltros = filtrosAURL(filtros, { orden: "fecha_salida", dir: "desc", pagina: 1 }) !== "";
   const cliente = filtros.cliente ? opciones.clientes.find((c) => c.id === filtros.cliente)?.nombre : null;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  // Solo «Falta patente o chasis» (más, a lo sumo, el orden): si no hay ninguno, es una buena noticia.
+  const soloFalta = filtros.falta !== null && filtrosAURL(filtros, { orden: "fecha_salida", dir: "desc", pagina: 1, falta: null }) === "";
 
   return (
     <div className="flex flex-col gap-4">
@@ -102,7 +105,17 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
       )}
 
       {total === 0 ? (
-        hayFiltros ? (
+        soloFalta ? (
+          <EstadoVacio
+            icono="✅"
+            texto="Todos los autos tienen patente o chasis."
+            accion={
+              <Boton href="/viajes" variante="secundario">
+                Ver todos los viajes
+              </Boton>
+            }
+          />
+        ) : hayFiltros ? (
           <EstadoVacio
             icono="🔎"
             texto="No hay viajes con esos filtros."
@@ -149,6 +162,7 @@ function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
                 <p className="text-base text-tinta-3">
                   {v.unidad ?? "Sin unidad"}
                   {v.estado === "en_viaje" && v.entregados > 0 && ` · ${v.entregados} de ${v.autos} entregados`}
+                  {v.sin_identificar > 0 && <span className="block text-sm font-medium text-advertencia-fuerte">⚠️ {v.sin_identificar} sin patente ni chasis</span>}
                 </p>
                 <div className="text-right">
                   <p className="text-xs text-tinta-3">Saldo</p>
@@ -227,7 +241,15 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
                 {v.unidad ?? "—"}
                 {v.chofer && <span className="block text-sm text-tinta-3">{v.chofer}</span>}
               </td>
-              <td className="px-3 py-3 text-right tabular-nums">{v.autos}</td>
+              <td className="px-3 py-3 text-right tabular-nums">
+                {v.autos}
+                {v.sin_identificar > 0 && (
+                  <span className="block text-xs whitespace-nowrap text-advertencia-fuerte" title={textoSinIdentificar(v.sin_identificar)}>
+                    <span aria-hidden="true">⚠️ {v.sin_identificar}</span>
+                    <span className="sr-only">{textoSinIdentificar(v.sin_identificar)}</span>
+                  </span>
+                )}
+              </td>
               <td className="px-3 py-3 whitespace-nowrap">
                 <ChipEstado estado={v.estado} />
                 {v.estado === "en_viaje" && v.entregados > 0 && (

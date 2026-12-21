@@ -90,7 +90,7 @@ end $$;
 do $$ declare v uuid; begin
   perform public.crear_viaje('55555555-0000-4000-8000-000000000001', public.hoy_ar(), null, 'Buenos Aires', 'Tandil', null, 'ARS',
     (select mosquito1 from r), null, null,
-    jsonb_build_array(jsonb_build_object('cliente_id', (select sur from r), 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y'), 'precio_centavos', 1)));
+    jsonb_build_array(jsonb_build_object('cliente_id', (select sur from r), 'vehiculo', jsonb_build_object('marca', 'X', 'modelo', 'Y', 'dominio', 'AA111AA'), 'precio_centavos', 1)));
   v := '55555555-0000-4000-8000-000000000001';
   perform public.cambiar_estado_viaje(v, 'programado', 'en_viaje');
   perform public.cambiar_estado_viaje(v, 'en_viaje', 'programado');

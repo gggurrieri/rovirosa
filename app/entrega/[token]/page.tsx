@@ -40,7 +40,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 px-6 text-center">
         <p className="text-5xl">🔗</p>
         <h1 className="text-2xl font-bold">Este link del viaje no sirve</h1>
-        <p className="text-base text-slate-600">Puede haber vencido, o la oficina lo anuló. Pedile un link nuevo a quien te mandó el viaje.</p>
+        <p className="text-base text-tinta-3">Puede haber vencido, o la oficina lo anuló. Pedile un link nuevo a quien te mandó el viaje.</p>
       </main>
     );
   }
@@ -61,9 +61,9 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
     "use server";
     return fotoConLink(token, f);
   }
-  async function retirar(item: string, ubicacion: unknown) {
+  async function retirar(item: string, ubicacion: unknown, identificacion?: { dominio: string; chasis: string }) {
     "use server";
-    return retirarConLink(token, item, ubicacion);
+    return retirarConLink(token, item, ubicacion, identificacion);
   }
 
   // Sin la clave de Storage en el servidor no se pueden subir fotos: el link sigue como antes.
@@ -77,29 +77,29 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-10">
       <header>
-        <p className="text-sm font-medium text-slate-600">{viaje.empresa} · TrakRoad</p>
+        <p className="text-sm font-medium text-tinta-3">{viaje.empresa} · TrakRoad</p>
         <h1 className="mt-1 text-2xl font-bold break-words">
           Viaje #{viaje.numero}: {viaje.origen} → {viaje.destino}
         </h1>
-        <p className="mt-1 text-base text-slate-600">
+        <p className="mt-1 text-base text-tinta-3">
           {textoSalida(viaje.fecha_salida, hoyEnArgentina())}
           {viaje.unidad && ` · ${viaje.unidad}`}
           {viaje.chofer && ` · ${viaje.chofer}`}
         </p>
       </header>
       {!conEntregas && !conGastos && (
-        <p className="rounded-2xl bg-white p-5 text-base text-slate-600 shadow-sm">Por ahora no hay nada para cargar en este link. Si tenés que avisar algo, hablá con la oficina.</p>
+        <p className="rounded-2xl bg-superficie p-5 text-base text-tinta-3 shadow-sm">Por ahora no hay nada para cargar en este link. Si tenés que avisar algo, hablá con la oficina.</p>
       )}
       {!conEntregas ? null : viaje.autos?.some((a) => !a.entregado) ? (
         <ColaFotos link={token.slice(0, 16)} subir={subirFoto} iniciales={conFotos ? iniciales : []}>
           {conFotos && <RetiroAutos autos={viaje.autos} empresa={viaje.empresa} obligatorias={obligatorias} retirar={retirar} />}
-          <p className="rounded-xl bg-sky-50 px-4 py-3 text-base text-sky-900">
+          <p className="rounded-xl bg-primario-suave px-4 py-3 text-base text-primario-fuerte">
             En cada entrega: tocá <strong>Entregar con firma</strong>, {conFotos ? "sacale las fotos al auto, " : ""}cargá nombre y DNI de quien recibe y pedile que firme en la pantalla.
           </p>
           <FormularioEntrega autos={viaje.autos} empresa={viaje.empresa} registrar={registrar} fotos={conFotos ? { obligatorias } : undefined} />
         </ColaFotos>
       ) : (
-        <p className="rounded-2xl bg-white p-5 text-center text-lg font-semibold shadow-sm">🎉 Todos los autos de este viaje están entregados.</p>
+        <p className="rounded-2xl bg-superficie p-5 text-center text-lg font-semibold shadow-sm">🎉 Todos los autos de este viaje están entregados.</p>
       )}
       {conGastos && (
       <GastosChofer

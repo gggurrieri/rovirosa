@@ -32,7 +32,7 @@ do $$
 declare
   u uuid := (select id from public.unidades where nombre = 'Mosquito 1');
   auto jsonb := jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'Cliente Paradas (ficticio)', 'whatsapp', '1155550000'),
-                                   'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8'), 'precio_centavos', 100000000);
+                                   'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8'), 'precio_centavos', 100000000);
 begin
   perform public.crear_viaje('99999999-1111-4000-8000-000000000001', public.hoy_ar() - 3, null, 'José C. Paz', 'Bariloche · Mendoza', null, 'ARS', u, null, null,
     jsonb_build_array(auto || '{"entrega": "  Bariloche,   Río Negro "}', auto || '{"entrega": "Mendoza"}', auto || '{"entrega": ""}'));
