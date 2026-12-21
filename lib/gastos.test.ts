@@ -125,7 +125,7 @@ describe("formatos y CSV", () => {
     ]);
     const [encabezado, fila] = csv.replace("﻿", "").split("\r\n");
     expect(encabezado.split(";")[6]).toBe("Monto");
-    expect(fila).toBe(`25/11/2026;12;Buenos Aires → Mar del Plata;Mosquito 2;Chofer B;Combustible;185000,50;210,5;154320;"'=HYPERLINK(""x"")";Con foto;Chofer (link);Aprobado;;;ARS;;`);
+    expect(fila).toBe(`25/11/2026;V-0012;Buenos Aires → Mar del Plata;Mosquito 2;Chofer B;Combustible;185000,50;210,5;154320;"'=HYPERLINK(""x"")";Con foto;Chofer (link);Aprobado;;;ARS;;`);
   });
 
   it("un gasto en otra moneda lleva el monto del ticket y la cotización", () => {

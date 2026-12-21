@@ -3,14 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChipEstado } from "@/components/ChipEstado";
 import { EstadoVacio, estiloCampo } from "@/components/ui";
-import { type AutoEncontrado, buscarAutos, MAXIMO_RESULTADOS } from "@/lib/datos-buscar";
-import { formatearFecha } from "@/lib/formato";
-import { formatearPatente } from "@/lib/identificacion-auto";
+import { type AutoEncontrado, buscarAutos, buscarViajesPorCodigo, MAXIMO_RESULTADOS, type ViajeEncontrado } from "@/lib/datos-buscar";
+import { codigoViaje, formatearFecha } from "@/lib/formato";
+import { esBusquedaValida, formatearPatente } from "@/lib/identificacion-auto";
+import { numeroDeCodigo } from "@/lib/viajes";
 
-export const metadata: Metadata = { title: "Buscar auto · TrakRoad" };
+export const metadata: Metadata = { title: "Buscar · TrakRoad" };
 
 /**
- * Buscar un auto por patente o N.º de chasis (Rodrigo contesta «¿dónde está mi auto?» en segundos).
+ * Buscar un auto por patente o N.º de chasis (Rodrigo contesta «¿dónde está mi auto?» en segundos),
+ * o un viaje por su código (V-0012, v12, #12 o el número de antes de la numeración por empresa).
  * Un formulario GET: sin estado en el cliente, la búsqueda queda en la dirección (?q=) y el
  * botón «atrás» vuelve a los resultados. La base normaliza y filtra por empresa.
  */
@@ -18,15 +20,22 @@ export default async function Buscar({ searchParams }: PageProps<"/buscar">) {
   await exigirApp();
   const { q } = await searchParams;
   const texto = (typeof q === "string" ? q : "").trim().slice(0, 60);
-  const resultado = texto ? await buscarAutos(texto) : null;
+  // «V-12» o «#12» es un viaje, no un auto; «12» puede ser las dos cosas (se buscan las dos).
+  // Un número corto («7») busca solo el viaje: como auto pediría al menos 2 letras o números.
+  const codigo = numeroDeCodigo(texto);
+  const soloViaje = codigo !== null && (/[v#]/i.test(texto) || !esBusquedaValida(texto));
+  const [viajes, autos] = texto ? await Promise.all([buscarViajesPorCodigo(texto), soloViaje ? null : buscarAutos(texto)]) : [null, null];
+  const viajesEncontrados = viajes?.ok ? viajes.viajes : [];
+  const hayViajes = viajesEncontrados.length > 0;
+  const resultado = autos ?? (viajes && !viajes.ok ? viajes : texto ? { ok: true as const, autos: [], hayMas: false } : null);
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
-      <h1 className="text-2xl font-bold text-tinta">Buscar auto</h1>
+      <h1 className="text-2xl font-bold text-tinta">Buscar</h1>
 
       <form action="/buscar" method="get" role="search" className="flex flex-col gap-2">
         <label htmlFor="buscar-auto" className="text-base font-semibold text-tinta-2">
-          Patente o N.º de chasis
+          Patente, N.º de chasis o código de viaje
         </label>
         <div className="flex gap-2">
           <input
@@ -34,7 +43,7 @@ export default async function Buscar({ searchParams }: PageProps<"/buscar">) {
             name="q"
             type="search"
             defaultValue={texto}
-            placeholder="AB 123 CD o los últimos 6 del chasis"
+            placeholder="AB 123 CD, …392124 o V-0012"
             maxLength={60}
             autoCapitalize="characters"
             autoCorrect="off"
@@ -50,13 +59,26 @@ export default async function Buscar({ searchParams }: PageProps<"/buscar">) {
         </div>
       </form>
 
-      {resultado && !resultado.ok && (
+      {hayViajes && (
+        <section aria-labelledby="viajes-encontrados" className="flex flex-col gap-3">
+          <h2 id="viajes-encontrados" className="text-lg font-semibold text-tinta">
+            {viajesEncontrados.length === 1 ? "Viaje" : "Viajes"}
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {viajesEncontrados.map((v) => (
+              <TarjetaViaje key={v.id} viaje={v} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {resultado && !resultado.ok && !hayViajes && (
         <p role="alert" className="rounded-control bg-peligro-suave px-4 py-3 text-base text-peligro-fuerte">
           {resultado.error}
         </p>
       )}
 
-      {resultado?.ok && resultado.autos.length === 0 && (
+      {resultado?.ok && resultado.autos.length === 0 && !hayViajes && (
         <EstadoVacio
           icono="🔎"
           texto={
@@ -87,6 +109,27 @@ export default async function Buscar({ searchParams }: PageProps<"/buscar">) {
   );
 }
 
+function TarjetaViaje({ viaje: v }: { viaje: ViajeEncontrado }) {
+  return (
+    <li className="relative rounded-tarjeta bg-superficie p-4 shadow-tarjeta">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-tinta-3">
+          {/* El link se estira sobre toda la tarjeta: un toque en cualquier parte abre el viaje */}
+          <Link href={`/viajes/${v.id}`} className="font-semibold text-tinta-2 after:absolute after:inset-0">
+            {codigoViaje(v.numero)}
+          </Link>
+          {v.antes !== null && <span> · antes #{v.antes}</span>} · {formatearFecha(v.fecha_salida)}
+        </p>
+        <ChipEstado estado={v.estado} />
+      </div>
+      <p className="mt-1 text-base font-medium break-words text-tinta">
+        {v.origen} → {v.destino}
+      </p>
+      <p className="mt-1 inline-flex min-h-toque items-center text-base font-medium text-primario">Ver viaje {codigoViaje(v.numero)} →</p>
+    </li>
+  );
+}
+
 function TarjetaAuto({ auto: a }: { auto: AutoEncontrado }) {
   const nombre = [a.marca, a.modelo, a.anio].filter(Boolean).join(" ");
   return (
@@ -111,7 +154,7 @@ function TarjetaAuto({ auto: a }: { auto: AutoEncontrado }) {
             <li key={v.item_id} className="flex flex-col gap-1 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-tinta-3">
-                  <span className="font-semibold text-tinta-2">#{v.numero}</span> · {formatearFecha(v.fecha_salida)}
+                  <span className="font-semibold text-tinta-2">{codigoViaje(v.numero)}</span> · {formatearFecha(v.fecha_salida)}
                 </p>
                 <ChipEstado estado={v.estado} />
               </div>
@@ -122,7 +165,7 @@ function TarjetaAuto({ auto: a }: { auto: AutoEncontrado }) {
               {v.cancelado && v.estado !== "cancelado" && <p className="text-sm text-tinta-2">Se bajó de este viaje</p>}
               <div className="flex flex-wrap gap-x-5">
                 <Link href={`/viajes/${v.viaje_id}`} className="inline-flex min-h-toque items-center text-base font-medium text-primario">
-                  Ver viaje #{v.numero} →
+                  Ver viaje {codigoViaje(v.numero)} →
                 </Link>
                 {v.constancia !== null && (
                   <Link

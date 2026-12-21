@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BotonPDF } from "@/components/entrega/BotonPDF";
 import { LinkVolver } from "@/components/ui";
 import { type DatosConstancia, formatearDNI, horaConstancia } from "@/lib/constancias";
-import { formatearFecha } from "@/lib/formato";
+import { codigoViaje, formatearFecha } from "@/lib/formato";
 import { textoIdentificacionConstancia } from "@/lib/identificacion-auto";
 import { crearClienteAnonimo } from "@/lib/supabase/anonimo";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -36,7 +36,7 @@ export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/
 
   return (
     <div className="flex flex-col gap-4 lg:max-w-2xl">
-      <LinkVolver href={`/viajes/${id}`}>Volver al viaje{viajeNumero ? ` #${viajeNumero}` : ""}</LinkVolver>
+      <LinkVolver href={`/viajes/${id}`}>Volver al viaje{viajeNumero ? ` ${codigoViaje(Number(viajeNumero))}` : ""}</LinkVolver>
       {!d ? (
         <p className="rounded-2xl bg-superficie p-5 text-base text-tinta-2 shadow-sm">
           El link de esta constancia venció o se anuló. Renovalo desde el viaje para verla y mandarla.
@@ -57,7 +57,7 @@ export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/
             </header>
             <section className="flex flex-col gap-1 text-base break-words">
               <p>
-                Viaje #{d.viaje}: {d.origen} → {d.destino}
+                Viaje {codigoViaje(d.viaje)}: {d.origen} → {d.destino}
               </p>
               <p className="text-sm text-tinta-3">
                 Unidad: {d.unidad ?? "-"} · Chofer: {d.chofer ?? "-"}

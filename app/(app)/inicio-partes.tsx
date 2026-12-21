@@ -8,6 +8,7 @@ import { esMesFuturo, type Mes, mesAnterior, mesATexto, mesSiguiente, nombreMes 
 import { textoSinIdentificar } from "@/lib/identificacion-auto";
 import { type Aviso as AvisoMantenimiento, cuandoToca } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
+import { codigoViaje } from "@/lib/formato";
 import { NOMBRE_ESTADO, type EstadoViaje } from "@/lib/viajes";
 
 /** Piezas de Inicio que comparten la versión de siempre y la nueva (InicioNuevo, solo soporte). */
@@ -89,7 +90,7 @@ export function AlertasCombustible({ alertas }: { alertas: Alerta[] }) {
               <p className="text-lg font-semibold break-words">{a.quien}</p>
               <p className="text-base text-tinta-2">
                 Gastó más de lo esperado en {a.viajes.length} viajes seguidos:{" "}
-                {a.viajes.map((v) => `#${v.numero} (${formatearDesvio(v.desvio)})`).join(", ")}
+                {a.viajes.map((v) => `${codigoViaje(v.numero)} (${formatearDesvio(v.desvio)})`).join(", ")}
               </p>
               <p className="mt-1 text-sm font-medium text-primario">Ver el último viaje →</p>
             </Link>
@@ -191,7 +192,7 @@ export function AvisoAccion({
       className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base text-emerald-900"
     >
       <span>
-        Viaje #{numero}: {NOMBRE_ESTADO[hacia as EstadoViaje].toLowerCase()}.
+        Viaje {codigoViaje(numero)}: {NOMBRE_ESTADO[hacia as EstadoViaje].toLowerCase()}.
       </span>
       <BotonAccionRapida
         viajeId={hecho}

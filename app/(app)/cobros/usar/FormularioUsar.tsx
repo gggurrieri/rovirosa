@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { armarAplicaciones } from "@/lib/cobros";
 import type { ItemPendienteDetalle, PagoConSaldo } from "@/lib/datos-cobros";
-import { formatearFecha, formatearPlata } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata } from "@/lib/formato";
 import { type EstadoUsar, usarSaldo } from "./actions";
 
 const inicial: EstadoUsar = { error: null };
@@ -64,7 +64,7 @@ export function FormularioUsar({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-semibold break-words">
-                    #{i.viaje_numero} {i.origen} → {i.destino}
+                    {codigoViaje(i.viaje_numero)} {i.origen} → {i.destino}
                   </span>
                   <span className="block text-sm text-slate-600">
                     {i.vehiculo ?? "Auto"} · debe {formatearPlata(i.saldo_centavos, i.moneda)}

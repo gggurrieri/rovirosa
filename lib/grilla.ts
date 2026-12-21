@@ -2,7 +2,7 @@
 // a CSV para el Excel en español. Funciones puras; la búsqueda la hace la base.
 
 import { celda, montoExcel } from "./csv";
-import { formatearFecha } from "./formato";
+import { codigoViaje, formatearFecha } from "./formato";
 import { ESTADOS_PENDIENTES } from "./identificacion-auto";
 import { type EstadoViaje, NOMBRE_ESTADO } from "./viajes";
 
@@ -190,7 +190,7 @@ export const NOMBRE_COBRO: Record<CobroViaje, string> = {
 };
 
 const ENCABEZADO = [
-  "Número", "Salida", "Origen", "Destino", "Unidad", "Chofer", "Autos", "Clientes",
+  "Código", "Salida", "Origen", "Destino", "Unidad", "Chofer", "Autos", "Clientes",
   "Estado", "Cobro", "Facturado $", "Saldo $", "Facturado US$", "Saldo US$",
 ];
 
@@ -200,7 +200,7 @@ export function aCSV(filas: FilaGrilla[]): string {
   for (const f of filas) {
     lineas.push(
       [
-        celda(f.numero),
+        celda(codigoViaje(f.numero)),
         celda(formatearFecha(f.fecha_salida)),
         celda(f.origen),
         celda(f.destino),

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChipEstado } from "@/components/ChipEstado";
+import { codigoViaje } from "@/lib/formato";
 import { obtenerOpcionesViaje, obtenerVersionViaje, obtenerViaje, viajeOriginal } from "@/lib/datos-viajes";
 import { hayCalculoAutomatico } from "@/lib/ors";
 import { FormularioEdicion } from "./FormularioEdicion";
@@ -23,10 +24,10 @@ export default async function EditarViaje({ params }: PageProps<"/viajes/[id]/ed
   return (
     <div className="flex flex-col gap-4 lg:max-w-3xl">
       <Link href={`/viajes/${id}`} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
-        ← Viaje #{viaje.numero}
+        ← Viaje {codigoViaje(viaje.numero)}
       </Link>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Editar viaje #{viaje.numero}</h1>
+        <h1 className="text-2xl font-bold">Editar viaje {codigoViaje(viaje.numero)}</h1>
         <ChipEstado estado={viaje.estado} />
       </div>
       <FormularioEdicion

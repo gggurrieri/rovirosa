@@ -11,7 +11,7 @@ import { Montos } from "@/components/Montos";
 import { textoHecho } from "@/lib/cobranza";
 import { obtenerFichaCliente } from "@/lib/datos-clientes";
 import { obtenerCobranzaCliente } from "@/lib/datos-cobranza";
-import { formatearFecha, formatearPlata } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata } from "@/lib/formato";
 import { mostrarWhatsApp } from "@/lib/cliente-nuevo";
 import { haceCuanto } from "@/lib/recordatorio";
 import { tieneMonto } from "@/lib/tablero";
@@ -123,7 +123,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
                   <Link href={`/viajes/${a.viaje_id}`} className="block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50">
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-sm text-slate-600">
-                        <span className="font-semibold text-slate-700">#{a.viaje_numero}</span> · {formatearFecha(a.fecha_salida)}
+                        <span className="font-semibold text-tinta-2">{codigoViaje(a.viaje_numero)}</span> · {formatearFecha(a.fecha_salida)}
                       </p>
                       <ChipEstado estado={a.estado_viaje} />
                     </div>

@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { FormularioEntrega } from "@/components/entrega/FormularioEntrega";
 import type { AutoAEntregar } from "@/lib/constancias";
 import { obtenerSesion } from "@/lib/datos";
+import { codigoViaje } from "@/lib/formato";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { entregarDesdeApp } from "./actions";
 
@@ -35,7 +36,7 @@ export default async function EntregarConFirma({ params }: PageProps<"/viajes/[i
   return (
     <div className="flex flex-col gap-4 lg:max-w-2xl">
       <Link href={`/viajes/${id}`} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
-        ← Viaje #{viaje.numero}
+        ← Viaje {codigoViaje(viaje.numero)}
       </Link>
       <h1 className="text-2xl font-bold break-words">
         Entregar con firma · {viaje.origen} → {viaje.destino}

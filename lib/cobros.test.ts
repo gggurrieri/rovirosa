@@ -142,7 +142,7 @@ describe("validarAplicaciones", () => {
   it("no deja cobrar más que el saldo de un auto", () => {
     expect(
       validarAplicaciones([viaje3], 200_000_000, "ARS", [{ item_id: "i3", monto_centavos: 150_000_000 }]),
-    ).toBe("Al viaje #3 le aplicaste $ 1.500.000, pero debe $ 1.400.000.");
+    ).toBe("Al viaje V-0003 le aplicaste $ 1.500.000, pero debe $ 1.400.000.");
   });
 
   it("no deja aplicar más que el pago", () => {
@@ -162,7 +162,7 @@ describe("validarAplicaciones", () => {
       "Los montos aplicados tienen que ser mayores a cero.",
     );
     expect(validarAplicaciones([enDolares], 100, "ARS", [{ item_id: "usd", monto_centavos: 100 }])).toBe(
-      "El viaje #3 está en USD y el pago en ARS.",
+      "El viaje V-0003 está en USD y el pago en ARS.",
     );
   });
 

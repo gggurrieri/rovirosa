@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { armarFila, COLOR_MOTIVO, estadoDelDia, type MotivoBloqueo, NOMBRE_MOTIVO, rangoCalendario, rayadoMotivo, type Vista } from "@/lib/calendario";
 import { obtenerAgenda } from "@/lib/datos-calendario";
-import { formatearFecha, hoyEnArgentina, sumarDias } from "@/lib/formato";
+import { codigoViaje, formatearFecha, hoyEnArgentina, sumarDias } from "@/lib/formato";
 import { Grilla } from "./Grilla";
 import { Tour } from "@/components/tour/Tour";
 
@@ -28,7 +28,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
     armarFila(u.id, rango.dias, agenda.viajes, agenda.bloqueos).choques.map((c) => ({ unidad: u.nombre, ...c })),
   );
   const enlace = (cambios: Record<string, string>) => `/calendario?${new URLSearchParams({ vista, desde: rango.desde, ...cambios })}`;
-  const choquesBloqueo = typeof sp.choques === "string" ? sp.choques.split(",").filter(Boolean) : [];
+  const choquesBloqueo = typeof sp.choques === "string" ? sp.choques.split(",").filter((n) => /^\d{1,9}$/.test(n)).map(Number) : [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -43,7 +43,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
       {sp.bloqueo && (
         <p role="status" className={`rounded-xl px-4 py-3 text-base font-medium ${choquesBloqueo.length ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-900"}`}>
           {choquesBloqueo.length
-            ? `⚠️ Bloqueo guardado, pero choca con ${choquesBloqueo.length === 1 ? "el viaje" : "los viajes"} ${choquesBloqueo.map((n) => `#${n}`).join(", ")}: reasignalos si hace falta.`
+            ? `⚠️ Bloqueo guardado, pero choca con ${choquesBloqueo.length === 1 ? "el viaje" : "los viajes"} ${choquesBloqueo.map((n) => codigoViaje(n)).join(", ")}: reasignalos si hace falta.`
             : "✅ Bloqueo guardado."}
         </p>
       )}
@@ -94,7 +94,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
                   </Link>
                 ) : e.viaje ? (
                   <Link href={`/viajes/${e.viaje.id}`} className="mt-1 inline-block py-1 text-sm font-medium text-sky-700">
-                    Ver viaje #{e.viaje.numero} →
+                    Ver viaje {codigoViaje(e.viaje.numero)} →
                   </Link>
                 ) : null}
               </li>

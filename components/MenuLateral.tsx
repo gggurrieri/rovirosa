@@ -83,7 +83,7 @@ export function MenuLateral({
           </svg>
         </button>
       </div>
-      {/* Buscar un auto por patente o chasis: a la vista, arriba de las secciones (no es una sección más). */}
+      {/* Buscar un auto por patente o chasis, o un viaje por su código: a la vista, arriba de las secciones (no es una sección más). */}
       <div className="px-3 pb-4 menu-cerrado:px-2">
         <Link
           href="/buscar"
@@ -95,12 +95,12 @@ export function MenuLateral({
           <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
             <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4.5 4.5" />
           </svg>
-          <span className="min-w-0 flex-1 truncate menu-cerrado:sr-only">Buscar auto</span>
+          <span className="min-w-0 flex-1 truncate menu-cerrado:sr-only">Buscar</span>
           <span
             aria-hidden="true"
             className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-md bg-tinta px-2.5 py-1.5 text-sm font-medium text-white shadow-lg menu-cerrado:group-hover:block menu-cerrado:group-focus-visible:block"
           >
-            Buscar auto por patente o chasis
+            Buscar por patente, chasis o código de viaje
           </span>
         </Link>
       </div>

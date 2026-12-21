@@ -27,8 +27,8 @@ describe("armarFila", () => {
   it("un viaje de 3 días ocupa 3 columnas; sin llegada, solo la de salida", () => {
     const f = armarFila("u1", dias, [viaje(13, "2026-12-01", "2026-12-03"), viaje(14, "2026-12-08", null)], []);
     expect(f.segmentos.map((s) => [s.etiqueta, s.inicio, s.fin, s.carril, s.sinLlegada])).toEqual([
-      ["#13", 0, 2, 0, false],
-      ["#14", 7, 7, 0, true],
+      ["V-0013", 0, 2, 0, false],
+      ["V-0014", 7, 7, 0, true],
     ]);
     expect(f.carriles).toBe(1);
     expect(f.choques).toEqual([]);
@@ -45,16 +45,16 @@ describe("armarFila", () => {
   it("superposiciones: van en otro carril y se marcan como choque (viaje con viaje y con bloqueo)", () => {
     const f = armarFila("u1", dias, [viaje(13, "2026-12-01", "2026-12-03"), viaje(15, "2026-12-03", "2026-12-04")], [service]);
     expect(f.segmentos.map((s) => [s.etiqueta, s.carril])).toEqual([
-      ["#13", 0],
-      ["#15", 1],
+      ["V-0013", 0],
+      ["V-0015", 1],
       ["Service", 2],
     ]);
     expect(f.carriles).toBe(3);
     expect(f.choques).toEqual([
-      { desde: "2026-12-03", hasta: "2026-12-03", etiquetas: ["#13", "#15", "Service"] },
-      { desde: "2026-12-04", hasta: "2026-12-04", etiquetas: ["#15", "Service"] },
+      { desde: "2026-12-03", hasta: "2026-12-03", etiquetas: ["V-0013", "V-0015", "Service"] },
+      { desde: "2026-12-04", hasta: "2026-12-04", etiquetas: ["V-0015", "Service"] },
     ]);
-    expect(f.segmentos.filter((s) => s.choca).map((s) => s.etiqueta)).toEqual(["#13", "#15", "Service"]);
+    expect(f.segmentos.filter((s) => s.choca).map((s) => s.etiqueta)).toEqual(["V-0013", "V-0015", "Service"]);
   });
 
   it("solo lo de esa unidad", () => {
@@ -66,9 +66,9 @@ describe("estadoDelDia", () => {
   it("libre, en viaje (con día de vuelta), bloqueado o con choque", () => {
     const viajes = [viaje(13, "2026-12-01", "2026-12-03")];
     expect(estadoDelDia("u1", "2026-12-05", viajes, [service]).tipo).toBe("libre");
-    expect(estadoDelDia("u1", "2026-12-02", viajes, [service])).toMatchObject({ tipo: "viaje", texto: "En viaje #13 · Buenos Aires → Córdoba (vuelve el 03/12)" });
+    expect(estadoDelDia("u1", "2026-12-02", viajes, [service])).toMatchObject({ tipo: "viaje", texto: "En viaje V-0013 · Buenos Aires → Córdoba (vuelve el 03/12)" });
     expect(estadoDelDia("u1", "2026-12-04", viajes, [service])).toMatchObject({ tipo: "bloqueo", texto: "Service hasta el 04/12" });
-    expect(estadoDelDia("u1", "2026-12-03", [...viajes, viaje(15, "2026-12-03", null)], [])).toMatchObject({ tipo: "choque", texto: "Choque: #13 y #15" });
+    expect(estadoDelDia("u1", "2026-12-03", [...viajes, viaje(15, "2026-12-03", null)], [])).toMatchObject({ tipo: "choque", texto: "Choque: V-0013 y V-0015" });
   });
 });
 

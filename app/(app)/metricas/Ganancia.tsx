@@ -2,7 +2,7 @@ import Link from "next/link";
 import { costosDelMes } from "@/lib/costos-fijos";
 import { leerCostosFijos } from "@/lib/datos-costos-fijos";
 import { ajustesGanancia, gananciaDeViajes, mantenimientosDelPeriodo } from "@/lib/datos-ganancia";
-import { formatearPlata } from "@/lib/formato";
+import { codigoViaje, formatearPlata } from "@/lib/formato";
 import { formatearMargen, gananciaPorMes, menosRentables, porUnidad, textoCostoChofer } from "@/lib/ganancia";
 import { nombreMes } from "@/lib/metricas";
 
@@ -145,7 +145,7 @@ export async function Ganancia({ meses, esDueno }: { meses: string[]; esDueno: b
                   <Link href={`/viajes/${v.viaje_id}`} className="flex min-h-toque items-center justify-between gap-3 rounded-lg active:bg-slate-50">
                     <span className="min-w-0">
                       <span className="block font-medium break-words">
-                        #{v.numero} · {v.origen} → {v.destino}
+                        {codigoViaje(v.numero)} · {v.origen} → {v.destino}
                       </span>
                       <span className="block text-xs text-slate-600">
                         {v.unidad ?? "Sin unidad"} · margen {formatearMargen(v.margen)}

@@ -45,15 +45,15 @@ describe("textoResumenCobros", () => {
 describe("textoProximoViaje", () => {
   const v12 = { numero: 12, origen: "Buenos Aires", destino: "Rosario", unidad: "Mosquito 1", autos: 3 };
   it("un viaje", () => {
-    expect(textoProximoViaje({ viajes: [v12] })).toEqual({ titulo: "🚛 Mañana sale el viaje #12", cuerpo: "Buenos Aires → Rosario · Mosquito 1 · 3 autos" });
+    expect(textoProximoViaje({ viajes: [v12] })).toEqual({ titulo: "🚛 Mañana sale el viaje V-0012", cuerpo: "Buenos Aires → Rosario · Mosquito 1 · 3 autos" });
   });
   it("sin unidad y un solo auto", () => {
     expect(textoProximoViaje({ viajes: [{ ...v12, unidad: null, autos: 1 }] }).cuerpo).toBe("Buenos Aires → Rosario · Sin unidad asignada · 1 auto");
   });
   it("varios viajes en una sola notificación", () => {
     const v13 = { ...v12, numero: 13, origen: "Córdoba", destino: "Salta" };
-    expect(textoProximoViaje({ viajes: [v12, v13] })).toEqual({ titulo: "🚛 Mañana salen 2 viajes", cuerpo: "#12 Buenos Aires → Rosario y #13 Córdoba → Salta" });
-    expect(textoProximoViaje({ viajes: [v12, v13, { ...v12, numero: 14 }] }).cuerpo).toBe("#12 Buenos Aires → Rosario, #13 Córdoba → Salta y 1 más");
+    expect(textoProximoViaje({ viajes: [v12, v13] })).toEqual({ titulo: "🚛 Mañana salen 2 viajes", cuerpo: "V-0012 Buenos Aires → Rosario y V-0013 Córdoba → Salta" });
+    expect(textoProximoViaje({ viajes: [v12, v13, { ...v12, numero: 14 }] }).cuerpo).toBe("V-0012 Buenos Aires → Rosario, V-0013 Córdoba → Salta y 1 más");
   });
 });
 
@@ -102,7 +102,7 @@ describe("varios", () => {
 describe("casos de QA", () => {
   it("un origen con coma no rompe la lista de viajes", () => {
     const v = (numero: number, origen: string) => ({ numero, origen, destino: "Rosario", unidad: null, autos: 1 });
-    expect(textoProximoViaje({ viajes: [v(1, "José C. Paz, Bs. As."), v(2, "Pilar")] }).cuerpo).toBe("#1 José C. Paz, Bs. As. → Rosario y #2 Pilar → Rosario");
+    expect(textoProximoViaje({ viajes: [v(1, "José C. Paz, Bs. As."), v(2, "Pilar")] }).cuerpo).toBe("V-0001 José C. Paz, Bs. As. → Rosario y V-0002 Pilar → Rosario");
   });
   it("un saldo de centavos no dice «$ 0»", () => {
     expect(textoResumenCobros({ clientes: 1, montos: { USD: 49 } }).cuerpo).toBe("Tenés cobros pendientes de 1 cliente");
@@ -156,17 +156,17 @@ describe("textoPagos", () => {
 describe("textoEntregas", () => {
   const focus = { dominio: "AB123CD", marca: "Ford", modelo: "Focus" };
   it("un auto de un viaje", () => {
-    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus] }] })).toEqual({ titulo: "✅ Viaje #12: auto entregado", cuerpo: "AB123CD · Ford Focus" });
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus] }] })).toEqual({ titulo: "✅ Viaje V-0012: auto entregado", cuerpo: "AB123CD · Ford Focus" });
   });
   it("sin patente usa marca y modelo", () => {
     expect(textoEntregas({ entregas: [{ viaje: 12, autos: [{ dominio: null, marca: "Ford", modelo: "Focus" }] }] }).cuerpo).toBe("Ford Focus");
   });
   it("varios autos de un viaje", () => {
     const autos = [focus, { ...focus, dominio: "AC456EF" }, { ...focus, dominio: "AD789GH" }];
-    expect(textoEntregas({ entregas: [{ viaje: 12, autos }] })).toEqual({ titulo: "✅ Viaje #12: 3 autos entregados", cuerpo: "AB123CD, AC456EF y 1 más" });
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos }] })).toEqual({ titulo: "✅ Viaje V-0012: 3 autos entregados", cuerpo: "AB123CD, AC456EF y 1 más" });
   });
   it("varios viajes", () => {
-    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus, focus] }, { viaje: 13, autos: [focus] }] })).toEqual({ titulo: "✅ 3 autos entregados", cuerpo: "Viajes #12 y #13" });
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus, focus] }, { viaje: 13, autos: [focus] }] })).toEqual({ titulo: "✅ 3 autos entregados", cuerpo: "Viajes V-0012 y V-0013" });
   });
   it("nunca lleva datos de quien recibe aunque vengan", () => {
     const t = textoEntregas({ entregas: [{ viaje: 12, autos: [focus], receptor_nombre: "Ana Gómez", receptor_dni: "27888999" }] });
@@ -177,12 +177,12 @@ describe("textoEntregas", () => {
 describe("textoViajeAgregado", () => {
   const v13 = { numero: 13, origen: "Córdoba", destino: "Mendoza", unidad: "Mosquito 2", autos: 1 };
   it("uno", () => {
-    expect(textoViajeAgregado({ viajes: [v13] })).toEqual({ titulo: "🚛 Se agregó un viaje para mañana", cuerpo: "#13 Córdoba → Mendoza · Mosquito 2 · 1 auto" });
+    expect(textoViajeAgregado({ viajes: [v13] })).toEqual({ titulo: "🚛 Se agregó un viaje para mañana", cuerpo: "V-0013 Córdoba → Mendoza · Mosquito 2 · 1 auto" });
   });
   it("varios", () => {
     expect(textoViajeAgregado({ viajes: [v13, { ...v13, numero: 14, origen: "Pilar" }] })).toEqual({
       titulo: "🚛 Se agregaron 2 viajes para mañana",
-      cuerpo: "#13 Córdoba → Mendoza y #14 Pilar → Mendoza",
+      cuerpo: "V-0013 Córdoba → Mendoza y V-0014 Pilar → Mendoza",
     });
   });
   it("lo cargado de noche sale a la mañana como «para hoy»", () => {
@@ -218,7 +218,7 @@ describe("contenidoPush de los avisos nuevos", () => {
     const a = contenidoPush({ id: "n1", tipo: "pago_recibido", datos: { pagos: [{ cliente: "A" }] }, url: "/cobros" });
     const b = contenidoPush({ id: "n2", tipo: "pago_recibido", datos: { pagos: [{ cliente: "B" }] }, url: "/cobros" });
     expect(a?.tag).not.toBe(b?.tag);
-    expect(contenidoPush({ id: "n3", tipo: "auto_entregado", datos: { entregas: [{ viaje: 1, autos: [{ dominio: "X" }] }] }, url: "/viajes" })?.titulo).toContain("#1");
+    expect(contenidoPush({ id: "n3", tipo: "auto_entregado", datos: { entregas: [{ viaje: 1, autos: [{ dominio: "X" }] }] }, url: "/viajes" })?.titulo).toContain("V-0001");
     expect(contenidoPush({ id: "n4", tipo: "mantenimiento", datos: { controles: [{ unidad: "U", control: "C", estado: "vencido", por: "dias" }] }, url: "/mantenimiento" })?.tag).toBe("mantenimiento");
     expect(contenidoPush({ id: "n5", tipo: "viaje_agregado", datos: { viajes: [{ numero: 1, origen: "A", destino: "B", autos: 1 }] }, url: "/viajes/x" })?.titulo).toContain("Se agregó");
   });

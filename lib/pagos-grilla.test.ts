@@ -62,7 +62,7 @@ describe("total cobrado", () => {
 
 describe("a qué se aplicó", () => {
   it("lista los viajes y el saldo a favor", () => {
-    expect(aplicadoA(pago())).toBe("#12");
+    expect(aplicadoA(pago())).toBe("V-0012");
     expect(
       aplicadoA(
         pago({
@@ -73,7 +73,7 @@ describe("a qué se aplicó", () => {
           ],
         }),
       ),
-    ).toBe("#12 · a favor $ 200.000");
+    ).toBe("V-0012 · a favor $ 200.000");
     expect(aplicadoA(pago({ aplicaciones: [], a_favor_centavos: 150_000_00 }))).toBe("a favor $ 150.000");
   });
 });
@@ -84,8 +84,8 @@ describe("CSV de pagos para Excel", () => {
     const [encabezado, uno, dos] = csv.replace("﻿", "").split("\r\n");
     expect(csv.startsWith("﻿")).toBe(true);
     expect(encabezado).toBe("Fecha;Cliente;Monto $;Monto US$;Medio;Titular;Aplicado a;A favor $;A favor US$;Comprobante;Estado;Motivo de anulación");
-    expect(uno).toBe("10/12/2026;Autos del Sur SA;150000;;Transferencia;Juan Pérez;#12;0;;Sí;Vigente;");
-    expect(dos).toBe("10/12/2026;Autos del Sur SA;;1234,50;Transferencia;;#12;;0;No;Vigente;");
+    expect(uno).toBe("10/12/2026;Autos del Sur SA;150000;;Transferencia;Juan Pérez;V-0012;0;;Sí;Vigente;");
+    expect(dos).toBe("10/12/2026;Autos del Sur SA;;1234,50;Transferencia;;V-0012;;0;No;Vigente;");
   });
 
   it("marca los anulados y neutraliza textos que Excel tomaría como fórmula", () => {

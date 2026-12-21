@@ -23,7 +23,7 @@ describe("generarICS", () => {
 
   it("un viaje es un evento de día completo de la salida a la llegada (fin exclusivo)", () => {
     expect(ics).toContain("UID:viaje-v1@rovirosa\r\nDTSTAMP:20261127T150405Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261204\r\n");
-    expect(ics).toContain("SUMMARY:#13 Buenos Aires → Córdoba · Mosquito 1\r\n");
+    expect(ics).toContain("SUMMARY:V-0013 Buenos Aires → Córdoba · Mosquito 1\r\n");
     expect(ics).toContain("URL:https://app.ejemplo/viajes/v1\r\n");
   });
 
@@ -58,7 +58,7 @@ describe("linkGoogleCalendar", () => {
     const url = new URL(linkGoogleCalendar(viaje, "https://app.ejemplo/viajes/v1"));
     expect(url.origin + url.pathname).toBe("https://calendar.google.com/calendar/render");
     expect(url.searchParams.get("action")).toBe("TEMPLATE");
-    expect(url.searchParams.get("text")).toBe("#13 Buenos Aires → Córdoba · Mosquito 1");
+    expect(url.searchParams.get("text")).toBe("V-0013 Buenos Aires → Córdoba · Mosquito 1");
     expect(url.searchParams.get("dates")).toBe("20261201/20261204");
     expect(url.searchParams.get("details")).toContain("https://app.ejemplo/viajes/v1");
   });

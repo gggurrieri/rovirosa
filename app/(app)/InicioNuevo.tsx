@@ -9,7 +9,7 @@ import { ChipEtapa } from "@/components/Cobranza";
 import { Boton } from "@/components/ui";
 import type { Alerta } from "@/lib/combustible";
 import { type FilaCobranza, linkLlamada } from "@/lib/cobranza";
-import { formatearFecha } from "@/lib/formato";
+import { codigoViaje, formatearFecha } from "@/lib/formato";
 import { type Mes, puedeEmpezar, type ViajeHoy } from "@/lib/hoy";
 import { type Bloque, fechaLarga, horaEnArgentina, nombreDePila, ordenarBloques, saludo } from "@/lib/inicio";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
@@ -364,7 +364,7 @@ function FilaViaje({ v, hoy, detalle, alerta = false, children }: { v: ViajeHoy;
           {v.origen} → {v.destino}
         </p>
         <p className={`text-sm ${alerta ? "font-medium text-advertencia-fuerte" : "text-tinta-3"}`}>
-          #{v.numero} · {alerta ? detalle : `${v.fecha_salida === hoy ? "hoy" : formatearFecha(v.fecha_salida)} · ${detalle}`}
+          {codigoViaje(v.numero)} · {alerta ? detalle : `${v.fecha_salida === hoy ? "hoy" : formatearFecha(v.fecha_salida)} · ${detalle}`}
         </p>
       </Link>
       {children && <div className="flex shrink-0 items-center gap-1 empty:hidden">{children}</div>}

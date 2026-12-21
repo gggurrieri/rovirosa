@@ -11,7 +11,7 @@ import { Aviso as AvisoUI, Boton } from "@/components/ui";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { obtenerHistorial } from "@/lib/datos-historial";
 import { obtenerViaje } from "@/lib/datos-viajes";
-import { formatearFecha, formatearPlata, hoyEnArgentina } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata, hoyEnArgentina } from "@/lib/formato";
 import { formatearMomento, type LineaHistorial } from "@/lib/historial";
 import { NOMBRE_ESTADO, textoPedido } from "@/lib/viajes";
 import { linkGoogleCalendar } from "@/lib/ics";
@@ -80,12 +80,12 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
 
       {creado && (
         <Aviso>
-          Viaje #{viaje.numero} guardado.{sinIdentificar.length > 0 && ` ${avisoQuedaronSinIdentificar(sinIdentificar.length)}`}
+          Viaje {codigoViaje(viaje.numero)} guardado.{sinIdentificar.length > 0 && ` ${avisoQuedaronSinIdentificar(sinIdentificar.length)}`}
         </Aviso>
       )}
       {typeof editado === "string" && /^\d+$/.test(editado) && (
         <Aviso>
-          Viaje #{viaje.numero} actualizado ({editado} {editado === "1" ? "cambio" : "cambios"}).
+          Viaje {codigoViaje(viaje.numero)} actualizado ({editado} {editado === "1" ? "cambio" : "cambios"}).
         </Aviso>
       )}
       {entregado && <Aviso>Auto entregado ({progreso.texto}).</Aviso>}
@@ -95,15 +95,22 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
       )}
 
       <section className="rounded-2xl bg-superficie p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-tinta-3">
-            <span className="font-semibold text-tinta-2">#{viaje.numero}</span> · {formatearFecha(viaje.fecha_salida)}
-            {viaje.fecha_llegada_estimada && ` → ${formatearFecha(viaje.fecha_llegada_estimada)}`}
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-lg font-bold text-tinta">Viaje {codigoViaje(viaje.numero)}</p>
+            {/* El número de antes de la numeración por empresa, para reconocer documentos viejos (solo acá, nunca en lo público) */}
+            {viaje.numero_anterior !== null && viaje.numero_anterior !== viaje.numero && (
+              <p className="text-sm text-tinta-3">Antes: #{viaje.numero_anterior}</p>
+            )}
+            <p className="text-sm text-tinta-3">
+              {formatearFecha(viaje.fecha_salida)}
+              {viaje.fecha_llegada_estimada && ` → ${formatearFecha(viaje.fecha_llegada_estimada)}`}
+            </p>
+          </div>
           <div className="-my-2 -mr-2 flex items-center gap-1" data-tour="estado">
             <ChipEstado estado={viaje.estado} />
             {puedeCancelar(viaje.estado) && (
-              <MenuMas etiqueta={`Más opciones del viaje #${viaje.numero}`}>
+              <MenuMas etiqueta={`Más opciones del viaje ${codigoViaje(viaje.numero)}`}>
                 <Link
                   href={`/viajes/${viaje.id}?cancelar=1`}
                   replace

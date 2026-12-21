@@ -184,7 +184,7 @@ const RESPUESTAS: Record<string, Respuesta> = {
   ocupada: {
     clave: "ocupada",
     resumen: [
-      "La Amarok está ocupada el lunes 14/12: vuelve de Rosario (viaje #12) el martes 15/12.",
+      "La Amarok está ocupada el lunes 14/12: vuelve de Rosario (viaje V-0012) el martes 15/12.",
       "Ida y vuelta a Bariloche son unos 4 días. Estas son las opciones libres más cercanas:",
     ],
     opciones: ["Reservar la Amarok del jueves 10/12 al domingo 13/12", "Reservar la Amarok del miércoles 16/12 al sábado 19/12", "Reservar el Mosquito 2 del lunes 14/12 al jueves 17/12"],

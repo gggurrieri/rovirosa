@@ -18,7 +18,12 @@ export type DatosRecibo = {
   medio: MedioPago;
   anulado: boolean;
   /** Sin origen ni destino si el viaje no estaba entregado al emitir (el link se puede reenviar). */
-  aplicaciones: { viaje: number; origen: string | null; destino: string | null; vehiculo: string | null; monto_centavos: number }[];
+  /**
+   * viaje_codigo («V-0012») viene en los recibos emitidos desde la numeración por empresa. Los de
+   * antes solo tienen viaje (el número global de entonces): se muestran «Viaje #187» tal cual,
+   * porque leído como código nuevo apuntaría a otro viaje.
+   */
+  aplicaciones: { viaje: number; viaje_codigo?: string | null; origen: string | null; destino: string | null; vehiculo: string | null; monto_centavos: number }[];
   a_favor_centavos: number;
 };
 
@@ -90,6 +95,11 @@ export function mensajeRecibo(d: { cliente: string; empresa: string; numero: num
   return `Hola ${nombre}, te escribo de ${d.empresa}. Te mando el recibo N° ${numeroRecibo(d.numero)} por ${formatearPlata(d.montoCentavos, d.moneda)}. ¡Gracias!\n${d.link}`;
 }
 
+/** «Viaje V-0012» (recibo nuevo) o «Viaje #187» (recibo emitido antes de la numeración por empresa, congelado). */
+export function textoViajeRecibo(a: { viaje: number; viaje_codigo?: string | null }): string {
+  return a.viaje_codigo ? `Viaje ${a.viaje_codigo}` : `Viaje #${a.viaje}`;
+}
+
 /** PDF (A4) del recibo. Si el pago se anuló, sale con la marca ANULADO. */
 /**
  * Lo que dice el recibo, renglón por renglón. Lo usan el PDF y la pantalla de la app: así lo que
@@ -105,7 +115,7 @@ export function contenidoRecibo(d: DatosRecibo) {
     fecha: `Fecha del pago: ${formatearFecha(d.fecha)}`,
     frase: `Recibimos de ${nombreSinAclaracion(d.cliente)} la suma de ${plata} (${montoEnLetras(d.monto_centavos, d.moneda)})${medio ? ` ${medio}` : ""}.`,
     aplicaciones: d.aplicaciones.map((a) => ({
-      texto: `Viaje #${a.viaje}${a.origen && a.destino ? ` (${a.origen} - ${a.destino})` : ""}${a.vehiculo ? ` · ${a.vehiculo}` : ""}`,
+      texto: `${textoViajeRecibo(a)}${a.origen && a.destino ? ` (${a.origen} - ${a.destino})` : ""}${a.vehiculo ? ` · ${a.vehiculo}` : ""}`,
       monto: formatearPlata(a.monto_centavos, d.moneda),
     })),
     aFavor: d.a_favor_centavos > 0 ? { texto: "Queda a favor del cliente", monto: formatearPlata(d.a_favor_centavos, d.moneda) } : null,

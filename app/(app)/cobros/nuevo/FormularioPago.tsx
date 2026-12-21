@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { armarAplicaciones, ordenarPorAntiguedad, parsearPlata, validarAplicaciones } from "@/lib/cobros";
 import type { ItemPendienteDetalle } from "@/lib/datos-cobros";
-import { formatearFecha, formatearPlata, type Moneda } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata, type Moneda } from "@/lib/formato";
 import { ZonaComprobante } from "@/components/ZonaComprobante";
 import { type EstadoFormulario, registrarPago } from "../actions";
 import { CampoPlata } from "@/components/CampoPlata";
@@ -216,7 +216,7 @@ export function FormularioPago({
                       />
                       <span className="flex min-w-0 flex-col">
                         <span className="text-base font-semibold">
-                          Viaje #{item.viaje_numero} · {item.origen} → {item.destino}
+                          Viaje {codigoViaje(item.viaje_numero)} · {item.origen} → {item.destino}
                         </span>
                         <span className="text-sm text-slate-600">
                           {item.vehiculo ? `${item.vehiculo} · ` : ""}
@@ -229,7 +229,7 @@ export function FormularioPago({
                       <div className="mt-3 flex items-center justify-between gap-3 pl-9">
                         <span className="text-sm text-slate-600">Aplicar</span>
                         <CampoPlata
-                          aria-label={`Monto para el viaje ${item.viaje_numero}`}
+                          aria-label={`Monto para el viaje ${codigoViaje(item.viaje_numero)}`}
                           value={manualesTexto[item.item_id] ?? sinSimbolo(aplicado, moneda)}
                           onCambiar={(texto) => setManualesTexto((actual) => ({ ...actual, [item.item_id]: texto }))}
                           className="h-12 w-36 rounded-lg border border-borde-campo px-3 text-right text-lg tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"

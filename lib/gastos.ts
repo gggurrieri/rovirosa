@@ -4,7 +4,7 @@
 
 import { parsearPlata } from "./cobros";
 import { armarCSV, decimal, monto, type Valor } from "./csv";
-import { formatearFecha, sumarDias } from "./formato";
+import { codigoViaje, formatearFecha, sumarDias } from "./formato";
 
 export type TipoGasto = "combustible" | "peaje" | "viatico" | "otro";
 export type Revision = "pendiente" | "aprobado" | "observado";
@@ -188,7 +188,7 @@ export function csvGastos(filas: FilaGastoCSV[]): string {
   const encabezado = ["Fecha", "Viaje", "Ruta", "Unidad", "Chofer", "Tipo", "Monto", "Litros", "Km tablero", "Detalle", "Ticket", "Cargó", "Revisión", "Nota de revisión", "Anulado", "Moneda", "Monto en la moneda", "Cotización"];
   const datos: Valor[][] = filas.map((g) => [
     formatearFecha(g.fecha),
-    g.viaje_numero,
+    codigoViaje(Number(g.viaje_numero)),
     g.ruta,
     g.unidad,
     g.chofer,

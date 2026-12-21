@@ -112,10 +112,10 @@ describe("aCSV", () => {
     expect(csv.startsWith("﻿")).toBe(true);
     const [encabezado, linea] = csv.slice(1).split("\r\n");
     expect(encabezado).toBe(
-      "Número;Salida;Origen;Destino;Unidad;Chofer;Autos;Clientes;Estado;Cobro;Facturado $;Saldo $;Facturado US$;Saldo US$",
+      "Código;Salida;Origen;Destino;Unidad;Chofer;Autos;Clientes;Estado;Cobro;Facturado $;Saldo $;Facturado US$;Saldo US$",
     );
     expect(linea).toBe(
-      '12;21/11/2026;Buenos Aires;Mar del Plata;Mosquito 2;Chofer B;2;"Juan Pérez (ficticio); Colección Ruiz";En viaje;Pendiente;1200000;1200000,50;0;0',
+      'V-0012;21/11/2026;Buenos Aires;Mar del Plata;Mosquito 2;Chofer B;2;"Juan Pérez (ficticio); Colección Ruiz";En viaje;Pendiente;1200000;1200000,50;0;0',
     );
   });
 

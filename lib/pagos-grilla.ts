@@ -2,7 +2,7 @@
 // para el Excel en español. Funciones puras; la búsqueda la hace la base (RLS separa empresas).
 
 import { armarCSV, monto } from "./csv";
-import { formatearFecha, formatearPlata, type Moneda } from "./formato";
+import { codigoViaje, formatearFecha, formatearPlata, type Moneda } from "./formato";
 import type { MedioPago } from "./recibos";
 import type { Montos } from "./tablero";
 
@@ -116,9 +116,9 @@ export function totalPagos(filas: Pick<FilaPagoGrilla, "monto_centavos" | "moned
   return total;
 }
 
-/** «#12 · #15 · a favor $ 200.000»: a qué viajes se aplicó (sin los desaplicados) y lo que sobró. */
+/** «V-0012 · V-0015 · a favor $ 200.000»: a qué viajes se aplicó (sin los desaplicados) y lo que sobró. */
 export function aplicadoA(p: FilaPagoGrilla): string {
-  const partes = p.aplicaciones.filter((a) => !a.desaplicado).map((a) => `#${a.viaje_numero}`);
+  const partes = p.aplicaciones.filter((a) => !a.desaplicado).map((a) => codigoViaje(a.viaje_numero));
   if (p.a_favor_centavos > 0) partes.push(`a favor ${formatearPlata(p.a_favor_centavos, p.moneda)}`);
   return partes.join(" · ");
 }
@@ -141,7 +141,7 @@ export function csvPagos(filas: FilaPagoGrilla[]): string {
         pesos ? null : monto(p.monto_centavos),
         NOMBRE_MEDIO[p.medio] ?? p.medio,
         p.titular,
-        p.anulado_en === null ? p.aplicaciones.filter((a) => !a.desaplicado).map((a) => `#${a.viaje_numero}`).join(" ") : null,
+        p.anulado_en === null ? p.aplicaciones.filter((a) => !a.desaplicado).map((a) => codigoViaje(a.viaje_numero)).join(" ") : null,
         pesos ? monto(p.a_favor_centavos) : null,
         pesos ? null : monto(p.a_favor_centavos),
         p.comprobante_path !== null,
