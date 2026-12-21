@@ -204,7 +204,7 @@ export function FormularioViaje({
         </div>
         <div className="grid grid-cols-1 gap-2">
           {(soloPedido ? tarifas.filter((t) => t.id === tarifaId) : todasLasRutas ? tarifas : tarifas.slice(0, RUTAS_FRECUENTES)).map((t) => (
-            <button key={t.id} type="button" onClick={() => elegirTarifa(t)} className={chip(tarifaId === t.id)}>
+            <button key={t.id} type="button" onClick={() => elegirTarifa(t)} aria-pressed={tarifaId === t.id} className={chip(tarifaId === t.id)}>
               <span className="flex items-center justify-between gap-2">
                 <span>
                   {t.origen} → {t.destino}
@@ -219,7 +219,7 @@ export function FormularioViaje({
             </button>
           )}
           {!soloPedido && (
-            <button type="button" onClick={elegirOtraRuta} className={chip(otraRuta)}>
+            <button type="button" onClick={elegirOtraRuta} aria-pressed={otraRuta} className={chip(otraRuta)}>
               Otra ruta…
             </button>
           )}
@@ -252,7 +252,7 @@ export function FormularioViaje({
         <h2 className="text-base font-semibold text-tinta-2">Unidad</h2>
         <div className="grid grid-cols-3 gap-2">
           {unidades.map((u) => (
-            <button key={u.id} type="button" onClick={() => elegirUnidad(u.id)} className={`${chip(unidadId === u.id)} text-center`}>
+            <button key={u.id} type="button" onClick={() => elegirUnidad(u.id)} aria-pressed={unidadId === u.id} className={`${chip(unidadId === u.id)} text-center`}>
               <span className="block">{u.nombre}</span>
               <span className="block text-xs font-normal text-tinta-3">
                 {u.capacidad_autos} {u.capacidad_autos === 1 ? "auto" : "autos"}

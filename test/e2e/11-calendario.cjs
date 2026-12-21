@@ -44,7 +44,7 @@ const corta = (iso) => fecha(iso).slice(0, 5);
   // Día libre → Nuevo viaje precargado
   await Promise.all([page.waitForURL(/\/viajes\/nuevo\?unidad=/), page.click(`a[aria-label='Nuevo viaje Camioneta ${fecha(c.dias(5))}']`)]);
   c.ok(page.url().includes(`unidad=${CAMIONETA}`) && (await page.inputValue("input[type=date]")) === c.dias(5), "Tocar un día libre abre Nuevo viaje con la unidad y la fecha");
-  c.ok((await page.getByRole("button", { name: "Camioneta 1 auto" }).getAttribute("class")).includes("border-sky-700"), "La unidad ya viene elegida");
+  c.ok((await page.getByRole("button", { name: "Camioneta 1 auto" }).getAttribute("aria-pressed")) === "true", "La unidad ya viene elegida");
 
   // Bloquear con choque, y anular
   await page.goto(`${c.APP}/calendario/bloquear?desde=${c.dias(2)}`);
