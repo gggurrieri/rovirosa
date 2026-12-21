@@ -89,6 +89,41 @@ describe("armarHistorial", () => {
     expect(r).toEqual([{ en: "2026-11-26T17:05:00Z", quien: "Alguien", cambios: ["Agregó un auto"], motivo: null }]);
   });
 
+  it("patente y N.º de chasis de los autos del viaje, con el motivo", () => {
+    const conAutos = { ...ctx, vehiculos: new Map([["ve1", "Audi R8"]]) };
+    const auto = (antes: Record<string, unknown>, despues: Record<string, unknown>, motivo: string | null = null) =>
+      ev({ tabla: "vehiculos", registro_id: "ve1", antes: { marca: "Audi", ...antes }, despues: { marca: "Audi", ...despues }, motivo });
+    expect(armarHistorial([auto({ dominio: "AB123CD", vin: null }, { dominio: "AC456DE", vin: null }, "Estaba mal tipeada")], conAutos)).toEqual([
+      { en: "2026-11-26T17:05:00Z", quien: "Admin", cambios: ["Patente del Audi R8: AB 123 CD → AC 456 DE"], motivo: "Estaba mal tipeada" },
+    ]);
+    expect(armarHistorial([auto({ dominio: null, vin: null }, { dominio: "A123BCD", vin: "XYZ9" })], conAutos)[0].cambios).toEqual([
+      "Patente del Audi R8: sin patente → A 123 BCD",
+      "N.º de chasis del Audi R8: sin chasis → XYZ9",
+    ]);
+    expect(armarHistorial([auto({ dominio: "AB123CD", vin: "XYZ9" }, { dominio: null, vin: null })], conAutos)[0].cambios).toEqual([
+      "Patente del Audi R8: AB 123 CD → sin patente",
+      "N.º de chasis del Audi R8: XYZ9 → sin chasis",
+    ]);
+  });
+
+  it("autos: el alta, otros datos o la normalización (ab-123-cd → AB123CD) no suman líneas", () => {
+    const conAutos = { ...ctx, vehiculos: new Map([["ve1", "Audi R8"]]) };
+    expect(
+      armarHistorial(
+        [
+          ev({ tabla: "vehiculos", registro_id: "ve1", accion: "INSERT", antes: null, despues: { dominio: "AB123CD" } }),
+          ev({ tabla: "vehiculos", registro_id: "ve1", antes: { dominio: "ab-123-cd" }, despues: { dominio: "AB123CD" }, en: "2026-11-27T10:00:00Z" }),
+          ev({ tabla: "vehiculos", registro_id: "ve1", antes: { anio: 2020 }, despues: { anio: 2021 }, en: "2026-11-28T10:00:00Z" }),
+        ],
+        conAutos,
+      ),
+    ).toEqual([]);
+    // Un auto desconocido
+    expect(armarHistorial([ev({ tabla: "vehiculos", registro_id: "ve9", antes: { dominio: null }, despues: { dominio: "AB123CD" } })], ctx)[0].cambios).toEqual([
+      "Patente de un auto: sin patente → AB 123 CD",
+    ]);
+  });
+
   it("descarta cambios sin nada visible", () => {
     expect(armarHistorial([ev({ despues: { ...viaje, km_salida: 10 } })], ctx)).toEqual([]);
   });

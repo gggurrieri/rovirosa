@@ -110,7 +110,7 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
     },
     {
       nombre: "vehiculos.csv",
-      encabezado: ["Cliente", "Marca", "Modelo", "Año", "Dominio", "VIN", "Moneda valor", "Valor declarado", "Alta"],
+      encabezado: ["Cliente", "Marca", "Modelo", "Año", "Patente", "N.º de chasis", "Moneda valor", "Valor declarado", "Alta"],
       filas: d.vehiculos.map((v) => [buscar(clientes, v.cliente_id), texto(v.marca), texto(v.modelo), texto(v.anio), texto(v.dominio), texto(v.vin), moneda(v.moneda_valor), plata(v.valor_declarado_centavos), fechaHora(v.creado_en)]),
     },
     {

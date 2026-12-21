@@ -11,7 +11,7 @@ import type { EstadoViaje } from "./viajes";
 export type Tarifa = { id: string; origen: string; destino: string; precio_base_centavos: number; moneda: Moneda };
 export type Unidad = { id: string; nombre: string; capacidad_autos: number; chofer_habitual_id: string | null };
 export type Chofer = { id: string; nombre: string };
-export type Vehiculo = { id: string; cliente_id: string; marca: string; modelo: string };
+export type Vehiculo = { id: string; cliente_id: string; marca: string; modelo: string; dominio: string | null; vin: string | null };
 export type ViajeAgenda = {
   numero: number;
   origen: string;
@@ -49,7 +49,7 @@ export async function obtenerOpcionesViaje(): Promise<OpcionesViaje> {
     supabase.from("unidades").select("id, nombre, capacidad_autos, chofer_habitual_id").eq("activa", true).order("nombre"),
     supabase.from("choferes").select("id, nombre").eq("activo", true).order("nombre"),
     supabase.from("clientes").select("id, nombre, whatsapp").order("nombre"),
-    supabase.from("vehiculos").select("id, cliente_id, marca, modelo").order("marca"),
+    supabase.from("vehiculos").select("id, cliente_id, marca, modelo, dominio, vin").order("marca"),
     supabase
       .from("viajes")
       .select("numero, origen, destino, unidad_id, chofer_id, fecha_salida, fecha_llegada_estimada, estado")
@@ -114,6 +114,10 @@ export type AutoDelViaje = {
   /** Fecha que pidió el cliente y su margen en días. */
   fecha_deseada: string | null;
   flexibilidad: number;
+  /** El vehículo y su patente y N.º de chasis (normalizados; null = sin cargar). */
+  vehiculo_id: string | null;
+  dominio: string | null;
+  chasis: string | null;
 };
 
 export type DetalleViaje = {
@@ -149,11 +153,19 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
       .select("id, cliente_id, cliente_nombre, vehiculo, moneda, precio_centavos, cobrado_centavos, saldo_centavos, estado_cobro, vencido, fecha_entrega")
       .eq("viaje_id", id)
       .order("cliente_nombre"),
-    supabase.from("items_viaje").select("id, entrega_direccion, fecha_deseada, flexibilidad_dias").eq("viaje_id", id),
+    supabase.from("items_viaje").select("id, vehiculo_id, entrega_direccion, fecha_deseada, flexibilidad_dias").eq("viaje_id", id),
   ]);
   if (viaje.error) fallo("el viaje", viaje.error);
   if (autos.error) fallo("los autos del viaje", autos.error);
   if (entregas.error) fallo("dónde se entrega cada auto", entregas.error);
+  // Patente y chasis de los autos del viaje (RLS: solo vehículos de la empresa)
+  const idsVehiculos = [...new Set((entregas.data ?? []).map((e) => e.vehiculo_id as string | null).filter((v): v is string => Boolean(v)))];
+  const vehiculos = idsVehiculos.length
+    ? await supabase.from("vehiculos").select("id, dominio, vin").in("id", idsVehiculos)
+    : { data: [] as { id: string; dominio: string | null; vin: string | null }[], error: null };
+  if (vehiculos.error) fallo("la patente de los autos", vehiculos.error);
+  const vehiculoDe = new Map((entregas.data ?? []).map((e) => [e.id as string, (e.vehiculo_id as string | null) ?? null]));
+  const identificacionDe = new Map((vehiculos.data ?? []).map((v) => [v.id as string, { dominio: (v.dominio as string | null) ?? null, chasis: (v.vin as string | null) ?? null }]));
   const entregaDe = new Map((entregas.data ?? []).map((e) => [e.id as string, (e.entrega_direccion as string | null) ?? null]));
   const pedidoDe = new Map(
     (entregas.data ?? []).map((e) => [e.id as string, { fecha_deseada: (e.fecha_deseada as string | null) ?? null, flexibilidad: Number(e.flexibilidad_dias ?? 0) }]),
@@ -192,6 +204,9 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
       entrega: entregaDe.get(a.id) ?? null,
       fecha_deseada: pedidoDe.get(a.id)?.fecha_deseada ?? null,
       flexibilidad: pedidoDe.get(a.id)?.flexibilidad ?? 0,
+      vehiculo_id: vehiculoDe.get(a.id) ?? null,
+      dominio: identificacionDe.get(vehiculoDe.get(a.id) ?? "")?.dominio ?? null,
+      chasis: identificacionDe.get(vehiculoDe.get(a.id) ?? "")?.chasis ?? null,
     })),
   };
 }

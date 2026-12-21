@@ -2,12 +2,13 @@
 // Convierte filas técnicas (antes/después en JSON) en frases: "Unidad: Mosquito 1 → Mosquito 2".
 
 import { formatearFecha, formatearPlata, type Moneda, ZONA_HORARIA } from "./formato";
+import { formatearPatente, normalizarIdentificacion } from "./identificacion-auto";
 import { type EstadoViaje, NOMBRE_ESTADO } from "./viajes";
 
 type Fila = Record<string, unknown>;
 
 export type EventoAuditoria = {
-  tabla: "viajes" | "items_viaje";
+  tabla: "viajes" | "items_viaje" | "vehiculos";
   registro_id: string;
   accion: "INSERT" | "UPDATE";
   antes: Fila | null;
@@ -24,6 +25,8 @@ export type ContextoHistorial = {
   choferes: Map<string, string>;
   /** item_id → "Audi R8 (Juan Pérez)" */
   autos: Map<string, string>;
+  /** vehiculo_id → "Audi R8" (para los cambios de patente y chasis) */
+  vehiculos?: Map<string, string>;
 };
 
 export type LineaHistorial = { en: string; quien: string; cambios: string[]; motivo: string | null };
@@ -93,6 +96,24 @@ function cambiosDeAuto(e: EventoAuditoria, ctx: ContextoHistorial, conEstado: bo
   return r;
 }
 
+/** "Patente del Audi R8: AB 123 CD → AC 456 DE". Solo cambios reales (no la normalización). */
+function cambiosDeVehiculo(e: EventoAuditoria, ctx: ContextoHistorial): string[] {
+  if (e.accion !== "UPDATE") return [];
+  const auto = ctx.vehiculos?.get(e.registro_id);
+  const delAuto = auto ? `del ${auto}` : "de un auto";
+  const r: string[] = [];
+  const valor = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
+  const cambio = (campo: "dominio" | "vin", titulo: string, vacio: string, mostrar: (v: string) => string) => {
+    const antes = valor(e.antes?.[campo]);
+    const despues = valor(e.despues?.[campo]);
+    if (normalizarIdentificacion(antes) === normalizarIdentificacion(despues)) return;
+    r.push(`${titulo} ${delAuto}: ${antes ? mostrar(antes) : vacio} → ${despues ? mostrar(despues) : vacio}`);
+  };
+  cambio("dominio", "Patente", "sin patente", formatearPatente);
+  cambio("vin", "N.º de chasis", "sin chasis", (v) => v);
+  return r;
+}
+
 export function armarHistorial(eventos: EventoAuditoria[], ctx: ContextoHistorial): LineaHistorial[] {
   // Un guardado = mismo momento y mismo usuario.
   const grupos = new Map<string, EventoAuditoria[]>();
@@ -111,6 +132,7 @@ export function armarHistorial(eventos: EventoAuditoria[], ctx: ContextoHistoria
       : [
           ...grupo.filter((e) => e.tabla === "viajes").flatMap((e) => cambiosDeViaje(e, ctx)),
           ...grupo.filter((e) => e.tabla === "items_viaje").flatMap((e) => cambiosDeAuto(e, ctx, conEstado)),
+          ...grupo.filter((e) => e.tabla === "vehiculos").flatMap((e) => cambiosDeVehiculo(e, ctx)),
         ];
     if (cambios.length === 0) continue;
     lineas.push({

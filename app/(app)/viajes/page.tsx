@@ -4,7 +4,7 @@ import { PedidosAsistente } from "@/components/asistente/PedidosAsistente";
 import { soyAdminPlataforma } from "@/lib/datos-plataforma";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Boton, EstadoVacio } from "@/components/ui";
+import { Boton, EstadoVacio, estiloCampo } from "@/components/ui";
 import { ChipEstado } from "@/components/ChipEstado";
 import { Montos } from "@/components/Montos";
 import { buscarViajes, opcionesFiltros } from "@/lib/datos-grilla";
@@ -20,12 +20,12 @@ const POR_PAGINA = 50;
 const montos = (ars: number, usd: number): TipoMontos => (usd > 0 ? { ARS: ars, USD: usd } : { ARS: ars });
 
 const COLOR_COBRO: Record<FilaGrilla["cobro"], string> = {
-  pendiente: "text-red-700",
-  parcial: "text-amber-800",
-  pagado: "text-emerald-700",
-  vencido: "font-semibold text-red-700",
-  cancelado: "text-slate-600",
-  sin_autos: "text-slate-600",
+  pendiente: "text-peligro",
+  parcial: "text-advertencia",
+  pagado: "text-exito",
+  vencido: "font-semibold text-peligro",
+  cancelado: "text-tinta-3",
+  sin_autos: "text-tinta-3",
 };
 
 export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
@@ -43,7 +43,7 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex w-full items-center justify-between gap-3 lg:w-auto">
           <h1 className="text-2xl font-bold">
-            Viajes <span className="text-base font-normal text-slate-600">({total})</span>
+            Viajes <span className="text-base font-normal text-tinta-3">({total})</span>
           </h1>
           <Tour id="viajes" />
         </div>
@@ -53,22 +53,42 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
               href={`/viajes/exportar${qs ? `?${qs}` : ""}`}
               download
               data-tour="exportar"
-              className="hidden h-11 items-center rounded-lg border border-borde-campo bg-white px-4 text-base font-medium text-slate-800 lg:flex"
+              className="hidden h-11 items-center rounded-lg border border-borde-campo bg-superficie px-4 text-base font-medium text-tinta lg:flex"
             >
               ⬇ Exportar a Excel
             </a>
           ) : (
-            <span className="hidden h-11 items-center px-4 text-sm text-slate-600 lg:flex">No hay viajes para exportar</span>
+            <span className="hidden h-11 items-center px-4 text-sm text-tinta-3 lg:flex">No hay viajes para exportar</span>
           )}
           <Link
             href="/viajes/nuevo"
             data-tour="nuevo-viaje"
-            className="flex h-14 flex-1 items-center justify-center rounded-xl bg-sky-700 px-6 text-lg font-semibold text-white active:bg-sky-800 lg:h-11 lg:flex-none lg:rounded-lg lg:text-base"
+            className="flex h-14 flex-1 items-center justify-center rounded-xl bg-primario px-6 text-lg font-semibold text-white active:bg-primario-fuerte lg:h-11 lg:flex-none lg:rounded-lg lg:text-base"
           >
             Nuevo viaje
           </Link>
         </div>
       </div>
+
+      {/* Celular: buscar un auto por patente o chasis sin salir de Viajes (en la compu está en el menú lateral). */}
+      <form action="/buscar" method="get" role="search" className="flex gap-2 lg:hidden">
+        <input
+          name="q"
+          type="search"
+          aria-label="Buscar por patente o chasis"
+          placeholder="Buscar por patente o chasis"
+          maxLength={60}
+          autoCapitalize="characters"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+          className={`${estiloCampo} min-w-0 flex-1 placeholder:normal-case`}
+        />
+        <button type="submit" className="min-h-campo shrink-0 rounded-control border border-borde-campo bg-superficie px-4 text-base font-medium text-tinta active:bg-fondo">
+          Buscar
+        </button>
+      </form>
 
       {/* Prototipo del asistente: lo que el dueño reservó y falta completar (solo soporte). */}
       {soporte && <PedidosAsistente />}
@@ -76,7 +96,7 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
       <FiltrosViajes key={qs} filtros={filtros} unidades={opciones.unidades} clientes={opciones.clientes} />
 
       {filtros.fechasInvertidas && (
-        <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+        <p role="status" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-fuerte">
           Las fechas estaban al revés: se buscó del {formatearFecha(filtros.desde!)} al {formatearFecha(filtros.hasta!)}.
         </p>
       )}
@@ -115,10 +135,10 @@ function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
         const debe = v.saldo_ars + v.saldo_usd > 0;
         return (
           <li key={v.id}>
-            <Link href={`/viajes/${v.id}`} className="block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50">
+            <Link href={`/viajes/${v.id}`} className="block rounded-2xl bg-superficie p-4 shadow-sm active:bg-fondo">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-slate-600">
-                  <span className="font-semibold text-slate-700">#{v.numero}</span> · {formatearFecha(v.fecha_salida)}
+                <p className="text-sm text-tinta-3">
+                  <span className="font-semibold text-tinta-2">#{v.numero}</span> · {formatearFecha(v.fecha_salida)}
                 </p>
                 <ChipEstado estado={v.estado} />
               </div>
@@ -126,13 +146,13 @@ function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
                 {v.origen} → {v.destino}
               </p>
               <div className="mt-2 flex items-end justify-between gap-3">
-                <p className="text-base text-slate-600">
+                <p className="text-base text-tinta-3">
                   {v.unidad ?? "Sin unidad"}
                   {v.estado === "en_viaje" && v.entregados > 0 && ` · ${v.entregados} de ${v.autos} entregados`}
                 </p>
                 <div className="text-right">
-                  <p className="text-xs text-slate-600">Saldo</p>
-                  <p className={`text-base font-semibold tabular-nums ${debe ? "text-red-700" : "text-emerald-700"}`}>
+                  <p className="text-xs text-tinta-3">Saldo</p>
+                  <p className={`text-base font-semibold tabular-nums ${debe ? "text-peligro" : "text-exito"}`}>
                     <Montos montos={montos(v.saldo_ars, v.saldo_usd)} />
                   </p>
                 </div>
@@ -160,9 +180,9 @@ const COLUMNAS: { orden: Orden | null; texto: string; clases?: string; numerica?
 /** Computadora: tabla con orden por columna. Toda la fila abre el detalle. */
 function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filtros; cliente: string | null }) {
   return (
-    <div className="hidden overflow-x-auto rounded-2xl bg-white shadow-sm lg:block" data-tour="lista-viajes">
+    <div className="hidden overflow-x-auto rounded-2xl bg-superficie shadow-sm lg:block" data-tour="lista-viajes">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 text-slate-600">
+        <thead className="border-b border-borde text-tinta-3">
           <tr>
             {COLUMNAS.map((c) => {
               const activa = c.orden !== null && filtros.orden === c.orden;
@@ -175,7 +195,7 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
                   className={`px-3 py-3 font-medium whitespace-nowrap ${c.numerica ? "text-right" : ""} ${c.clases ?? ""}`}
                 >
                   {c.orden ? (
-                    <Link href={`/viajes?${filtrosAURL(filtros, { orden: c.orden, dir, pagina: 1 })}`} className="hover:text-sky-700">
+                    <Link href={`/viajes?${filtrosAURL(filtros, { orden: c.orden, dir, pagina: 1 })}`} className="hover:text-primario">
                       {c.texto}
                       {(c.texto === "Facturado" || c.texto === "Saldo") && cliente ? " *" : ""}
                       {activa && (filtros.dir === "asc" ? " ▲" : " ▼")}
@@ -190,7 +210,7 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
         </thead>
         <tbody>
           {filas.map((v) => (
-            <tr key={v.id} className="relative border-b border-slate-100 last:border-0 hover:bg-sky-50">
+            <tr key={v.id} className="relative border-b border-borde last:border-0 hover:bg-primario-suave">
               <td className="px-3 py-3 text-right font-semibold tabular-nums">
                 {/* El link se estira sobre toda la fila: un clic en cualquier parte abre el viaje. */}
                 <Link href={`/viajes/${v.id}`} className="after:absolute after:inset-0" aria-label={`Viaje ${v.numero}`}>
@@ -211,7 +231,7 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
               <td className="px-3 py-3 whitespace-nowrap">
                 <ChipEstado estado={v.estado} />
                 {v.estado === "en_viaje" && v.entregados > 0 && (
-                  <span className="ml-1 text-xs text-slate-600">
+                  <span className="ml-1 text-xs text-tinta-3">
                     {v.entregados}/{v.autos} entregados
                   </span>
                 )}
@@ -235,7 +255,7 @@ type Totales = { facturado_ars: number; saldo_ars: number; facturado_usd: number
 
 function Totales({ total, totales, cliente }: { total: number; totales: Totales; cliente: string | null }) {
   return (
-    <section aria-label="Totales" className="flex flex-col gap-1 rounded-2xl bg-slate-200/60 p-4 text-base">
+    <section aria-label="Totales" className="flex flex-col gap-1 rounded-2xl bg-borde/40 p-4 text-base">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <p className="font-semibold">
           {total} {total === 1 ? "viaje" : "viajes"}
@@ -249,7 +269,7 @@ function Totales({ total, totales, cliente }: { total: number; totales: Totales;
           {totales.saldo_usd > 0 && <strong className="ml-2 tabular-nums">{formatearPlata(totales.saldo_usd, "USD")}</strong>}
         </p>
       </div>
-      {cliente && <p className="text-sm text-slate-600">* Facturado y saldo de los autos de {cliente}.</p>}
+      {cliente && <p className="text-sm text-tinta-3">* Facturado y saldo de los autos de {cliente}.</p>}
     </section>
   );
 }
@@ -259,21 +279,21 @@ function Paginas({ filtros, paginas }: { filtros: Filtros; paginas: number }) {
   return (
     <nav aria-label="Páginas" className="flex items-center justify-center gap-4 text-base">
       {filtros.pagina > 1 ? (
-        <Link href={enlace(filtros.pagina - 1)} className="font-medium text-sky-700">
+        <Link href={enlace(filtros.pagina - 1)} className="font-medium text-primario">
           ‹ Anterior
         </Link>
       ) : (
-        <span className="text-slate-600">‹ Anterior</span>
+        <span className="text-tinta-3">‹ Anterior</span>
       )}
       <span>
         Página {filtros.pagina} de {paginas}
       </span>
       {filtros.pagina < paginas ? (
-        <Link href={enlace(filtros.pagina + 1)} className="font-medium text-sky-700">
+        <Link href={enlace(filtros.pagina + 1)} className="font-medium text-primario">
           Siguiente ›
         </Link>
       ) : (
-        <span className="text-slate-600">Siguiente ›</span>
+        <span className="text-tinta-3">Siguiente ›</span>
       )}
     </nav>
   );

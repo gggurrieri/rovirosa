@@ -27,6 +27,9 @@ const enlace = (page, nombre) => menu(page).getByRole("link", { name: new RegExp
     c.ok((await menu(page).getByText("Nuevo").count()) === 0, "sin novedades no hay marcas");
     // Con el teclado se llega a las secciones
     await page.locator("button[aria-controls=menu-secciones]").focus();
+    // Primero «Buscar auto» (arriba de las secciones), después Inicio
+    await page.keyboard.press("Tab");
+    c.ok(await page.evaluate(() => document.activeElement?.getAttribute("href") === "/buscar"), "con Tab se llega a Buscar auto");
     await page.keyboard.press("Tab");
     c.ok(await page.evaluate(() => document.activeElement?.getAttribute("href") === "/"), "con Tab se llega a Inicio");
     await page.context().close();

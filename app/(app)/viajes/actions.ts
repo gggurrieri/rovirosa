@@ -1,6 +1,7 @@
 "use server";
 import { exigirAppAccion } from "@/lib/guardia";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { existeViaje, obtenerOpcionesViaje, obtenerViaje, viajeOriginal } from "@/lib/datos-viajes";
@@ -10,6 +11,13 @@ import { mensajeDeBase } from "@/lib/errores";
 import { anotarFlujo, inicio } from "@/lib/flujos";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { armarViaje } from "@/lib/viajes";
+import {
+  type AutoCargado,
+  type AutoRepetido,
+  cambiosIdentificacion,
+  validarIdentificacion,
+  versionIdentificacion,
+} from "@/lib/identificacion-auto";
 
 export type EstadoFormulario = { error: string | null };
 
@@ -39,6 +47,8 @@ const datosViaje = z.object({
         entrega: z.string().max(200).optional(),
         fecha_deseada: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).optional(),
         flexibilidad: z.number().int().min(0).max(30).optional(),
+        dominio: z.string().max(40).optional(),
+        chasis: z.string().max(60).optional(),
       }),
     )
     .max(20),
@@ -134,6 +144,8 @@ const auto = z.object({
   entrega: z.string().max(200).optional(),
   fecha_deseada: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).optional(),
   flexibilidad: z.number().int().min(0).max(30).optional(),
+  dominio: z.string().max(40).optional(),
+  chasis: z.string().max(60).optional(),
 });
 const datosEdicion = z.object({
   viaje_id: z.guid(),
@@ -270,3 +282,98 @@ export async function deshacerEntrega(_anterior: EstadoFormulario, formData: For
   if (error) return { error: mensajeDeBase(error) };
   redirect(`/viajes/${d.viaje_id}?entrega_deshecha=1`);
 }
+
+// -----------------------------------------------------------------------------
+// Patente y N.º de chasis de un auto, desde el detalle del viaje (en cualquier estado)
+// -----------------------------------------------------------------------------
+export type EstadoIdentificar = { error: string | null; ok?: boolean; repetidos?: AutoRepetido[]; pideMotivo?: boolean };
+
+const MENSAJE_MOTIVO = "Escribí el motivo: este auto ya tiene una constancia firmada";
+
+const datosIdentificar = z.object({
+  viaje_id: z.guid(),
+  vehiculo_id: z.guid(),
+  dominio: z.string().max(40),
+  chasis: z.string().max(60),
+  dominio_original: z.string().max(10),
+  chasis_original: z.string().max(25),
+  motivo: z.string().max(300),
+});
+
+export async function identificarAuto(_anterior: EstadoIdentificar, formData: FormData): Promise<EstadoIdentificar> {
+  await exigirAppAccion();
+  const validacion = datosIdentificar.safeParse({
+    viaje_id: formData.get("viaje_id"),
+    vehiculo_id: formData.get("vehiculo_id"),
+    dominio: String(formData.get("dominio") ?? ""),
+    chasis: String(formData.get("chasis") ?? ""),
+    dominio_original: String(formData.get("dominio_original") ?? ""),
+    chasis_original: String(formData.get("chasis_original") ?? ""),
+    motivo: String(formData.get("motivo") ?? ""),
+  });
+  if (!validacion.success) return { error: "Revisá la patente, el N.º de chasis y el motivo." };
+  const d = validacion.data;
+  // Lo que vio la pantalla: con eso la base sabe si el auto cambió mientras se editaba.
+  const original = { dominio: d.dominio_original || null, chasis: d.chasis_original || null };
+  // Mismas reglas que la base. Solo se manda lo que se tocó: null = no se toca, "" = se borra.
+  const cambios = cambiosIdentificacion(original, d);
+  if (!cambios.ok) return { error: cambios.error };
+  if (!cambios.cambia) return { error: null, ok: true, repetidos: [] };
+
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("identificar_auto", {
+    p_vehiculo_id: d.vehiculo_id,
+    p_dominio: cambios.dominio,
+    p_chasis: cambios.chasis,
+    p_motivo: d.motivo.trim() || null,
+    p_version: versionIdentificacion(original.dominio, original.chasis),
+  });
+  if (error) {
+    const mensaje = mensajeDeBase(error);
+    return { error: mensaje, pideMotivo: mensaje.startsWith(MENSAJE_MOTIVO) };
+  }
+  revalidatePath(`/viajes/${d.viaje_id}`);
+  const repetidos = ((data as { repetidos?: AutoRepetido[] } | null)?.repetidos ?? []).slice(0, 5);
+  return { error: null, ok: true, repetidos };
+}
+
+// -----------------------------------------------------------------------------
+// Al cargar un auto nuevo en un viaje: ¿ya hay uno con esa patente o ese chasis?
+// Liviana: dos consultas exactas sobre vehiculos (RLS deja ver solo los de la empresa).
+// -----------------------------------------------------------------------------
+const datosAutoCargado = z.object({ dominio: z.string().max(40).optional(), chasis: z.string().max(60).optional() });
+
+export async function buscarAutosCargados(entrada: { dominio?: string; chasis?: string }): Promise<AutoCargado[]> {
+  await exigirAppAccion();
+  const validacion = datosAutoCargado.safeParse(entrada);
+  if (!validacion.success) return [];
+  const id = validarIdentificacion(validacion.data);
+  if (!id.ok || (id.dominio === null && id.chasis === null)) return [];
+
+  const supabase = await crearClienteServidor();
+  const columnas = "id, marca, modelo, dominio, vin, cliente_id, clientes(nombre)";
+  const consultas = [
+    id.dominio ? supabase.from("vehiculos").select(columnas).eq("dominio", id.dominio).limit(5) : null,
+    id.chasis ? supabase.from("vehiculos").select(columnas).eq("vin", id.chasis).limit(5) : null,
+  ];
+  const resultados = await Promise.all(consultas.map((c) => c ?? Promise.resolve({ data: [], error: null })));
+  const autos = new Map<string, AutoCargado>();
+  for (const r of resultados) {
+    if (r.error) return []; // Es solo un aviso: si falla, se carga igual.
+    for (const v of (r.data ?? []) as unknown as FilaAutoCargado[]) {
+      const cliente = Array.isArray(v.clientes) ? v.clientes[0] : v.clientes;
+      autos.set(v.id, { id: v.id, marca: v.marca, modelo: v.modelo, dominio: v.dominio, vin: v.vin, cliente_id: v.cliente_id, cliente: cliente?.nombre ?? "" });
+    }
+  }
+  return [...autos.values()];
+}
+
+type FilaAutoCargado = {
+  id: string;
+  marca: string;
+  modelo: string;
+  dominio: string | null;
+  vin: string | null;
+  cliente_id: string;
+  clientes: { nombre: string } | { nombre: string }[] | null;
+};

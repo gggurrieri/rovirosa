@@ -29,7 +29,7 @@ const estadoInicial: EstadoFormulario = { error: null };
 const campo = estiloCampo;
 const chip = (activo: boolean) =>
   `min-h-12 rounded-xl border px-3 py-2 text-base font-medium disabled:opacity-60 ${
-    activo ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-800"
+    activo ? "border-primario bg-primario-suave text-primario-fuerte" : "border-borde-campo bg-superficie text-tinta"
   }`;
 
 const AYUDA: Partial<Record<ViajeOriginal["estado"], string>> = {
@@ -95,7 +95,7 @@ export function FormularioEdicion({
     pedidos,
     quitar,
     anticipos,
-    agregar: agregar.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad }) => ({
+    agregar: agregar.map(({ cliente_id, cliente_nuevo, vehiculo_id, marca, modelo, precio, entrega, fecha_deseada, flexibilidad, dominio, chasis }) => ({
       cliente_id,
       cliente_nuevo,
       vehiculo_id,
@@ -105,6 +105,8 @@ export function FormularioEdicion({
       entrega,
       fecha_deseada,
       flexibilidad,
+      dominio,
+      chasis,
     })),
     motivo,
   };
@@ -159,7 +161,7 @@ export function FormularioEdicion({
       <input type="hidden" name="edicion" value={JSON.stringify({ viaje_id: viajeId, version, confirmarCero, ...borrador })} />
 
       {AYUDA[original.estado] && (
-        <p className="rounded-xl bg-sky-50 px-4 py-3 text-base text-sky-900">{AYUDA[original.estado]}</p>
+        <p className="rounded-xl bg-primario-suave px-4 py-3 text-base text-primario-fuerte">{AYUDA[original.estado]}</p>
       )}
 
       {/* Ruta y fechas */}
@@ -169,18 +171,18 @@ export function FormularioEdicion({
         <CampoLugar nombre="destino" etiqueta="Destino" valor={destino} deshabilitado={!puede("destino")} propios={lugaresUsados} conServicio={conServicio}
           clase={campo} onEscribir={setDestino} onElegir={(t) => setDestino(t)} />
         <label className="flex flex-col gap-1">
-          <span className="text-sm text-slate-600">Salida</span>
+          <span className="text-sm text-tinta-3">Salida</span>
           <input name="fecha_salida" type="date" value={fechaSalida} disabled={!puede("fecha_salida")} onChange={(e) => setFechaSalida(e.target.value)} className={campo} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-sm text-slate-600">Llegada estimada</span>
+          <span className="text-sm text-tinta-3">Llegada estimada</span>
           <input name="fecha_llegada" type="date" value={fechaLlegada} min={fechaSalida} disabled={!puede("fecha_llegada")} onChange={(e) => setFechaLlegada(e.target.value)} className={campo} />
         </label>
       </section>
 
       {/* Unidad y chofer */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold text-slate-700">Unidad</h2>
+        <h2 className="text-base font-semibold text-tinta-2">Unidad</h2>
         <div className="grid grid-cols-3 gap-2">
           {unidades.map((u) => (
             <button
@@ -196,7 +198,7 @@ export function FormularioEdicion({
           ))}
         </div>
         <label className="flex items-center gap-3">
-          <span className="shrink-0 text-base text-slate-700">Chofer</span>
+          <span className="shrink-0 text-base text-tinta-2">Chofer</span>
           <select name="chofer" value={choferId ?? ""} disabled={!puede("chofer_id")} onChange={(e) => setChoferId(e.target.value || null)} className={campo}>
             <option value="">Sin asignar</option>
             {choferes.map((c) => (
@@ -207,12 +209,12 @@ export function FormularioEdicion({
           </select>
         </label>
         {avisos.map((aviso) => (
-          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+          <p key={aviso} role="status" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-fuerte">
             ⚠️ {aviso} Podés guardar igual.
           </p>
         ))}
         {avisosPedido.map((aviso) => (
-          <p key={aviso} role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900">
+          <p key={aviso} role="status" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-fuerte">
             ⚠️ {aviso} Podés guardar igual.
           </p>
         ))}
@@ -220,47 +222,47 @@ export function FormularioEdicion({
 
       {/* Autos */}
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold text-slate-700">Autos</h2>
+        <h2 className="text-base font-semibold text-tinta-2">Autos</h2>
         {original.autos.map((a) => {
           const seQuita = quitar.includes(a.item_id);
           return (
-            <div key={a.item_id} className={`flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ${seQuita ? "opacity-60" : ""}`}>
+            <div key={a.item_id} className={`flex flex-col gap-3 rounded-2xl bg-superficie p-4 shadow-sm ${seQuita ? "opacity-60" : ""}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-base font-semibold break-words">{a.nombre}</p>
                   {a.cobrado_centavos > 0 && (
-                    <p className="text-sm text-slate-600">Cobrado {formatearPlata(a.cobrado_centavos, a.moneda)}</p>
+                    <p className="text-sm text-tinta-3">Cobrado {formatearPlata(a.cobrado_centavos, a.moneda)}</p>
                   )}
                 </div>
                 {puedeCambiarAutos(original.estado) &&
                   (seQuita ? (
-                    <button type="button" onClick={() => setQuitar((l) => l.filter((x) => x !== a.item_id))} className="shrink-0 text-sm font-medium text-sky-700">
+                    <button type="button" onClick={() => setQuitar((l) => l.filter((x) => x !== a.item_id))} className="shrink-0 text-sm font-medium text-primario">
                       Deshacer
                     </button>
                   ) : (
-                    <button type="button" onClick={() => setQuitar((l) => [...l, a.item_id])} className="shrink-0 text-sm font-medium text-red-700">
+                    <button type="button" onClick={() => setQuitar((l) => [...l, a.item_id])} className="shrink-0 text-sm font-medium text-peligro">
                       Quitar
                     </button>
                   ))}
               </div>
               {seQuita ? (
                 <div className="flex flex-col gap-2">
-                  <p className="text-sm font-medium text-red-700">Se quita al guardar.</p>
+                  <p className="text-sm font-medium text-peligro">Se quita al guardar.</p>
                   {a.cobrado_centavos > 0 && (
                     <fieldset className="flex flex-col gap-2">
-                      <legend className="mb-1 text-sm font-medium text-slate-700">Ya se cobró {formatearPlata(a.cobrado_centavos, a.moneda)}. ¿Qué pasa con esa plata?</legend>
+                      <legend className="mb-1 text-sm font-medium text-tinta-2">Ya se cobró {formatearPlata(a.cobrado_centavos, a.moneda)}. ¿Qué pasa con esa plata?</legend>
                       {(["sena", "a_favor"] as const).map((opcion) => (
-                        <label key={opcion} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-borde-campo px-3 py-2 has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50">
+                        <label key={opcion} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-borde-campo px-3 py-2 has-[:checked]:border-primario has-[:checked]:bg-primario-suave">
                           <input
                             type="radio"
                             name={`anticipo-${a.item_id}`}
                             checked={anticipos[a.item_id] === opcion}
                             onChange={() => setAnticipos((x) => ({ ...x, [a.item_id]: opcion }))}
-                            className="mt-1 h-5 w-5 accent-sky-700"
+                            className="mt-1 h-5 w-5 accent-primario"
                           />
                           <span className="flex flex-col">
                             <span className="text-base font-medium">{opcion === "sena" ? "Queda como seña" : "Queda a favor del cliente"}</span>
-                            <span className="text-sm text-slate-600">
+                            <span className="text-sm text-tinta-3">
                               {textoAnticipo(opcion, { [a.moneda]: a.cobrado_centavos }, a.nombre.replace(/^.*\((.*)\)$/, "$1"))}
                             </span>
                           </span>
@@ -271,7 +273,7 @@ export function FormularioEdicion({
                 </div>
               ) : (
                 <label className="flex items-center justify-between gap-3">
-                  <span className="shrink-0 text-base text-slate-700">Precio ({a.moneda === "ARS" ? "$" : "US$"})</span>
+                  <span className="shrink-0 text-base text-tinta-2">Precio ({a.moneda === "ARS" ? "$" : "US$"})</span>
                   <CampoPlata
                     aria-label={`Precio del ${a.nombre}`}
                     value={precios[a.item_id] ?? ""}
@@ -315,7 +317,7 @@ export function FormularioEdicion({
             type="button"
             disabled={lleno}
             onClick={() => setAgregar((lista) => [...lista, autoVacio("")])}
-            className="h-12 rounded-xl border-2 border-dashed border-borde-campo text-base font-medium text-sky-700 disabled:text-slate-600"
+            className="h-12 rounded-xl border-2 border-dashed border-borde-campo text-base font-medium text-primario disabled:text-tinta-3"
           >
             {lleno ? `${unidad?.nombre} está completo (${unidad?.capacidad_autos})` : "+ Agregar otro auto"}
           </button>
@@ -323,28 +325,28 @@ export function FormularioEdicion({
       </section>
 
       <label className="flex flex-col gap-1">
-        <span className="text-sm text-slate-600">Notas (direcciones, contactos, horarios)</span>
+        <span className="text-sm text-tinta-3">Notas (direcciones, contactos, horarios)</span>
         <textarea name="notas" value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={1000} rows={3} className="rounded-lg border border-borde-campo px-3 py-2 text-base" />
       </label>
 
       {(cambioPrecio || quitaConPagos || motivo !== "") && (
         <label className="flex flex-col gap-1">
-          <span className="text-sm text-slate-600">
+          <span className="text-sm text-tinta-3">
             Motivo del cambio {pideMotivo ? "(obligatorio)" : "(opcional)"}
           </span>
           <input name="motivo" value={motivo} maxLength={300} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: se sumó un peaje" className={campo} />
         </label>
       )}
 
-      {!armado.ok && <p className="text-base text-slate-600">Revisá: {armado.error}</p>}
+      {!armado.ok && <p className="text-base text-tinta-3">Revisá: {armado.error}</p>}
       {necesitaConfirmar && (
-        <label className="flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-base text-amber-900">
-          <input type="checkbox" checked={confirmarCero} onChange={(e) => setConfirmarCero(e.target.checked)} className="mt-1 h-5 w-5 accent-amber-700" />
+        <label className="flex items-start gap-3 rounded-xl bg-advertencia-suave p-4 text-base text-advertencia-fuerte">
+          <input type="checkbox" checked={confirmarCero} onChange={(e) => setConfirmarCero(e.target.checked)} className="mt-1 h-5 w-5 accent-advertencia" />
           Confirmo que {armado.autosEnCero === 1 ? "hay un auto" : `hay ${armado.autosEnCero} autos`} a $ 0.
         </label>
       )}
       {estado.error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800">
+        <p role="alert" className="rounded-xl bg-peligro-suave px-4 py-3 text-base text-peligro-fuerte">
           {estado.error}
         </p>
       )}
@@ -352,11 +354,11 @@ export function FormularioEdicion({
         <button
           type="submit"
           disabled={!puedeGuardar}
-          className="h-14 rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:bg-slate-300 disabled:text-slate-600"
+          className="h-14 rounded-xl bg-primario text-lg font-semibold text-white active:bg-primario-fuerte disabled:bg-borde disabled:text-tinta-3"
         >
           {enviando ? "Guardando…" : cantidad === 0 ? "Sin cambios" : `Guardar ${cantidad} ${cantidad === 1 ? "cambio" : "cambios"}`}
         </button>
-        <Link href={`/viajes/${viajeId}`} className="text-center text-base font-medium text-slate-600">
+        <Link href={`/viajes/${viajeId}`} className="text-center text-base font-medium text-tinta-3">
           Cancelar
         </Link>
       </div>

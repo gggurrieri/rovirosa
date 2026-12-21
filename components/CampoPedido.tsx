@@ -22,27 +22,27 @@ export function CampoPedido({
   const [abierto, setAbierto] = useState(fecha !== "");
   if (!abierto) {
     return (
-      <button type="button" onClick={() => setAbierto(true)} className="flex min-h-11 items-center self-start text-sm font-medium text-sky-700">
+      <button type="button" onClick={() => setAbierto(true)} className="flex min-h-11 items-center self-start text-sm font-medium text-primario">
         + Fecha que pidió el cliente (opcional)
       </button>
     );
   }
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm text-slate-600">Fecha que pidió el cliente (opcional)</legend>
+      <legend className="text-sm text-tinta-3">Fecha que pidió el cliente (opcional)</legend>
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="date"
           aria-label={`Fecha que pidió el cliente, auto ${numero}`}
           value={fecha}
           onChange={(e) => onCambiar({ fecha_deseada: e.target.value, flexibilidad })}
-          className="h-12 rounded-lg border border-borde-campo bg-white px-3 text-base"
+          className="h-12 rounded-lg border border-borde-campo bg-superficie px-3 text-base"
         />
         {fecha !== "" && (
           <button
             type="button"
             onClick={() => onCambiar({ fecha_deseada: "", flexibilidad: 0 })}
-            className="flex min-h-11 items-center px-2 text-sm font-medium text-slate-600"
+            className="flex min-h-11 items-center px-2 text-sm font-medium text-tinta-3"
           >
             Sacar la fecha
           </button>
@@ -58,7 +58,7 @@ export function CampoPedido({
               aria-checked={flexibilidad === m}
               onClick={() => onCambiar({ fecha_deseada: fecha, flexibilidad: m })}
               className={`min-h-11 rounded-lg border px-3 text-sm font-medium ${
-                flexibilidad === m ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white text-slate-800"
+                flexibilidad === m ? "border-primario bg-primario-suave text-primario-fuerte" : "border-borde-campo bg-superficie text-tinta"
               }`}
             >
               {m === 0 ? "Día exacto" : `±${m} ${m === 1 ? "día" : "días"}`}
