@@ -13,15 +13,15 @@ const c = require("./comun.cjs");
   c.ok(primera.includes("Vencido"), `Primero un cliente con vencidos: ${primera.split("\n")[0]}`);
   c.ok(await c.sinScrollHorizontal(page), "Cobros sin scroll horizontal a 375 px");
 
-  // Pago de $ 2.000.000 de Concesionaria Norte desde su tarjeta: sugerencia #3 completo y #4 parcial
+  // Pago de $ 2.000.000 de Concesionaria Norte desde su tarjeta: sugerencia V-0003 completo y V-0004 parcial
   const vencidoAntes = c.vencido();
   await page.click("text=Concesionaria Norte");
   await page.waitForURL(/cobros\/nuevo\?cliente=/);
   await page.fill("#monto", "2.000.000");
   const sugeridos = await page
     .locator("input[aria-label^='Monto para el viaje']")
-    .evaluateAll((els) => els.map((e) => `${e.getAttribute("aria-label").replace("Monto para el viaje ", "#")}=${e.value}`));
-  c.ok(sugeridos.join(",") === "#3=1.400.000,#4=600.000", `Sugerencia: ${sugeridos.join(", ")}`);
+    .evaluateAll((els) => els.map((e) => `${e.getAttribute("aria-label").replace("Monto para el viaje ", "")}=${e.value}`));
+  c.ok(sugeridos.join(",") === "V-0003=1.400.000,V-0004=600.000", `Sugerencia: ${sugeridos.join(", ")}`);
   c.ok(await c.sinScrollHorizontal(page), "Formulario sin scroll horizontal a 375 px");
   await Promise.all([page.waitForURL(/cobros\?registrado=/), page.click("button[type=submit]")]);
   c.ok((await c.texto(page)).includes("Pago registrado"), "Aviso de pago registrado");
@@ -37,15 +37,15 @@ const c = require("./comun.cjs");
   await page.fill("#monto", "1000000");
   c.ok((await c.texto(page)).includes("Queda a favor del cliente $ 50.000"), "Muestra $ 50.000 a favor antes de confirmar");
   await Promise.all([page.waitForURL(/cobros\?registrado=/), page.click("button[type=submit]")]);
-  c.ok(/Juan Pérez \(ficticio\) \$ 1\.000\.000 \S+ · #9 · a favor \$ 50\.000/.test(await c.texto(page)), "Últimos pagos: Juan Pérez aplicado al #9 con $ 50.000 a favor");
+  c.ok(/Juan Pérez \(ficticio\) \$ 1\.000\.000 \S+ · V-0009 · a favor \$ 50\.000/.test(await c.texto(page)), "Últimos pagos: Juan Pérez aplicado al V-0009 con $ 50.000 a favor");
 
   // Ajuste manual y no cobrar de más (Autos del Sur debe $ 3.200.000)
   await page.goto(`${c.APP}/cobros/nuevo`);
   await page.click("button:has-text('Autos del Sur')");
   await page.fill("#monto", "1.000.000");
-  const campo = page.locator("input[aria-label='Monto para el viaje 7']");
+  const campo = page.locator("input[aria-label='Monto para el viaje V-0007']");
   await campo.fill("4.000.000");
-  c.ok((await c.texto(page)).includes("Al viaje #7 le aplicaste $ 4.000.000, pero debe $ 3.200.000."), "Avisa si se aplica más que la deuda del auto");
+  c.ok((await c.texto(page)).includes("Al viaje V-0007 le aplicaste $ 4.000.000, pero debe $ 3.200.000."), "Avisa si se aplica más que la deuda del auto");
   c.ok(await page.locator("button[type=submit]").isDisabled(), "No deja confirmar con un error");
   await campo.fill("300.000");
   t = await c.texto(page);

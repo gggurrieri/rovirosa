@@ -77,7 +77,7 @@ const activa = (page, nombre) => page.getByRole("switch", { name: new RegExp(nom
     (await activa(p, "Entró un pago")) === "true" && (await activa(p, "Auto entregado")) === "true" && (await activa(p, "Mantenimiento")) === "true",
     "El dueño arranca con pagos, entregas y mantenimiento",
   );
-  c.ok(t.includes("Entró un pago") && t.includes("De Juan Pérez") && t.includes("Viaje #12: auto entregado") && t.includes("Mosquito 1: RTO / VTV vence en 10 días"), "Cómo se ven: pago (sin plata), entrega y mantenimiento");
+  c.ok(t.includes("Entró un pago") && t.includes("De Juan Pérez") && t.includes("Viaje V-0012: auto entregado") && t.includes("Mosquito 1: RTO / VTV vence en 10 días"), "Cómo se ven: pago (sin plata), entrega y mantenimiento");
   c.ok(await c.sinScrollHorizontal(p), "Sin scroll horizontal a 375 px");
   await p.screenshot({ path: `${c.CAPTURAS}/48-notificaciones-375.png`, fullPage: true });
 

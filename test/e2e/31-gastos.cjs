@@ -86,7 +86,7 @@ const gastos = (where = "true") => c.sql(`select count(*) from public.gastos whe
   await c.entrar(pc, "dueno@demo.com");
   await pc.goto(`${c.APP}/gastos`);
   let t = await c.texto(pc);
-  c.ok(t.includes("$ 185.000") && t.includes(`#${NUMERO}`) && t.includes("Sin revisar") && t.includes("Chofer (link)"), "Gastos: el combustible aparece con su viaje, quién lo cargó y \"Sin revisar\"");
+  c.ok(t.includes("$ 185.000") && t.includes(c.codigo(NUMERO)) && t.includes("Sin revisar") && t.includes("Chofer (link)"), "Gastos: el combustible aparece con su viaje, quién lo cargó y \"Sin revisar\"");
   const fila = pc.locator("tr", { hasText: "$ 185.000" });
   const ticket = await fila.locator("a:has-text('Ticket')").getAttribute("href");
   const foto = await pc.request.get(`${c.APP}${ticket}`);

@@ -22,13 +22,13 @@ const corta = (iso) => fecha(iso).slice(0, 5);
   await Promise.all([page.waitForURL(/\/calendario$/), page.click("nav[aria-label='Secciones (computadora)'] a:has-text('Calendario')")]);
   await c.texto(page);
   c.ok((await page.locator("[role=group][aria-label^='Agenda de']").count()) === 3, "Calendario: una fila por unidad");
-  const barra = page.locator(`[aria-label='Agenda de Mosquito 1'] a[aria-label^='#${n1} ']`);
+  const barra = page.locator(`[aria-label='Agenda de Mosquito 1'] a[aria-label^='${c.codigo(n1)} ']`);
   const dia = await page.locator("[aria-label='Agenda de Mosquito 1'] a[aria-label^='Nuevo viaje']").first().boundingBox();
   const caja = await barra.boundingBox();
-  c.ok(Math.abs(caja.width - 3 * dia.width) < 8, `El viaje #${n1} de 3 días ocupa 3 columnas`);
-  c.ok((await page.locator(`a[aria-label^='#${n2} '][aria-label*='sin llegada estimada']`).count()) === 1, `El viaje #${n2} sin llegada muestra el aviso`);
+  c.ok(Math.abs(caja.width - 3 * dia.width) < 8, `El viaje ${c.codigo(n1)} de 3 días ocupa 3 columnas`);
+  c.ok((await page.locator(`a[aria-label^='${c.codigo(n2)} '][aria-label*='sin llegada estimada']`).count()) === 1, `El viaje ${c.codigo(n2)} sin llegada muestra el aviso`);
   const tChoques = await page.locator("section[aria-label='Choques']").innerText();
-  c.ok(tChoques.includes(`Mosquito 1: #${n1} y #${n2} (${corta(c.dias(4))})`), "Marca el choque de dos viajes en la misma unidad el mismo día");
+  c.ok(tChoques.includes(`Mosquito 1: ${c.codigo(n1)} y ${c.codigo(n2)} (${corta(c.dias(4))})`), "Marca el choque de dos viajes en la misma unidad el mismo día");
   c.ok((await page.locator("[aria-label='Agenda de Mosquito 2'] a[aria-label^='Service']").count()) === 1, "El service de Mosquito 2 se ve como bloqueo");
   c.ok(await c.sinScrollHorizontal(page), "Calendario sin scroll horizontal a 1280 px");
   await page.screenshot({ path: `${c.CAPTURAS}/q1-calendario.png`, fullPage: true });
@@ -52,7 +52,7 @@ const corta = (iso) => fecha(iso).slice(0, 5);
   await page.click("label:has(input[name=motivo][value=vtv])");
   await page.fill("input[name=hasta]", c.dias(2));
   await Promise.all([page.waitForURL(/bloqueo=1/), page.click("button:has-text('Guardar bloqueo')")]);
-  c.ok((await c.texto(page)).includes(`choca con el viaje #${n1}`), "Un bloqueo encima de un viaje se guarda y avisa el choque");
+  c.ok((await c.texto(page)).includes(`choca con el viaje ${c.codigo(n1)}`), "Un bloqueo encima de un viaje se guarda y avisa el choque");
   // Editar: cambiar la fecha de fin y las notas (qué se bloquea no se toca)
   await Promise.all([page.waitForURL(/\/calendario\/bloqueos\//), page.click("[aria-label='Agenda de Mosquito 1'] a[aria-label^='VTV']")]);
   await Promise.all([page.waitForURL(/\/editar$/), page.click("a:has-text('Cambiar fechas o motivo')")]);
@@ -87,9 +87,9 @@ const corta = (iso) => fecha(iso).slice(0, 5);
   c.ok(await c.sinScrollHorizontal(cel), "¿Quién está libre? sin scroll horizontal a 375 px");
   await cel.screenshot({ path: `${c.CAPTURAS}/q3-libre-celular.png`, fullPage: true });
   await cel.goto(`${c.APP}/calendario?dia=${c.dias(3)}`);
-  c.ok((await c.texto(cel)).includes(`En viaje #${n1} · Buenos Aires → Córdoba (vuelve el ${corta(c.dias(4))})`), "En viaje: dice a dónde va y cuándo vuelve");
+  c.ok((await c.texto(cel)).includes(`En viaje ${c.codigo(n1)} · Buenos Aires → Córdoba (vuelve el ${corta(c.dias(4))})`), "En viaje: dice a dónde va y cuándo vuelve");
   await cel.goto(`${c.APP}/calendario?dia=${c.dias(4)}`);
-  c.ok((await c.texto(cel)).includes(`Choque: #${n1} y #${n2}`), "El choque también se ve en el celular");
+  c.ok((await c.texto(cel)).includes(`Choque: ${c.codigo(n1)} y ${c.codigo(n2)}`), "El choque también se ve en el celular");
 
   // Otra empresa
   const otra = await c.nuevaPagina(navegador, { ancho: 1280 });

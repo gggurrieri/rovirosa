@@ -18,6 +18,8 @@ function dias(n) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+/** Código del viaje como lo muestra la app: 12 → "V-0012" (igual que codigoViaje en lib/formato.ts). */
+const codigo = (n) => `V-${String(n).padStart(4, "0")}`;
 const plata = (c) => `$ ${new Intl.NumberFormat("es-AR", { useGrouping: "always" }).format(c / 100)}`;
 const porCobrar = () => Number(sql("select coalesce(sum(saldo_centavos) filter (where estado_cobro <> 'cancelado'),0) from v_items_saldo"));
 const vencido = () => Number(sql("select coalesce(sum(saldo_centavos) filter (where vencido),0) from v_items_saldo"));
@@ -153,4 +155,4 @@ async function entrarConFaceID(page) {
   await texto(page);
 }
 
-module.exports = { entrarConFaceID, deslizar, APP, CAPTURAS, sql, hoyAR, dias, plata, porCobrar, vencido, ok, abrirNavegador, nuevaPagina, entrar, texto, sinScrollHorizontal, terminar };
+module.exports = { entrarConFaceID, deslizar, APP, CAPTURAS, sql, hoyAR, dias, codigo, plata, porCobrar, vencido, ok, abrirNavegador, nuevaPagina, entrar, texto, sinScrollHorizontal, terminar };

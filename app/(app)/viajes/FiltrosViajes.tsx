@@ -89,7 +89,7 @@ export function FiltrosViajes({
             <span className="text-sm text-tinta-3">
               Buscar <kbd className="ml-1 hidden rounded border border-borde px-1 text-xs lg:inline">/</kbd>
             </span>
-            <input ref={buscador} name="q" type="search" defaultValue={filtros.texto} placeholder="Ruta, cliente, unidad, número…" className={campo} />
+            <input ref={buscador} name="q" type="search" defaultValue={filtros.texto} placeholder="Ruta, cliente, unidad, código…" className={campo} />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-sm text-tinta-3">Cobro</span>

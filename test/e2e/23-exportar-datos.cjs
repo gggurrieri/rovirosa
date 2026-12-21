@@ -23,7 +23,7 @@ const filas = (csv) => csv.replace(/^﻿/, "").split("\r\n").length - 1;
   const navegador = await c.abrirNavegador();
 
   // Secretos que NO pueden salir en el ZIP: un link del chofer y un calendario vigentes
-  const V12 = c.sql("select id from public.viajes where numero = 12");
+  const V12 = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12");
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(pc, "dueno@demo.com");
   await pc.goto(`${c.APP}/viajes/${V12}`);
@@ -54,7 +54,7 @@ const filas = (csv) => csv.replace(/^﻿/, "").split("\r\n").length - 1;
   const pagos = Number(c.sql("select count(*) from public.pagos where empresa_id = '00000000-0000-4000-8000-000000000001'"));
   c.ok(filas(a["viajes.csv"]) === viajes && filas(a["autos.csv"]) === autos && filas(a["pagos.csv"]) === pagos,
     `Están todos los viajes (${viajes}), autos (${autos}) y pagos (${pagos}) de la empresa`);
-  c.ok(a["viajes.csv"].startsWith("﻿Número;Salida") && /\d{2}\/\d{2}\/\d{4}/.test(a["viajes.csv"]), "Formato de Excel en español: BOM, \";\" y fechas dd/mm/aaaa");
+  c.ok(a["viajes.csv"].startsWith("﻿Código;Número anterior;Salida") && /\d{2}\/\d{2}\/\d{4}/.test(a["viajes.csv"]), "Formato de Excel en español: BOM, \";\" y fechas dd/mm/aaaa");
   c.ok(a["LEEME.txt"].includes(`- viajes.csv: ${viajes}`) && a["LEEME.txt"].includes("Ley 25.326"), "El LEEME cuenta las filas y avisa de los datos personales");
 
   // 3. Nada de secretos ni de otra empresa

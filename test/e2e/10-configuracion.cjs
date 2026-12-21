@@ -70,7 +70,7 @@ const viaje3 = c.sql("select max(numero) from public.viajes");
   await page.fill("input[name=capacidad]", "2");
   await guardar("Guardar unidad").click();
   await page.waitForSelector("main form [role=alert]");
-  c.ok((await page.locator("main form [role=alert]").innerText()).includes(`El viaje #${viaje3} lleva 3 autos`), "No se achica una unidad por debajo de un viaje programado");
+  c.ok((await page.locator("main form [role=alert]").innerText()).includes(`El viaje ${c.codigo(viaje3)} lleva 3 autos`), "No se achica una unidad por debajo de un viaje programado");
   await page.uncheck("input[name=activa]");
   c.ok((await c.texto(page)).includes("viajes por delante") || (await c.texto(page)).includes("viaje por delante"), "Al desactivarla avisa los viajes que tiene por delante");
 

@@ -225,14 +225,14 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
         <tbody>
           {filas.map((v) => (
             <tr key={v.id} className="relative border-b border-borde last:border-0 hover:bg-primario-suave">
-              <td className="px-3 py-3 text-right font-semibold tabular-nums">
+              <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">
                 {/* El link se estira sobre toda la fila: un clic en cualquier parte abre el viaje. */}
                 <Link href={`/viajes/${v.id}`} className="after:absolute after:inset-0" aria-label={`Viaje ${codigoViaje(v.numero)}`}>
                   {codigoViaje(v.numero)}
                 </Link>
               </td>
               <td className="px-3 py-3 whitespace-nowrap tabular-nums">{formatearFecha(v.fecha_salida)}</td>
-              <td className="min-w-52 px-3 py-3">
+              <td className="min-w-44 px-3 py-3">
                 {v.origen} → {v.destino}
                 {/* Los clientes van debajo de la ruta: como columna aparte la tabla no entra en la pantalla */}
                 {v.clientes && <span className="block w-0 min-w-full truncate text-sm text-tinta-3" title={v.clientes}>{v.clientes}</span>}

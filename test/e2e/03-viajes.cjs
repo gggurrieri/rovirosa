@@ -37,7 +37,7 @@ const c = require("./comun.cjs");
   c.ok(resumen.includes("2 autos") && resumen.includes("$ 1.900.000") && resumen.includes("Guardar viaje"), `Resumen junto a Guardar: "${resumen.replace(/\s+/g, " ")}"`);
   await guardar();
   let t = await c.texto(page);
-  c.ok(t.includes("Viaje #13 guardado") && t.includes("Programado"), "Viaje #13 guardado como Programado");
+  c.ok(t.includes("Viaje V-0013 guardado") && t.includes("Programado"), "Viaje V-0013 guardado como Programado");
   const viaje13 = idDeLaUrl();
   await page.goto(`${c.APP}/`);
   t = await c.texto(page);
@@ -118,7 +118,7 @@ const c = require("./comun.cjs");
   await page.fill("input[type=date]", c.dias(2));
   await page.click("button:has-text('Mosquito 1')");
   t = await c.texto(page);
-  c.ok(t.includes("Mosquito 1 ya tiene el viaje #13") && t.includes("Podés guardar igual"), "Avisa que Mosquito 1 ya tiene el viaje #13");
+  c.ok(t.includes("Mosquito 1 ya tiene el viaje V-0013") && t.includes("Podés guardar igual"), "Avisa que Mosquito 1 ya tiene el viaje V-0013");
   await page.click("button:has-text('Mosquito 2')");
   c.ok((await c.texto(page)).includes("Mosquito 2 está en service"), "Avisa que Mosquito 2 está en service");
   await page.fill("input[aria-label='Cliente del auto 1']", "juan");
@@ -145,7 +145,7 @@ const c = require("./comun.cjs");
   const cancelados = await page.getByRole("region", { name: /^Viajes cancelados en/ }).innerText();
   c.ok(cancelados.includes("No aceptó el precio") && cancelados.includes("1 viaje") && cancelados.includes("$ 500.000"),
     `Métricas muestra el motivo con la plata que representaba (${cancelados.replace(/\s+/g, " ")})`);
-  await page.goto(`${c.APP}/viajes/${c.sql("select id from viajes where numero = 1")}`);
+  await page.goto(`${c.APP}/viajes/${c.sql("select id from viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 1")}`);
   c.ok((await page.locator("summary[aria-label^='Más opciones del viaje']").count()) === 0, "Un viaje ya entregado no ofrece cancelar");
   c.ok(page.errores.length === 0, `Sin errores de JavaScript ${page.errores.join(" ")}`);
 

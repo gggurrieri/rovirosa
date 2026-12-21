@@ -2,7 +2,7 @@
 // mandar al cliente, anular el link y entregar desde la app.
 const c = require("./comun.cjs");
 
-const V12 = c.sql("select id from public.viajes where numero = 12");
+const V12 = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12");
 // Los autos del viaje #12 no tienen patente ni chasis en la base de prueba: sin eso no se entregan
 // (entrega 1b, se prueba en 58-identificacion). Acá se les carga un chasis.
 c.sql(`update public.vehiculos set vin = upper(left(md5(id::text), 17)) where dominio is null and vin is null
@@ -35,13 +35,13 @@ async function firmar(page, grupo) {
   await wa.waitFor();
   const textoWa = decodeURIComponent(new URL(await wa.getAttribute("href")).searchParams.get("text") ?? "");
   const link = (/https?:\/\/\S+\/entrega\/[0-9a-f]{64}/.exec(textoWa) ?? [])[0];
-  c.ok(!!link && textoWa.includes("viaje #12"), `El link del chofer sale listo para WhatsApp, con el viaje (${link?.slice(-12)})`);
+  c.ok(!!link && textoWa.includes("viaje V-0012"), `El link del chofer sale listo para WhatsApp, con el viaje (${link?.slice(-12)})`);
 
   // 2. El chofer abre el link en su celular, sin usuario: autos y lugares, sin precios
   const chofer = await c.nuevaPagina(navegador);
   await chofer.goto(link);
   const tChofer = await chofer.locator("main").innerText();
-  c.ok(tChofer.includes("Viaje #12") && (await chofer.locator("section[aria-label^='Entrega a']").count()) === 2, "El chofer ve el viaje #12 con sus 2 clientes, sin iniciar sesión");
+  c.ok(tChofer.includes("Viaje V-0012") && (await chofer.locator("section[aria-label^='Entrega a']").count()) === 2, "El chofer ve el viaje V-0012 con sus 2 clientes, sin iniciar sesión");
   c.ok(!/\$|precio|saldo|cobr/i.test(tChofer), "El chofer no ve precios, saldos ni cobros");
   c.ok(await c.sinScrollHorizontal(chofer), "Link del chofer sin scroll horizontal a 375 px");
   const enorme = await chofer.request.post(link, { data: "x".repeat(600_000), headers: { "content-type": "text/plain" } });

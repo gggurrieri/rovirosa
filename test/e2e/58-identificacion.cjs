@@ -6,7 +6,7 @@
 const c = require("./comun.cjs");
 
 const EMPRESA = "00000000-0000-4000-8000-000000000001";
-const V12 = c.sql("select id from public.viajes where numero = 12");
+const V12 = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12");
 const item12 = (marca) => c.sql(`select i.id from items_viaje i join vehiculos v on v.id = i.vehiculo_id where i.viaje_id = '${V12}' and v.marca = '${marca}'`);
 const PORSCHE = item12("Porsche");
 const MUSTANG = item12("Ford");
