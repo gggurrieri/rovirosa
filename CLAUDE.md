@@ -94,6 +94,8 @@ Subagentes en `.claude/agents/`: `arquitecto`, `disenador`, `desarrollador`, `qa
 
 Skill de diseño **Impeccable** (v4.9.1, Apache 2.0) en `.claude/skills/impeccable`, sin hooks y con la telemetría apagada (`.impeccable/config.json`). **No aplicarlo a toda la app**: primero se prueba en una pantalla, Gabi la aprueba y recién después se extiende. Para cambiar de versión, copiar una etiqueta `skill-v*` con al menos dos semanas de publicada.
 
+Skill **supabase-postgres-best-practices** (oficial de Supabase, v1.6.0, MIT) en `.claude/skills/supabase-postgres-best-practices`: reglas de Postgres (índices, RLS, bloqueos, tipos de datos) para cuando se toca la base. Es una guía: si choca con estas reglas, ganan estas (ver su `ORIGEN.md`). No se suma ninguna skill de terceros sin leerla completa y fijar la versión; nunca instalar skills sola ni "cuando se traba".
+
 ## Cómo trabajar
 
 - Una funcionalidad por pedido, con su criterio de aceptación. Antes de programar algo grande, proponé un plan y esperá el OK.
