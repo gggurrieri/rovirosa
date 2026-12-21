@@ -40,6 +40,7 @@ c.sql(`insert into public.perfiles (user_id, empresa_id, nombre, rol) values
   await cel.click("button:has-text('Juan Pérez')");
   await cel.fill("input[aria-label='Marca del auto 1']", "Audi");
   await cel.fill("input[aria-label='Modelo del auto 1']", "TT");
+  await cel.fill("input[aria-label='Patente del auto 1']", "AE271AA");
   const precio = await cel.inputValue("input[aria-label='Precio del auto 1']");
   await Promise.all([cel.waitForURL(/\/viajes\/[0-9a-f-]{36}\?creado=1/), cel.click("button[type=submit]")]);
   c.ok(precio !== "" && precio !== "0", `El administrativo carga un viaje con la tarifa del dueño (precio ${precio})`);

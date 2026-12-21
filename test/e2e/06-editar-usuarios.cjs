@@ -8,8 +8,8 @@ c.sql(`select set_config('request.jwt.claim.sub', '${DUENO}', false);
   select public.crear_viaje('${VIAJE}', public.hoy_ar() + 5, null, 'Buenos Aires', 'Rosario', null, 'ARS',
     (select id from public.unidades where nombre = 'Mosquito 1'), null, null,
     jsonb_build_array(
-      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8'), 'precio_centavos', 100000000),
-      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3'), 'precio_centavos', 90000000)));
+      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'Audi', 'modelo', 'R8', 'dominio', 'AE601AA'), 'precio_centavos', 100000000),
+      jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'), 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M3', 'dominio', 'AE602AA'), 'precio_centavos', 90000000)));
   select public.registrar_pago(gen_random_uuid(), (select id from public.clientes where nombre like 'Juan Pérez%'), public.hoy_ar(), 60000000, 'ARS',
     p_aplicaciones => jsonb_build_array(jsonb_build_object('item_id',
       (select i.id from public.items_viaje i join public.vehiculos v on v.id = i.vehiculo_id where i.viaje_id = '${VIAJE}' and v.marca = 'Audi'), 'monto_centavos', 60000000)));`);

@@ -9,8 +9,8 @@ const viajes = Array.from({ length: 40 }, (_, i) => `select public.crear_viaje(g
   '${CIUDAD}', 'Villa General Belgrano (Calamuchita)', null, '${i % 3 ? "ARS" : "USD"}',
   (select id from public.unidades where capacidad_autos >= 2 order by nombre offset ${i % 2} limit 1), null, ${i === 0 ? `'${"Notas muy largas sin espacios: ".concat("x".repeat(180))}'` : "null"},
   jsonb_build_array(
-    jsonb_build_object('cliente_id', (select id from public.clientes where nombre = '${LARGO}'), 'vehiculo', jsonb_build_object('marca', 'Mercedes-Benz', 'modelo', 'AMG GT Black Series Coupé edición limitada'), 'precio_centavos', ${i % 3 ? 99999999900 : 25000000}),
-    jsonb_build_object('cliente_id', (select id from public.clientes where nombre = '${LARGO}'), 'vehiculo', jsonb_build_object('marca', 'Porsche', 'modelo', '911 GT3 RS'), 'precio_centavos', 123456789)));`).join("\n");
+    jsonb_build_object('cliente_id', (select id from public.clientes where nombre = '${LARGO}'), 'vehiculo', jsonb_build_object('marca', 'Mercedes-Benz', 'modelo', 'AMG GT Black Series Coupé edición limitada', 'chasis', upper(left(md5(random()::text), 17))), 'precio_centavos', ${i % 3 ? 99999999900 : 25000000}),
+    jsonb_build_object('cliente_id', (select id from public.clientes where nombre = '${LARGO}'), 'vehiculo', jsonb_build_object('marca', 'Porsche', 'modelo', '911 GT3 RS', 'chasis', upper(left(md5(random()::text), 17))), 'precio_centavos', 123456789)));`).join("\n");
 c.sql(`select set_config('request.jwt.claim.sub', '${DUENO}', false);
   insert into public.clientes (empresa_id, nombre) values ('00000000-0000-4000-8000-000000000001', '${LARGO}');
   ${viajes}`);

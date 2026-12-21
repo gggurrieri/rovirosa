@@ -7,6 +7,9 @@ c.sql(`update public.clientes set whatsapp = null where id = '${JUAN}'`);
 // Esta prueba revisa el 1.er recordatorio (el amable): el 2.º y la llamada quedan lejos (ver 19-cobranza-escalonada)
 c.sql("update public.empresas set recordatorio_2_dias = 300, aviso_dueno_dias = 365");
 // Un auto del viaje #12 (en viaje) ya entregado, para la grilla
+// Sin patente ni chasis no se entrega (entrega 1b): se le carga un chasis al auto del viaje #12
+c.sql(`update public.vehiculos set vin = upper(left(md5(id::text), 17)) where dominio is null and vin is null
+  and id in (select vehiculo_id from public.items_viaje where viaje_id = (select id from public.viajes where numero = 12))`);
 c.sql(`update public.items_viaje set fecha_entrega = public.hoy_ar() where id = (select id from public.items_viaje where viaje_id = (select id from public.viajes where numero = 12) order by id limit 1)`);
 
 /** Intercepta el link de WhatsApp: no sale a internet, se guarda la dirección para revisarla. */

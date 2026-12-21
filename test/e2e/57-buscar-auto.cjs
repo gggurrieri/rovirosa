@@ -28,7 +28,7 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   const cel = await c.nuevaPagina(navegador);
   await c.entrar(cel, "dueno@demo.com");
 
-  // 1. Nuevo viaje: patente y chasis opcionales, debajo de marca y modelo
+  // 1. Nuevo viaje: patente y chasis debajo de marca y modelo (uno de los dos es obligatorio: 58-identificacion)
   await cel.goto(`${c.APP}/viajes/nuevo`);
   await c.texto(cel);
   await cel.click("button:has-text('Buenos Aires → Rosario')");
@@ -39,12 +39,12 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   await cel.fill("input[aria-label='Marca del auto 1']", "Audi");
   await cel.fill("input[aria-label='Modelo del auto 1']", "A4");
   const patente = cel.locator("input[aria-label='Patente del auto 1']");
-  c.ok((await patente.getAttribute("placeholder")) === "Opcional", "Patente: campo opcional debajo de marca y modelo");
-  c.ok((await cel.locator("input[aria-label='N.º de chasis del auto 1']").count()) === 1, "N.º de chasis: campo opcional");
+  c.ok((await patente.getAttribute("placeholder")) === "AB 123 CD", "Patente: campo debajo de marca y modelo, con ejemplo «AB 123 CD»");
+  c.ok((await cel.locator("input[aria-label='N.º de chasis del auto 1']").count()) === 1, "N.º de chasis: campo al lado de la patente");
   await patente.fill("XYZ9999");
   let t = await c.texto(cel);
   c.ok(t.includes("No parece una patente argentina. Si es de otro país, dejala así."), "Patente rara: aviso suave");
-  c.ok(t.includes("Si es 0 km, dejala vacía."), "Ayuda debajo de Patente: «Si es 0 km, dejala vacía.»");
+  c.ok(t.includes("Sin patente (0 km): cargá el N.º de chasis."), "Ayuda debajo de Patente: «Sin patente (0 km): cargá el N.º de chasis.»");
   await patente.fill("a 123 bcd");
   c.ok(!(await c.texto(cel)).includes("No parece una patente argentina"), "Patente de moto (A 123 BCD): sin aviso");
   c.ok(await cel.locator("button[type=submit]").isEnabled(), "El aviso no bloquea el guardado");
@@ -65,7 +65,7 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   // 2. Detalle del viaje #12: agregar patente y chasis a un auto que no tenía
   await cel.goto(`${c.APP}/viajes/${V12}`);
   await c.texto(cel);
-  await cel.click(`button[aria-label='Agregar patente o chasis de ${NOMBRE}']`);
+  await cel.click(`button[aria-label='Cargar patente o chasis de ${NOMBRE}']`);
   await cel.fill(`input[aria-label='Patente del auto ${NOMBRE}']`, "ac 111 bb");
   await cel.fill(`input[aria-label='N.º de chasis del auto ${NOMBRE}']`, "1HGCM82633A004352");
   c.ok(await c.sinScrollHorizontal(cel), "Formulario en línea abierto, sin scroll horizontal a 375 px");
@@ -76,7 +76,7 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   c.ok(c.sql(`select count(*) from auditoria where tabla = 'vehiculos' and registro_id = '${VEHICULO}' and despues ->> 'dominio' = 'AC111BB'`) === "1", "El cambio queda en la auditoría");
 
   // Repetido: la patente del Audi en otro auto avisa sin bloquear; después se borra con el campo vacío
-  await cel.click(`button[aria-label='Agregar patente o chasis de ${NOMBRE2}']`);
+  await cel.click(`button[aria-label='Cargar patente o chasis de ${NOMBRE2}']`);
   await cel.fill(`input[aria-label='Patente del auto ${NOMBRE2}']`, "AB987CD");
   await cel.click("form:has(input[name=vehiculo_id]) button[type=submit]");
   await cel.waitForSelector("[role=status]:has-text('Ojo: esta patente ya está cargada en Audi A4 de Juan Pérez')");
@@ -84,7 +84,7 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   await cel.click(`button[aria-label='Editar patente o chasis de ${NOMBRE2}']`);
   await cel.fill(`input[aria-label='Patente del auto ${NOMBRE2}']`, "");
   await cel.click("form:has(input[name=vehiculo_id]) button[type=submit]");
-  await cel.waitForSelector(`button[aria-label='Agregar patente o chasis de ${NOMBRE2}']`);
+  await cel.waitForSelector(`button[aria-label='Cargar patente o chasis de ${NOMBRE2}']`);
   c.ok(c.sql(`select count(*) from v_items_saldo s join items_viaje i on i.id = s.id join vehiculos v on v.id = i.vehiculo_id where s.viaje_id = '${V12}' and v.dominio = 'AB987CD'`) === "0", "Vaciar el campo borra la patente mal cargada");
 
   // 3. Celular: buscar desde Viajes por patente parcial

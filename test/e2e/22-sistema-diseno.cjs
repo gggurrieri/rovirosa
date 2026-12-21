@@ -50,7 +50,7 @@ const chicos = (page) =>
     select public.crear_viaje(gen_random_uuid(), '${c.hoyAR}', null, 'Buenos Aires', 'Pinamar', null, 'ARS',
       (select id from public.unidades where nombre = 'Camioneta'), null, null,
       jsonb_build_array(jsonb_build_object('cliente_id', (select id from public.clientes where nombre like 'Juan Pérez%'),
-        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600'), 'precio_centavos', 100000)))`);
+        'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600', 'chasis', upper(left(md5(random()::text), 17))), 'precio_centavos', 100000)))`);
 
   // Pantallas de Rodrigo en el celular: nada tocable de menos de 44 px
   const V12 = c.sql("select id from public.viajes where numero = 12");

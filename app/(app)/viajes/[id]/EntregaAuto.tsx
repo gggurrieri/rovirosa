@@ -4,17 +4,16 @@ import { useActionState, useState } from "react";
 import { validarFechaEntrega } from "@/lib/entregas";
 import { formatearFecha } from "@/lib/formato";
 import { deshacerEntrega, entregarAuto, type EstadoFormulario } from "../actions";
-import { IdentificarAuto } from "./IdentificarAuto";
 
 const estadoInicial: EstadoFormulario = { error: null };
 
-/** Lo que hace falta para completar patente o chasis en la misma tarjeta (auto sin datos). */
+/** Auto sin patente ni chasis: el enlace lleva a su tarjeta para cargarlo (sin ficha, a la oficina). */
 export type SinIdentificar = { viajeId: string; vehiculoId: string | null };
 
 /**
  * Entregar un auto con su fecha, o deshacer su entrega. Botón grande: lo usa Rodrigo en la ruta.
  * Un auto sin patente ni chasis no se entrega (la base tampoco lo deja): «Entregado» queda
- * deshabilitado y en su lugar se ofrece «Cargar ahora».
+ * deshabilitado y «Cargar ahora» lleva a la tarjeta del auto, donde está el formulario.
  */
 export function EntregaAuto({
   viajeId,
@@ -62,23 +61,27 @@ export function EntregaAuto({
   if (!puedeEntregar) return null;
 
   if (sinIdentificar) {
-    const texto = "Para entregarlo, cargá la patente o el N.º de chasis.";
+    // El formulario para cargarlo está en la tarjeta del auto (no se repite acá): se va con un toque.
     return (
-      <div className="mt-2 flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          {!sinIdentificar.vehiculoId && <p className="min-w-0 text-sm text-tinta-2">{texto} Pedile a la oficina que le cargue la ficha.</p>}
-          <button
-            type="button"
-            disabled
-            aria-label={`Entregado: ${nombre}`}
-            className="ml-auto h-12 shrink-0 rounded-lg px-4 text-base font-semibold disabled:bg-borde disabled:text-tinta-3"
-          >
-            Entregado
-          </button>
-        </div>
-        {sinIdentificar.vehiculoId && (
-          <IdentificarAuto viajeId={sinIdentificar.viajeId} vehiculoId={sinIdentificar.vehiculoId} nombre={nombre} dominio={null} chasis={null} pendiente textoPendiente={texto} />
-        )}
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <p className="min-w-0 text-sm break-words text-advertencia-fuerte">
+          Para entregarlo, cargá la patente o el N.º de chasis.{" "}
+          {sinIdentificar.vehiculoId ? (
+            <a href={`#auto-${itemId}`} className="inline-flex min-h-toque items-center font-medium text-primario underline underline-offset-2">
+              Cargar ahora
+            </a>
+          ) : (
+            "Pedile a la oficina que le cargue la ficha."
+          )}
+        </p>
+        <button
+          type="button"
+          disabled
+          aria-label={`Entregado: ${nombre}`}
+          className="h-12 shrink-0 rounded-lg px-4 text-base font-semibold disabled:bg-borde disabled:text-tinta-3"
+        >
+          Entregado
+        </button>
       </div>
     );
   }

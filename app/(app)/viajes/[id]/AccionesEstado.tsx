@@ -105,18 +105,18 @@ export function AccionesEstado({
                     <input type="date" name="fecha_entrega" defaultValue={hoy < salida ? salida : hoy} min={salida} max={hoy} required className={estiloCampo} />
                   </label>
                   {sinIdentificar.length > 0 && (
-                    <p className="text-sm font-medium break-words text-advertencia-fuerte">
-                      Antes de entregar, cargá patente o chasis de:{" "}
-                      {sinIdentificar.map((a, i) => (
-                        <span key={a.item_id}>
-                          {i > 0 && ", "}
-                          <a href={`#auto-${a.item_id}`} className="underline underline-offset-2">
-                            {a.cliente ? `${a.nombre} (${a.cliente})` : a.nombre}
-                          </a>
-                        </span>
-                      ))}
-                      .
-                    </p>
+                    <div className="text-sm font-medium break-words text-advertencia-fuerte">
+                      <p>Antes de entregar, cargá patente o chasis de:</p>
+                      <ul>
+                        {sinIdentificar.map((a) => (
+                          <li key={a.item_id}>
+                            <a href={`#auto-${a.item_id}`} className="inline-flex min-h-toque items-center underline underline-offset-2">
+                              {a.cliente ? `${a.nombre} (${a.cliente})` : a.nombre}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                   <Deslizar
                     texto={pendientes.length > 1 ? `Marcar entregado${sinFirma} (todos)` : `Marcar entregado${sinFirma}`}
