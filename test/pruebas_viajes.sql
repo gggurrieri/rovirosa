@@ -30,7 +30,7 @@ select
   (select id from public.clientes where nombre like 'Juan Pérez%')        as juan,
   (select id from public.clientes where nombre like 'Colección Ruiz%')    as ruiz,
   (select id from public.vehiculos where cliente_id = (select id from public.clientes where nombre like 'Colección Ruiz%') limit 1) as auto_ruiz,
-  (select id from public.viajes where numero = 1)                         as viaje1;
+  (select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 1)                         as viaje1;
 grant select on r to authenticated;
 
 create function pg_temp.por_cobrar() returns bigint language sql as
@@ -60,7 +60,7 @@ do $$ declare res jsonb; begin
       jsonb_build_object('cliente_id', (select ruiz from r), 'identificar_despues', true, 'vehiculo_id', (select auto_ruiz from r), 'precio_centavos', 95000000)));
   if (res ->> 'numero')::int <> 13 or res ->> 'duplicado' <> 'false' then raise exception 'FALLA 1: %', res; end if;
   if pg_temp.por_cobrar() <> 1060000000 then raise exception 'FALLA 1: por cobrar %', pg_temp.por_cobrar(); end if;
-  if (select count(*) from public.v_items_saldo where viaje_numero = 13) <> 2 then raise exception 'FALLA 1: faltan autos'; end if;
+  if (select count(*) from public.v_items_saldo where empresa_id = '00000000-0000-4000-8000-000000000001' and viaje_numero = 13) <> 2 then raise exception 'FALLA 1: faltan autos'; end if;
   raise notice 'OK 1: viaje #13 con 2 autos (uno existente, uno nuevo) → $ 10.600.000 por cobrar';
 end $$;
 
@@ -81,7 +81,7 @@ do $$ declare n int; begin
       jsonb_build_object('cliente_nuevo', jsonb_build_object('nombre', 'ana nueva ', 'whatsapp', ''), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'BMW', 'modelo', 'M5'), 'precio_centavos', 50000000)));
   select count(*) into n from public.clientes where nombre = 'Ana Nueva';
   if n <> 1 then raise exception 'FALLA 3: se crearon % clientes "Ana Nueva"', n; end if;
-  if (select count(distinct cliente_id) from public.items_viaje i join public.viajes v on v.id = i.viaje_id where v.numero = 14) <> 1 then
+  if (select count(distinct cliente_id) from public.items_viaje i join public.viajes v on v.id = i.viaje_id where v.empresa_id = '00000000-0000-4000-8000-000000000001' and v.numero = 14) <> 1 then
     raise exception 'FALLA 3: los dos autos no quedaron con el mismo cliente';
   end if;
   raise notice 'OK 3: ruta sin tarifa, cliente nuevo repetido en dos autos → un solo cliente, precio $ 0 aceptado';

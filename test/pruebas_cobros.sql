@@ -18,7 +18,7 @@ on conflict do nothing;
 
 -- Ayudas para las pruebas (se borran al final).
 create function pg_temp.item(p_viaje bigint, p_cliente text) returns uuid language sql as
-$$ select id from public.v_items_saldo where viaje_numero = p_viaje and cliente_nombre like p_cliente || '%' $$;
+$$ select id from public.v_items_saldo where empresa_id = '00000000-0000-4000-8000-000000000001' and viaje_numero = p_viaje and cliente_nombre like p_cliente || '%' $$;
 create function pg_temp.cliente(p_nombre text) returns uuid language sql as
 $$ select id from public.clientes where nombre like p_nombre || '%' $$;
 create function pg_temp.por_cobrar() returns bigint language sql as

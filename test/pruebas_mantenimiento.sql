@@ -21,7 +21,7 @@ create temp table r as
 select 'b76b4d15-f492-5f03-a9f7-1cd35af0fb9a'::uuid as mosquito1,
        '7c8e8d2a-034a-5d35-bb78-ed9a23a7c2ce'::uuid as mosquito2,
        'cccccccc-0000-4000-8000-000000000008'::uuid as unidad_otra,
-       (select id from public.viajes where numero = 12) as v12,
+       (select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12) as v12,
        'data:image/jpeg;base64,/9j/4AAQSkZJRg' || repeat('A', 600) as foto;
 insert into public.unidades (id, empresa_id, nombre, tipo, capacidad_autos) select unidad_otra, '00000000-0000-4000-8000-000000000002', 'Camión ajeno', 'mosquito', 8 from r;
 grant select on r to anon, authenticated;

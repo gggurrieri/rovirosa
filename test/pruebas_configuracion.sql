@@ -56,11 +56,11 @@ do $$ declare n bigint; begin
     (select jsonb_agg(jsonb_build_object('cliente_id', (select juan from r), 'identificar_despues', true, 'vehiculo', jsonb_build_object('marca', 'M' || g, 'modelo', 'X'), 'precio_centavos', 1)) from generate_series(1, 3) g));
   select numero into n from public.viajes where id = '44444444-0000-4000-8000-000000000001';
   perform pg_temp.espera_error(format($q$select public.guardar_unidad(%L, 'Mosquito 1', 'aa000aa', 'mosquito', 2, null, true)$q$, (select mosquito1 from r)),
-    format('El viaje #%s lleva 3 autos: la capacidad no puede ser menor', n), '2');
+    format('El viaje %s lleva 3 autos: la capacidad no puede ser menor', public.codigo_viaje(n)), '2');
   perform public.guardar_unidad((select mosquito1 from r), 'Mosquito 1', 'aa000aa', 'mosquito', 4, (select chofer_a from r), true);
   if (select patente from public.unidades where id = (select mosquito1 from r)) <> 'AA000AA' then raise exception 'FALLA 2: patente'; end if;
   perform pg_temp.espera_error($q$select public.guardar_unidad(null, 'mosquito 1', null, 'mosquito', 3, null, true)$q$, 'Ya hay una unidad que se llama', '2b');
-  raise notice 'OK 2: unidades: no se achican por debajo de un viaje programado (#%); patente en mayúsculas; nombres únicos', n;
+  raise notice 'OK 2: unidades: no se achican por debajo de un viaje programado (%); patente en mayúsculas; nombres únicos', public.codigo_viaje(n);
 end $$;
 
 do $$ begin

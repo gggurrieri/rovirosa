@@ -21,11 +21,11 @@ select
   (select id from public.clientes where nombre like 'Concesionaria Norte%') as norte,
   (select id from public.clientes where nombre like 'Autos del Sur%')       as sur,
   (select i.id from public.items_viaje i join public.viajes v on v.id = i.viaje_id
-     join public.clientes c on c.id = i.cliente_id where v.numero = 3 and c.nombre like 'Concesionaria Norte%') as item3,
+     join public.clientes c on c.id = i.cliente_id where v.empresa_id = '00000000-0000-4000-8000-000000000001' and v.numero = 3 and c.nombre like 'Concesionaria Norte%') as item3,
   (select i.id from public.items_viaje i join public.viajes v on v.id = i.viaje_id
-     join public.clientes c on c.id = i.cliente_id where v.numero = 4 and c.nombre like 'Concesionaria Norte%') as item4,
+     join public.clientes c on c.id = i.cliente_id where v.empresa_id = '00000000-0000-4000-8000-000000000001' and v.numero = 4 and c.nombre like 'Concesionaria Norte%') as item4,
   (select i.id from public.items_viaje i join public.viajes v on v.id = i.viaje_id
-     join public.clientes c on c.id = i.cliente_id where v.numero = 7 and c.nombre like 'Autos del Sur%') as item7,
+     join public.clientes c on c.id = i.cliente_id where v.empresa_id = '00000000-0000-4000-8000-000000000001' and v.numero = 7 and c.nombre like 'Autos del Sur%') as item7,
   (select id from public.unidades where nombre = 'Mosquito 1') as mosquito1,
   (select id from public.pagos limit 1) as pago_seed;
 grant select on r to authenticated;
