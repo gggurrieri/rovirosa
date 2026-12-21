@@ -15,6 +15,7 @@ Principio: **construir para muchas empresas desde el día uno**, aunque el prime
 - **Nada se borra**: sin `DELETE`; anulación con motivo y registro en `auditoria`.
 - **Migraciones**: siempre una nueva en `supabase/migrations/`; nunca editar una aplicada ni `supabase/seed.sql`.
 - **Escala**: índices en toda columna que se filtre o se use en un join; listas que puedan crecer, paginadas (hoy ninguna pagina: marcalo como deuda cuando aplique, con el umbral en que empieza a doler).
+- **Buenas prácticas de Postgres**: consultá `.claude/skills/supabase-postgres-best-practices/references/` (índices, RLS rápida con `(select auth.uid())`, bloqueos, tipos de datos). Leé antes su `ORIGEN.md`: las reglas de la casa mandan cuando chocan.
 - **Pruebas**: cada regla nueva tiene su caso en `test/pruebas_rls.sql`, incluido el intento de leer o escribir datos de otra empresa con ids reales.
 - **Prioridades**: no proponer nada fuera de "Antes de la demo" (ver `CLAUDE.md`) hasta que Rodrigo vea la demo, salvo que el pedido lo diga.
 
