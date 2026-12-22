@@ -13,6 +13,7 @@ import {
   textoActualizado,
   textoEnCamino,
   textoSinContacto,
+  tituloEntregados,
 } from "@/lib/seguimiento";
 import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
 
@@ -105,17 +106,17 @@ export default async function SeguimientoCliente({ params }: PageProps<"/seguimi
                 {textoEnCamino(enCamino.length)}
               </h2>
               {enCamino.map((a, n) => (
-                <TarjetaSeguimiento key={`c${n}`} auto={a} hoy={hoy} empresa={s.empresa} />
+                <TarjetaSeguimiento key={`c${n}`} auto={a} hoy={hoy} empresa={s.empresa} conWhatsApp={contacto !== null} />
               ))}
             </section>
           )}
           {entregados.length > 0 && (
             <section aria-labelledby="entregados" className="flex flex-col gap-3">
               <h2 id="entregados" className="text-lg font-semibold">
-                Entregados (últimos {s.dias} días)
+                {tituloEntregados(s.dias)}
               </h2>
               {visibles.map((a, n) => (
-                <TarjetaSeguimiento key={`e${n}`} auto={a} hoy={hoy} empresa={s.empresa} />
+                <TarjetaSeguimiento key={`e${n}`} auto={a} hoy={hoy} empresa={s.empresa} conWhatsApp={contacto !== null} />
               ))}
               {resto.length > 0 && (
                 <details className="group flex flex-col gap-3">
@@ -124,7 +125,7 @@ export default async function SeguimientoCliente({ params }: PageProps<"/seguimi
                   </summary>
                   <div className="flex flex-col gap-3">
                     {resto.map((a, n) => (
-                      <TarjetaSeguimiento key={`r${n}`} auto={a} hoy={hoy} empresa={s.empresa} />
+                      <TarjetaSeguimiento key={`r${n}`} auto={a} hoy={hoy} empresa={s.empresa} conWhatsApp={contacto !== null} />
                     ))}
                   </div>
                 </details>
@@ -147,8 +148,8 @@ function Columna({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-10">{children}</main>;
 }
 
-function TarjetaSeguimiento({ auto, hoy, empresa }: { auto: AutoSeguimiento; hoy: string; empresa: string }) {
-  const t = tarjetaAuto(auto, hoy, empresa);
+function TarjetaSeguimiento({ auto, hoy, empresa, conWhatsApp }: { auto: AutoSeguimiento; hoy: string; empresa: string; conWhatsApp: boolean }) {
+  const t = tarjetaAuto(auto, hoy, empresa, conWhatsApp);
   return (
     <Tarjeta acento={t.acento} data-auto-seguimiento>
       <h3 className="text-lg font-semibold break-words">{t.titulo}</h3>

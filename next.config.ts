@@ -36,7 +36,14 @@ const nextConfig: NextConfig = {
       { source: "/constancia/:path*", headers: sinReferer },
       { source: "/recibo/:path*", headers: sinReferer },
       // Seguimiento del cliente: tampoco se guarda en ningún caché (muestra el estado de ahora).
-      { source: "/seguimiento/:path*", headers: [...sinReferer, { key: "Cache-Control", value: "private, no-cache, no-store, max-age=0, must-revalidate" }] },
+      {
+        source: "/seguimiento/:path*",
+        headers: [
+          ...sinReferer,
+          { key: "Cache-Control", value: "private, no-cache, no-store, max-age=0, must-revalidate" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
   // Comprobantes de hasta 5 MB (más el margen del formulario). Netlify acepta hasta 6 MB.

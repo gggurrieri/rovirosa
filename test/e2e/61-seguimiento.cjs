@@ -56,6 +56,8 @@ c.sql(`insert into public.constancias (id, empresa_id, viaje_id, cliente_id, rec
   values ('${V("c9")}', '${EMPRESA}', '${V("a5")}', '${NORTE}', 'Receptor Inconfundible', '30999888', ${FIRMA}, public.hoy_ar() - 1,
           'aaaaaaaa-0000-4000-8000-000000000001', '${TOKEN_CONSTANCIA}', public.hoy_ar() + 90)`);
 c.sql(`insert into public.constancia_items (constancia_id, item_id, empresa_id) values ('${V("c9")}', 'eeeeeeee-0000-4000-9100-000000000001', '${EMPRESA}')`);
+// Ya mandada al cliente (si no, la página no la ofrece: pruebas_seguimiento.sql 5a)
+c.sql(`insert into public.constancia_envios (empresa_id, constancia_id, canal, con_destinatario, enviado_por) values ('${EMPRESA}', '${V("c9")}', 'whatsapp', true, 'aaaaaaaa-0000-4000-8000-000000000001')`);
 const CODIGO_VP = c.codigo(Number(c.sql(`select numero from public.viajes where id = '${V("a1")}'`)));
 
 /** Intercepta WhatsApp: no sale a internet, se guarda la dirección para revisarla. */
@@ -121,7 +123,8 @@ const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible"
   const cliente = await c.nuevaPagina(navegador);
   const resp = await cliente.goto(`${c.APP}/seguimiento/${token1}`);
   const h = resp.headers();
-  c.ok(h["referrer-policy"] === "no-referrer" && (h["cache-control"] ?? "").includes("no-store"), `Encabezados: no-referrer y no-store (${h["referrer-policy"]}; ${h["cache-control"]})`);
+  c.ok(h["referrer-policy"] === "no-referrer" && (h["cache-control"] ?? "").includes("no-store") && h["x-robots-tag"] === "noindex, nofollow",
+    `Encabezados: no-referrer, no-store y X-Robots-Tag (${h["referrer-policy"]}; ${h["cache-control"]}; ${h["x-robots-tag"]})`);
   const html = await cliente.content();
   c.ok((await cliente.title()) === "Seguimiento de tus autos · TrakRoad" && /<meta name="robots" content="noindex, nofollow"/.test(html), "Título genérico (sin datos personales) y noindex, nofollow");
   const tPub = await c.texto(cliente);
@@ -129,8 +132,8 @@ const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible"
   c.ok(tPub.includes(NOMBRE_EMPRESA) && tPub.includes("Seguimiento de tus autos") && /Actualizado el \d{2}\/\d{2} a las \d{2}:\d{2}/.test(tPub), "Encabezado: empresa, título y hora de actualización");
   c.ok(tPub.includes("En camino (4)") && JSON.stringify(enCamino) === JSON.stringify(["Ferrari F40", "Porsche 911 GT3", "Alfa Romeo Giulia", `Mercedes-Benz ${MODELO_LARGO}`]),
     `En camino (4) por llegada estimada, sin fecha al final: ${enCamino.join(" | ")}`);
-  c.ok(tPub.includes("Demorado") && tPub.includes(`Estaba estimada para el ${fechaCorta(c.dias(-2))} y todavía no llegó. Para saber más, escribile a ${NOMBRE_EMPRESA}.`) && tPub.includes("Chasis …392124"),
-    "Llegada estimada vencida: «Demorado» con su texto (nunca «En viaje»); sin patente, el chasis enmascarado");
+  c.ok(tPub.includes("Demorado") && tPub.includes(`Estaba estimada para el ${fechaCorta(c.dias(-2))} y todavía no llegó. Para saber más, comunicate con ${NOMBRE_EMPRESA}.`) && tPub.includes("Chasis …392124"),
+    "Llegada estimada vencida: «Demorado» con su texto (sin WhatsApp de la empresa, «comunicate con»); sin patente, el chasis enmascarado");
   c.ok(tPub.includes("Programado") && tPub.includes(`Sale el ${fechaCorta(c.dias(2))} · Llegada estimada: ${fechaCorta(c.dias(4))}`) && tPub.includes("Patente AB 123 CD") && tPub.includes("José C. Paz → Córdoba"),
     "Programado: salida, llegada estimada, patente y recorrido");
   c.ok(tPub.includes("Nueva fecha") && tPub.includes(`Nueva salida: ${fechaCorta(c.dias(6))} · Llegada estimada: ${fechaCorta(c.dias(8))}`), "Reprogramado: «Nueva fecha» con la nueva salida");
@@ -187,6 +190,7 @@ const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible"
   const contacto = cliente.locator("a:has-text('Escribirle a')");
   c.ok(/📲\s*Escribirle a/.test(await contacto.innerText()) && (await contacto.innerText()).includes(`Escribirle a ${NOMBRE_EMPRESA}`) && (await contacto.getAttribute("href")) === `https://wa.me/5491144445555?text=${encodeURIComponent("Hola, te escribo por mis autos.")}`,
     "La página muestra «📲 Escribirle a …» con el WhatsApp de la empresa y el mensaje listo");
+  c.ok((await cliente.locator("main").innerText()).includes(`todavía no llegó. Para saber más, escribile a ${NOMBRE_EMPRESA}.`), "Con WhatsApp de la empresa, la demora dice «escribile a»");
   c.ok((await contacto.boundingBox()).height >= 56 && !(await cliente.locator("main").innerText()).includes("Si tenés dudas"), "El botón mide 56 px y el pie ya no pide comunicarse");
   // El administrativo no ve la configuración (la base tampoco lo deja: pruebas_seguimiento.sql)
 
@@ -265,6 +269,27 @@ const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible"
   await c.texto(pc);
   c.ok((await pc.locator("button:has-text('Link nuevo')").count()) === 1 && (await pc.locator(`button[data-mandar-seguimiento='${NORTE}']`).boundingBox()).width < 400, "Ficha a 1280 px: botón de ancho justo y «Link nuevo»");
   await pc.screenshot({ path: `${c.CAPTURAS}/61-ficha-1280.png`, fullPage: true });
+  c.ok((await pc.locator("#ayuda-activo").innerText()) === "Si lo desactivás, el link de seguimiento queda en pausa; si lo volvés a activar, vuelve a andar.", "La ficha avisa que desactivar pone el link en pausa");
+
+  // Un cliente desactivado no tiene botón (su link está en pausa); la ficha lo avisa
+  c.sql(`update public.clientes set activo = false where id = '${LARGO}'`);
+  await pc.goto(`${c.APP}/viajes/${V("a1")}`);
+  await c.texto(pc);
+  c.ok((await pc.locator("section[aria-labelledby=seguimiento-clientes] button[data-mandar-seguimiento]").count()) === 2
+    && !(await pc.locator("section[aria-labelledby=seguimiento-clientes]").innerText()).includes("Gran Buenos Aires"), "Viaje: el cliente desactivado no tiene «Mandar seguimiento»");
+  // Un viaje entregado hace más de los días de la empresa: sin la sección (sus autos ya no salen)
+  c.sql(`update public.empresas set seguimiento_entregados_dias = 1 where id = '${EMPRESA}'`);
+  await pc.goto(`${c.APP}/viajes/${V("a5")}`);
+  await c.texto(pc);
+  const filasViejo = await pc.locator("section[aria-labelledby=seguimiento-clientes] li").count();
+  c.sql(`update public.empresas set seguimiento_entregados_dias = 30 where id = '${EMPRESA}'`);
+  await pc.goto(`${c.APP}/viajes/${V("a5")}`);
+  await c.texto(pc);
+  c.ok(filasViejo === 1 && (await pc.locator("section[aria-labelledby=seguimiento-clientes] li").count()) === 1, "Viaje entregado: el botón está mientras algún auto se ve en la página (con 1 día, el entregado ayer)");
+  c.sql(`update public.items_viaje set fecha_entrega = public.hoy_ar() - 40 where viaje_id = '${V("a5")}'`);
+  await pc.goto(`${c.APP}/viajes/${V("a5")}`);
+  await c.texto(pc);
+  c.ok((await pc.locator("section[aria-labelledby=seguimiento-clientes]").count()) === 0, "Viaje entregado hace más de 30 días: sin «Seguimiento para los clientes»");
 
   // Un viaje cancelado no tiene la sección; el chofer (con usuario) no ve nada
   c.sql(`insert into public.viajes (id, empresa_id, fecha_salida, origen, destino, estado) values ('${V("a6")}', '${EMPRESA}', '${c.dias(3)}', 'A', 'B', 'cancelado')`);

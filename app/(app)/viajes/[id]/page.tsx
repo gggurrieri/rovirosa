@@ -28,6 +28,8 @@ import { GananciaViaje } from "./GananciaViaje";
 import { GastosViaje } from "./GastosViaje";
 import { IdentificarAuto } from "./IdentificarAuto";
 import { MandarSeguimiento } from "@/components/seguimiento/MandarSeguimiento";
+import { obtenerDatosSeguimientoViaje } from "@/lib/datos-seguimiento";
+import { clientesConSeguimiento } from "@/lib/seguimiento";
 import { avisoQuedaronSinIdentificar, pendienteDeIdentificar, textoIdentificacion } from "@/lib/identificacion-auto";
 
 export const metadata: Metadata = { title: "Viaje · TrakRoad" };
@@ -69,8 +71,17 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
   const esPendiente = (a: (typeof viaje.autos)[number]) =>
     pendienteDeIdentificar({ dominio: a.dominio, chasis: a.chasis, cancelado: a.estado_cobro === "cancelado", fecha_entrega: a.fecha_entrega }, viaje.estado);
   const sinIdentificar = viaje.autos.filter(esPendiente);
-  // Un renglón por cliente del viaje (sin contar autos cancelados) para mandarle su seguimiento
-  const clientesSeguimiento = [...new Map(viaje.autos.filter((a) => a.estado_cobro !== "cancelado").map((a) => [a.cliente_id, a.cliente_nombre])).entries()];
+  // Un renglón por cliente activo con algún auto de este viaje que sale en su seguimiento
+  const datosSeguimiento = puedeEditar && viaje.estado !== "cancelado" ? await obtenerDatosSeguimientoViaje([...new Set(viaje.autos.map((a) => a.cliente_id))]) : null;
+  const clientesSeguimiento = datosSeguimiento
+    ? clientesConSeguimiento(
+        viaje.autos.map((a) => ({ cliente_id: a.cliente_id, cliente_nombre: a.cliente_nombre, cancelado: a.estado_cobro === "cancelado", fecha_entrega: a.fecha_entrega })),
+        viaje.estado,
+        hoy,
+        datosSeguimiento.dias,
+        datosSeguimiento.activos,
+      )
+    : [];
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
@@ -158,7 +169,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         conFirma={funciones.has("constancia")}
       />
 
-      {puedeEditar && viaje.estado !== "cancelado" && clientesSeguimiento.length > 0 && (
+      {clientesSeguimiento.length > 0 && (
         <section aria-labelledby="seguimiento-clientes" className="flex flex-col gap-3">
           <h2 id="seguimiento-clientes" className="text-lg font-semibold">
             Seguimiento para los clientes

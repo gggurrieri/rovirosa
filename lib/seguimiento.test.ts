@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   type AutoSeguimiento,
+  chasisVisible,
+  clientesConSeguimiento,
+  tituloEntregados,
   botonContacto,
   fechaCorta,
   linkSeguimiento,
@@ -43,7 +46,7 @@ describe("fechaCorta", () => {
 
 describe("tarjetaAuto: estado → texto", () => {
   it("programado: «Programado», salida y llegada, con la aclaración de que es estimada", () => {
-    const t = tarjetaAuto(auto({}), HOY, "Rovirosa");
+    const t = tarjetaAuto(auto({}), HOY, "Rovirosa", true);
     expect(t.chip).toEqual({ texto: "Programado", tono: "neutro" });
     expect(t.fecha).toBe("Sale el 24/12 · Llegada estimada: 26/12");
     expect(t.aclaracion).toBe(true);
@@ -53,38 +56,92 @@ describe("tarjetaAuto: estado → texto", () => {
     expect(t.recorrido).toBe("José C. Paz → Córdoba");
   });
   it("en retiro: «Lo estamos retirando»; en viaje: «En viaje» (tono info)", () => {
-    expect(tarjetaAuto(auto({ estado: "retirando" }), HOY, "R")).toMatchObject({ chip: { texto: "Lo estamos retirando", tono: "info" }, fecha: "Llegada estimada: 26/12", aclaracion: true });
-    expect(tarjetaAuto(auto({ estado: "en_viaje" }), HOY, "R")).toMatchObject({ chip: { texto: "En viaje", tono: "info" }, fecha: "Llegada estimada: 26/12" });
+    expect(tarjetaAuto(auto({ estado: "retirando" }), HOY, "R", true)).toMatchObject({ chip: { texto: "Lo estamos retirando", tono: "info" }, fecha: "Llegada estimada: 26/12", aclaracion: true });
+    expect(tarjetaAuto(auto({ estado: "en_viaje" }), HOY, "R", true)).toMatchObject({ chip: { texto: "En viaje", tono: "info" }, fecha: "Llegada estimada: 26/12" });
   });
   it("entregado: «Entregado el 23/12» (éxito), sin línea de fecha ni aclaración", () => {
-    const t = tarjetaAuto(auto({ estado: "entregado", entregado: "2026-12-20", llegada: "2026-12-18" }), HOY, "R");
+    const t = tarjetaAuto(auto({ estado: "entregado", entregado: "2026-12-20", llegada: "2026-12-18" }), HOY, "R", true);
     expect(t).toMatchObject({ chip: { texto: "Entregado el 20/12", tono: "exito" }, fecha: null, aclaracion: false, acento: "exito" });
   });
   it("reprogramado: «Nueva fecha» (advertencia) con la nueva salida", () => {
-    const t = tarjetaAuto(auto({ estado: "reprogramado", salida: "2026-12-28", llegada: "2026-12-30" }), HOY, "R");
+    const t = tarjetaAuto(auto({ estado: "reprogramado", salida: "2026-12-28", llegada: "2026-12-30" }), HOY, "R", true);
     expect(t).toMatchObject({ chip: { texto: "Nueva fecha", tono: "advertencia" }, fecha: "Nueva salida: 28/12 · Llegada estimada: 30/12", acento: "advertencia" });
   });
   it("sin llegada estimada: «a confirmar» y sin la aclaración", () => {
-    expect(tarjetaAuto(auto({ llegada: null }), HOY, "R")).toMatchObject({ fecha: "Sale el 24/12 · Llegada estimada: a confirmar", aclaracion: false });
-    expect(tarjetaAuto(auto({ estado: "en_viaje", llegada: null }), HOY, "R")).toMatchObject({ fecha: "Llegada estimada: a confirmar", aclaracion: false });
-    expect(tarjetaAuto(auto({ estado: "reprogramado", llegada: null }), HOY, "R")).toMatchObject({ fecha: "Nueva salida: 24/12 · Llegada estimada: a confirmar" });
+    expect(tarjetaAuto(auto({ llegada: null }), HOY, "R", true)).toMatchObject({ fecha: "Sale el 24/12 · Llegada estimada: a confirmar", aclaracion: false });
+    expect(tarjetaAuto(auto({ estado: "en_viaje", llegada: null }), HOY, "R", true)).toMatchObject({ fecha: "Llegada estimada: a confirmar", aclaracion: false });
+    expect(tarjetaAuto(auto({ estado: "reprogramado", llegada: null }), HOY, "R", true)).toMatchObject({ fecha: "Nueva salida: 24/12 · Llegada estimada: a confirmar" });
   });
   it("Demorado: llegada estimada pasada sin entregar, nunca «En viaje» con una fecha vieja", () => {
     for (const estado of ["programado", "retirando", "en_viaje", "reprogramado"] as const) {
-      const t = tarjetaAuto(auto({ estado, salida: "2026-12-15", llegada: "2026-12-20" }), HOY, "Rovirosa");
+      const t = tarjetaAuto(auto({ estado, salida: "2026-12-15", llegada: "2026-12-20" }), HOY, "Rovirosa", true);
       expect(t.chip, estado).toEqual({ texto: "Demorado", tono: "advertencia" });
       expect(t.fecha).toBe("Estaba estimada para el 20/12 y todavía no llegó. Para saber más, escribile a Rovirosa.");
       expect(t.aclaracion).toBe(false);
       expect(t.acento).toBe("advertencia");
     }
   });
+  it("sin WhatsApp de la empresa: «comunicate con» en vez de «escribile a»", () => {
+    expect(tarjetaAuto(auto({ estado: "en_viaje", llegada: "2026-12-20" }), HOY, "Rovirosa", false).fecha).toBe(
+      "Estaba estimada para el 20/12 y todavía no llegó. Para saber más, comunicate con Rovirosa.",
+    );
+  });
+  it("programado (o reprogramado) con la salida pasada y sin salir: Demorado, sin «Sale el» viejo", () => {
+    for (const estado of ["programado", "reprogramado"] as const) {
+      const t = tarjetaAuto(auto({ estado, salida: "2026-12-19", llegada: "2026-12-26" }), HOY, "Rovirosa", true);
+      expect(t, estado).toMatchObject({ chip: { texto: "Demorado", tono: "advertencia" }, fecha: "Estaba previsto que saliera el 19/12. Para saber más, escribile a Rovirosa.", aclaracion: false, acento: "advertencia" });
+    }
+    expect(tarjetaAuto(auto({ salida: "2026-12-19", llegada: null }), HOY, "Rovirosa", false).fecha).toBe("Estaba previsto que saliera el 19/12. Para saber más, comunicate con Rovirosa.");
+    // En retiro o en viaje ya salió: la salida pasada no es demora
+    expect(tarjetaAuto(auto({ estado: "en_viaje", salida: "2026-12-19" }), HOY, "R", true).chip.texto).toBe("En viaje");
+    // Sale hoy: todavía no es demora
+    expect(tarjetaAuto(auto({ salida: HOY }), HOY, "R", true).chip.texto).toBe("Programado");
+  });
   it("llegada estimada hoy todavía no es demora", () => {
-    expect(tarjetaAuto(auto({ estado: "en_viaje", llegada: HOY }), HOY, "R").chip.texto).toBe("En viaje");
+    expect(tarjetaAuto(auto({ estado: "en_viaje", llegada: HOY }), HOY, "R", true).chip.texto).toBe("En viaje");
   });
   it("sin patente: chasis enmascarado; sin nada: no hay línea; sin marca ni modelo: «Tu auto»", () => {
-    expect(tarjetaAuto(auto({ patente: null, chasis: "…392124" }), HOY, "R").identificacion).toBe("Chasis …392124");
-    expect(tarjetaAuto(auto({ patente: null, chasis: null }), HOY, "R").identificacion).toBeNull();
-    expect(tarjetaAuto(auto({ vehiculo: null }), HOY, "R").titulo).toBe("Tu auto");
+    expect(tarjetaAuto(auto({ patente: null, chasis: "…392124" }), HOY, "R", true).identificacion).toBe("Chasis …392124");
+    expect(tarjetaAuto(auto({ patente: null, chasis: null }), HOY, "R", true).identificacion).toBeNull();
+    expect(tarjetaAuto(auto({ vehiculo: null }), HOY, "R", true).titulo).toBe("Tu auto");
+  });
+});
+
+describe("chasisVisible (la misma regla que seguimiento_publico)", () => {
+  it("los últimos 6; con 6 o menos, los últimos 3 (nunca entero); lo que ya viene enmascarado queda igual", () => {
+    expect(chasisVisible("WP0ZZZ99ZTS392124")).toBe("…392124");
+    expect(chasisVisible("AB12345")).toBe("…B12345");
+    expect(chasisVisible("ABC1GT")).toBe("…1GT");
+    expect(chasisVisible("1GT")).toBe("…1GT");
+    expect(chasisVisible("…1GT")).toBe("…1GT");
+    expect(tarjetaAuto(auto({ patente: null, chasis: "ABC1GT" }), HOY, "R", true).identificacion).toBe("Chasis …1GT");
+  });
+});
+
+describe("tituloEntregados", () => {
+  it("«últimos 30 días»; con 1, «último día»", () => {
+    expect(tituloEntregados(30)).toBe("Entregados (últimos 30 días)");
+    expect(tituloEntregados(1)).toBe("Entregados (último día)");
+  });
+});
+
+describe("clientesConSeguimiento (botón del viaje)", () => {
+  const a = (cliente_id: string, x: Partial<{ cancelado: boolean; fecha_entrega: string | null }> = {}) => ({ cliente_id, cliente_nombre: `Cliente ${cliente_id}`, cancelado: false, fecha_entrega: null, ...x });
+  const activos = new Set(["A", "B", "C"]);
+  it("un renglón por cliente activo con algún auto que sale en su página", () => {
+    expect(clientesConSeguimiento([a("A"), a("A"), a("B"), a("X")], "en_viaje", HOY, 30, activos)).toEqual([["A", "Cliente A"], ["B", "Cliente B"]]);
+  });
+  it("sin autos cancelados, ni viaje cancelado", () => {
+    expect(clientesConSeguimiento([a("A", { cancelado: true }), a("B")], "programado", HOY, 30, activos)).toEqual([["B", "Cliente B"]]);
+    expect(clientesConSeguimiento([a("A")], "cancelado", HOY, 30, activos)).toEqual([]);
+  });
+  it("entregados: solo si fue dentro de los días de la empresa (como la página)", () => {
+    const autos = [a("A", { fecha_entrega: "2026-11-22" }), a("B", { fecha_entrega: "2026-11-21" }), a("C", { fecha_entrega: "2026-12-21" })];
+    expect(clientesConSeguimiento(autos, "entregado", HOY, 30, activos)).toEqual([["A", "Cliente A"], ["C", "Cliente C"]]);
+    expect(clientesConSeguimiento(autos, "cerrado", HOY, 1, activos)).toEqual([["C", "Cliente C"]]);
+  });
+  it("sin entregar en un viaje ya terminado no sale", () => {
+    expect(clientesConSeguimiento([a("A")], "entregado", HOY, 30, activos)).toEqual([]);
   });
 });
 

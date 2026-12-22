@@ -18,11 +18,13 @@
 --      para token con mal formato, inexistente, anulado, vencido o cliente desactivado (nadie
 --      distingue un caso de otro). Une cada tabla por empresa_id del link. No salen: nombre del
 --      cliente, número o código de viaje, ids, chofer, unidad, ubicación, fotos, direcciones,
---      contactos, receptor, DNI, precios, saldos ni el chasis completo (solo …últimos 6 si no
---      hay patente). Los cancelados no aparecen. Tope de 200 autos ("mas": true si hay más).
---      El link de la constancia sale solo si su token está vigente, la constancia no está
---      anulada y es del MISMO cliente.
---   6. guardar_empresa(): copiada completa de 20261214000000; suma p_whatsapp (null = no tocar,
+--      contactos, receptor, DNI, precios, saldos ni el chasis completo (si no hay patente, solo
+--      …los últimos 6; …los últimos 3 si tiene 6 o menos). Los cancelados no aparecen. Tope de
+--      200 autos ("mas": true si hay más). El link de la constancia sale solo si su token está
+--      vigente, la constancia no está anulada, es del MISMO cliente y ya se le mandó
+--      (constancia_envios).
+--   6. guardar_empresa(): copiada completa de 20261214000000, ahora con search_path vacío (nombres
+--      calificados); suma p_whatsapp (null = no tocar,
 --      '' = borrar). Se borra la versión de 3 parámetros (las llamadas viejas siguen andando por
 --      el valor por defecto).
 -- Sin contador de intentos (deuda aceptada, como constancia, recibo y link del chofer: ver README).
@@ -289,7 +291,9 @@ as $$
       select jsonb_agg(jsonb_build_object(
                'vehiculo', nullif(trim(concat_ws(' ', a.marca, a.modelo)), ''),
                'patente', a.dominio,
-               'chasis', case when a.dominio is null and a.vin is not null then '…' || right(a.vin, 6) end,
+               -- Solo el final: los últimos 6, o los últimos 3 si el chasis tiene 6 o menos (si no, saldría entero)
+               'chasis', case when a.dominio is null and a.vin is not null
+                              then '…' || right(a.vin, case when length(a.vin) <= 6 then 3 else 6 end) end,
                'estado', case when a.fecha_entrega is not null then 'entregado'
                               when a.estado = 'en_retiro' then 'retirando'
                               else a.estado end,
@@ -305,6 +309,8 @@ as $$
                  where ci.item_id = a.id and ci.empresa_id = a.empresa_id and not ci.anulado
                    and co.cliente_id = a.cliente_id and co.anulada_en is null
                    and co.token_anulado_en is null and co.token_vence >= public.hoy_ar()
+                   -- y que ya se le haya mandado a este cliente (no se publica una que la oficina no mandó)
+                   and exists (select 1 from public.constancia_envios ce where ce.constancia_id = co.id and ce.empresa_id = a.empresa_id)
                  order by co.entregado_en desc
                  limit 1))
              order by a.orden)
@@ -321,7 +327,7 @@ create or replace function public.guardar_empresa(p_nombre text, p_cuit text, p_
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   -- null = no tocar; '' (o solo espacios) = borrar

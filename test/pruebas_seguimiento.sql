@@ -254,11 +254,20 @@ reset role;
 create function pg_temp.constancia_de(p_vehiculo text) returns text language sql as $$
   select x ->> 'constancia' from jsonb_array_elements(public.seguimiento_publico((select valor from s where cual = 't4')) -> 'autos') x where x ->> 'vehiculo' = p_vehiculo
 $$;
+-- Vigente pero nunca mandada al cliente: no sale
+do $$ begin
+  if pg_temp.constancia_de('Audi RS6') is not null then raise exception 'FALLA 5a: sale una constancia que nunca se le mandó al cliente'; end if;
+  raise notice 'OK 5a: una constancia vigente que la oficina todavía no le mandó al cliente no sale';
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+select public.registrar_envio_constancia((select id from public.constancias where token = (select valor from s where cual = 'co')), 'whatsapp', true, (select valor from s where cual = 'co'));
+reset role;
 do $$ declare d jsonb; begin
   if pg_temp.constancia_de('Audi RS6') is distinct from (select valor from s where cual = 'co') then raise exception 'FALLA 5a: %', pg_temp.constancia_de('Audi RS6'); end if;
   d := public.seguimiento_publico((select valor from s where cual = 't4'));
   if d::text ~* '(Receptor Inconfundible|30999888|firma|data:image)' then raise exception 'FALLA 5a: se filtra el receptor'; end if;
-  raise notice 'OK 5a: con el link de la constancia vigente, sale su token (y nada del receptor ni de la firma)';
+  raise notice 'OK 5a: ya mandada y con el link vigente, sale su token (y nada del receptor ni de la firma)';
 end $$;
 update public.constancias set token_anulado_en = now() where token = (select valor from s where cual = 'co');
 do $$ begin
@@ -279,6 +288,8 @@ insert into public.constancias (id, empresa_id, viaje_id, cliente_id, receptor_n
 select 'eeeeeeee-0000-4000-8000-0000000000c9', '00000000-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-0000000000a3', '054b3dd0-0181-583c-b14b-9f4bd8f506b4',
        'Otro receptor', '20111222', r.firma, public.hoy_ar(), 'aaaaaaaa-0000-4000-8000-000000000001', repeat('c', 64), date '2027-01-01' from r;
 insert into public.constancia_items (constancia_id, item_id, empresa_id) values ('eeeeeeee-0000-4000-8000-0000000000c9', 'eeeeeeee-0000-4000-8000-0000000000d4', '00000000-0000-4000-8000-000000000001');
+insert into public.constancia_envios (empresa_id, constancia_id, canal, con_destinatario, enviado_por)
+values ('00000000-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-0000000000c9', 'whatsapp', true, 'aaaaaaaa-0000-4000-8000-000000000001');
 do $$ begin
   if pg_temp.constancia_de('Audi RS6') is not null then raise exception 'FALLA 5c: sale la constancia de otro cliente'; end if;
   raise notice 'OK 5c: una constancia de otro cliente sobre el mismo auto (dato forzado) no sale';
@@ -434,7 +445,21 @@ do $$ declare v text; begin
   raise notice 'OK 12: los días de entregados visibles salen de la empresa (con 10, solo los de los últimos 10 días)';
 end $$;
 
--- 13. Tope de 200 autos con "mas"
+-- 13. Chasis corto (autos de colección): con 6 o menos, solo los últimos 3; si no, saldría entero
+reset role;
+update public.vehiculos set vin = 'ABC1GT' where id = 'eeeeeeee-0000-4000-8000-0000000000b2';
+do $$ declare a jsonb; begin
+  select x into a from jsonb_array_elements(public.seguimiento_publico((select valor from s where cual = 't4')) -> 'autos') x where x ->> 'vehiculo' = 'Ferrari F40';
+  if a ->> 'chasis' is distinct from '…1GT' then raise exception 'FALLA 13: %', a ->> 'chasis'; end if;
+end $$;
+update public.vehiculos set vin = 'AB12345' where id = 'eeeeeeee-0000-4000-8000-0000000000b2';
+do $$ declare a jsonb; begin
+  select x into a from jsonb_array_elements(public.seguimiento_publico((select valor from s where cual = 't4')) -> 'autos') x where x ->> 'vehiculo' = 'Ferrari F40';
+  if a ->> 'chasis' is distinct from '…B12345' then raise exception 'FALLA 13: %', a ->> 'chasis'; end if;
+  raise notice 'OK 13: chasis de 6 o menos → «…» y los últimos 3; de 7 o más → los últimos 6 (nunca el chasis entero)';
+end $$;
+
+-- 14. Tope de 200 autos con "mas"
 insert into public.vehiculos (id, empresa_id, cliente_id, marca, modelo, dominio)
 select ('eeeeeeee-0000-4000-9000-' || lpad(n::text, 12, '0'))::uuid, '00000000-0000-4000-8000-000000000001', '3341aa03-7be5-5a2d-81c7-cf14cd71e52a', 'Tope', 'N' || n, 'TP' || lpad(n::text, 4, '0') || 'X'
 from generate_series(1, 205) n;
@@ -443,6 +468,6 @@ select '00000000-0000-4000-8000-000000000001', 'eeeeeeee-0000-4000-8000-00000000
 from generate_series(1, 205) n;
 do $$ declare d jsonb; begin
   d := public.seguimiento_publico((select valor from s where cual = 't4'));
-  if jsonb_array_length(d -> 'autos') <> 200 or not (d ->> 'mas')::boolean then raise exception 'FALLA 13: % autos, mas = %', jsonb_array_length(d -> 'autos'), d ->> 'mas'; end if;
-  raise notice 'OK 13: con más de 200 autos devuelve 200 y "mas": true';
+  if jsonb_array_length(d -> 'autos') <> 200 or not (d ->> 'mas')::boolean then raise exception 'FALLA 14: % autos, mas = %', jsonb_array_length(d -> 'autos'), d ->> 'mas'; end if;
+  raise notice 'OK 14: con más de 200 autos devuelve 200 y "mas": true';
 end $$;

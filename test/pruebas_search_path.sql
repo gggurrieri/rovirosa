@@ -33,9 +33,10 @@ do $$ begin
   end if;
   if exists (select 1 from pg_proc p where p.oid in ('public.seguimiento_publico(text)'::regprocedure, 'public.link_seguimiento(uuid, boolean)'::regprocedure,
                'public.anular_link_seguimiento(uuid)'::regprocedure, 'public.estado_seguimiento(uuid)'::regprocedure,
-               'public.blindar_seguimiento_link()'::regprocedure, 'public.auditar_seguimiento_link()'::regprocedure)
+               'public.blindar_seguimiento_link()'::regprocedure, 'public.auditar_seguimiento_link()'::regprocedure,
+               'public.guardar_empresa(text, text, int, text)'::regprocedure)
              and not ('search_path=""' = any (p.proconfig))) then
     raise exception 'FALLA 3: alguna función del seguimiento no tiene search_path vacío';
   end if;
-  raise notice 'OK 3: las funciones del seguimiento fijan search_path vacío y andan';
+  raise notice 'OK 3: las funciones del seguimiento y guardar_empresa fijan search_path vacío y andan';
 end $$;

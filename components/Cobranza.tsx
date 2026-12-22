@@ -3,7 +3,7 @@ import { type Etapa, nombreEtapa } from "@/lib/cobranza";
 /** Etiqueta de la etapa que toca: ámbar el 1.º, rojo el 2.º y la llamada. */
 export function ChipEtapa({ etapa }: { etapa: Etapa }) {
   if (etapa === 0) return null;
-  const color = etapa === 1 ? "bg-advertencia-suave text-advertencia-tinta" : "bg-peligro-suave text-peligro-fuerte";
+  const color = etapa === 1 ? "bg-advertencia-chip text-advertencia-tinta" : "bg-peligro-chip text-peligro-fuerte";
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${color}`}>{nombreEtapa(etapa)}</span>;
 }
 

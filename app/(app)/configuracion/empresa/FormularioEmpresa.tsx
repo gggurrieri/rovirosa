@@ -25,15 +25,15 @@ export function FormularioEmpresa({ nombre, cuit, dias, whatsapp }: { nombre: st
   return (
     <form action={accion} className="flex flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-sm">
       <label className="flex flex-col gap-1">
-        <span className="text-sm text-tinta-2">Nombre de la empresa</span>
+        <span className="text-sm text-tinta-3">Nombre de la empresa</span>
         <input name="nombre" required maxLength={120} defaultValue={nombre} className={campo} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-sm text-tinta-2">CUIT</span>
+        <span className="text-sm text-tinta-3">CUIT</span>
         <input name="cuit" maxLength={20} defaultValue={cuit ?? ""} placeholder="20-12345678-9" className={campo} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-sm text-tinta-2">WhatsApp para que te escriban los clientes</span>
+        <span className="text-sm text-tinta-3">WhatsApp para que te escriban los clientes</span>
         <input
           name="whatsapp"
           type="tel"
@@ -50,11 +50,11 @@ export function FormularioEmpresa({ nombre, cuit, dias, whatsapp }: { nombre: st
         </span>
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-sm text-tinta-2">Días para que un cobro venza (desde la entrega del auto)</span>
+        <span className="text-sm text-tinta-3">Días para que un cobro venza (desde la entrega del auto)</span>
         <input name="dias" type="number" inputMode="numeric" min={0} max={180} required value={nuevosDias} onChange={(e) => setNuevosDias(e.target.value)} className={`${campo} max-w-32`} />
       </label>
       {cambia && vista && (
-        <section aria-label="Qué cambia" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-tinta">
+        <section aria-label="Qué cambia" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-profunda">
           <p className="font-semibold">Si pasás de {dias} a {n} días:</p>
           <p>
             Vencidos hoy: {vista.actual.autos} {vista.actual.autos === 1 ? "auto" : "autos"} ({monto(vista.actual)}) → pasarían a ser {vista.nuevo.autos} ({monto(vista.nuevo)}).

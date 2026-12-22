@@ -3,7 +3,7 @@
 // los textos. Funciones puras: sirven en el servidor y en las pruebas.
 
 import type { TonoChip } from "@/components/ui/Chip";
-import { ZONA_HORARIA } from "./formato";
+import { sumarDias, ZONA_HORARIA } from "./formato";
 import { formatearPatente } from "./identificacion-auto";
 import { linkWhatsAppA, normalizarWhatsApp } from "./recordatorio";
 
@@ -61,25 +61,40 @@ export type TarjetaAuto = {
   acento: "ninguno" | "exito" | "advertencia";
 };
 
-/** Lo que muestra la tarjeta de un auto, según su estado y la fecha de hoy ("AAAA-MM-DD"). */
-export function tarjetaAuto(a: AutoSeguimiento, hoy: string, empresa: string): TarjetaAuto {
+/**
+ * Lo que se ve del chasis (la misma regla que seguimiento_publico): «…» y los últimos 6; si tiene 6
+ * o menos (autos de colección), los últimos 3, así nunca sale entero. Si ya viene enmascarado de la
+ * base, queda igual.
+ */
+export function chasisVisible(chasis: string): string {
+  if (chasis.startsWith("…")) return chasis;
+  return `…${chasis.slice(chasis.length <= 6 ? -3 : -6)}`;
+}
+
+/** «escribile a Rovirosa» si la empresa cargó su WhatsApp (hay botón); si no, «comunicate con Rovirosa». */
+const paraSaberMas = (empresa: string, conWhatsApp: boolean) => `Para saber más, ${conWhatsApp ? "escribile a" : "comunicate con"} ${empresa}.`;
+
+/**
+ * Lo que muestra la tarjeta de un auto, según su estado y la fecha de hoy ("AAAA-MM-DD").
+ * `conWhatsApp`: la empresa tiene WhatsApp de contacto (cambia el «Para saber más…» de las demoras).
+ */
+export function tarjetaAuto(a: AutoSeguimiento, hoy: string, empresa: string, conWhatsApp: boolean): TarjetaAuto {
   const comun = {
     titulo: a.vehiculo?.trim() || "Tu auto",
-    identificacion: a.patente ? `Patente ${formatearPatente(a.patente)}` : a.chasis ? `Chasis ${a.chasis}` : null,
+    identificacion: a.patente ? `Patente ${formatearPatente(a.patente)}` : a.chasis ? `Chasis ${chasisVisible(a.chasis)}` : null,
     recorrido: `${a.origen} → ${a.destino}`,
   };
   const f = (d: string) => fechaCorta(d, hoy);
+  const demorado = (fecha: string): TarjetaAuto => ({ ...comun, chip: { texto: "Demorado", tono: "advertencia" }, fecha, aclaracion: false, acento: "advertencia" });
   if (a.estado === "entregado" || a.entregado) {
     return { ...comun, chip: { texto: a.entregado ? `Entregado el ${f(a.entregado)}` : "Entregado", tono: "exito" }, fecha: null, aclaracion: false, acento: "exito" };
   }
   if (a.llegada && a.llegada < hoy) {
-    return {
-      ...comun,
-      chip: { texto: "Demorado", tono: "advertencia" },
-      fecha: `Estaba estimada para el ${f(a.llegada)} y todavía no llegó. Para saber más, escribile a ${empresa}.`,
-      aclaracion: false,
-      acento: "advertencia",
-    };
+    return demorado(`Estaba estimada para el ${f(a.llegada)} y todavía no llegó. ${paraSaberMas(empresa, conWhatsApp)}`);
+  }
+  // Todavía no salió y la salida ya pasó: no se muestra «Sale el» con una fecha vieja
+  if ((a.estado === "programado" || a.estado === "reprogramado") && a.salida < hoy) {
+    return demorado(`Estaba previsto que saliera el ${f(a.salida)}. ${paraSaberMas(empresa, conWhatsApp)}`);
   }
   const llegada = `Llegada estimada: ${a.llegada ? f(a.llegada) : "a confirmar"}`;
   const aclaracion = a.llegada !== null;
@@ -93,6 +108,32 @@ export function tarjetaAuto(a: AutoSeguimiento, hoy: string, empresa: string): T
     default:
       return { ...comun, chip: { texto: "En viaje", tono: "info" }, fecha: llegada, aclaracion, acento: "ninguno" };
   }
+}
+
+/** «Entregados (últimos 30 días)»; con 1, «Entregados (último día)». */
+export const tituloEntregados = (dias: number) => `Entregados (${dias === 1 ? "último día" : `últimos ${dias} días`})`;
+
+/** Estados de viaje en los que un auto sin entregar sale en el seguimiento (igual que seguimiento_publico). */
+const EN_CURSO = ["programado", "reprogramado", "en_retiro", "en_viaje"];
+
+/**
+ * Clientes de un viaje cuyo seguimiento muestra algún auto de ESTE viaje (la misma regla que
+ * seguimiento_publico): cliente activo, auto no cancelado, viaje no cancelado, y sin entregar con el
+ * viaje en curso, o entregado dentro de los últimos `dias`. Sin ninguno, no hay botón.
+ */
+export function clientesConSeguimiento(
+  autos: { cliente_id: string; cliente_nombre: string; cancelado: boolean; fecha_entrega: string | null }[],
+  estadoViaje: string,
+  hoy: string,
+  dias: number,
+  activos: Set<string>,
+): [string, string][] {
+  if (estadoViaje === "cancelado") return [];
+  const desde = sumarDias(hoy, -dias);
+  const salen = autos.filter(
+    (a) => !a.cancelado && activos.has(a.cliente_id) && (a.fecha_entrega === null ? EN_CURSO.includes(estadoViaje) : a.fecha_entrega >= desde),
+  );
+  return [...new Map(salen.map((a) => [a.cliente_id, a.cliente_nombre])).entries()];
 }
 
 /**
