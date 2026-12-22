@@ -27,7 +27,7 @@ c.sql(`insert into public.clientes (id, empresa_id, nombre) values ('${LARGO}', 
 c.sql(`insert into public.seguimiento_links (empresa_id, cliente_id, token, vence) values ('${EMPRESA}', '${VACIO}', '${TOKEN_VACIO}', public.hoy_ar() + 30)`);
 c.sql(`insert into public.choferes (id, empresa_id, nombre) values ('${V("f1")}', '${EMPRESA}', 'Chofer Inconfundible')`);
 c.sql(`insert into public.viajes (id, empresa_id, fecha_salida, fecha_llegada_estimada, origen, destino, estado, chofer_id) values
-  ('${V("a1")}', '${EMPRESA}', '${c.dias(2)}', '${c.dias(4)}', 'José C. Paz', 'Córdoba', 'programado', '${V("f1")}'),
+  ('${V("a1")}', '${EMPRESA}', '${c.dias(2)}', '${c.dias(4)}', 'Av. del Libertador 15.000, San Isidro', 'Córdoba', 'programado', '${V("f1")}'),
   ('${V("a2")}', '${EMPRESA}', '${c.dias(-5)}', '${c.dias(-2)}', 'Pilar', 'Mendoza', 'en_viaje', null),
   ('${V("a3")}', '${EMPRESA}', '${c.hoyAR}', null, 'Tigre', 'Rosario', 'en_retiro', null),
   ('${V("a4")}', '${EMPRESA}', '${c.dias(6)}', '${c.dias(8)}', 'Escobar', 'Salta', 'reprogramado', null),
@@ -87,7 +87,7 @@ async function chicos(page) {
 }
 
 /** Lo que nunca tiene que aparecer en la página pública (ni en el HTML). */
-const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible", "30999888", "WP0ZZZ99ZTS392124", "Concesionaria Norte", "Mosquito", CODIGO_VP, NORTE];
+const PROHIBIDOS_HTML = ["AB123CD", "AB 123 CD", "Libertador", "15.000", "987.654", "98765400", "Calle Secreta", "Inconfundible", "30999888", "WP0ZZZ99ZTS392124", "Concesionaria Norte", "Mosquito", CODIGO_VP, NORTE];
 
 (async () => {
   const navegador = await c.abrirNavegador();
@@ -134,8 +134,8 @@ const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible"
     `En camino (4) por llegada estimada, sin fecha al final: ${enCamino.join(" | ")}`);
   c.ok(tPub.includes("Demorado") && tPub.includes(`Estaba estimada para el ${fechaCorta(c.dias(-2))} y todavía no llegó. Para saber más, comunicate con ${NOMBRE_EMPRESA}.`) && tPub.includes("Chasis …392124"),
     "Llegada estimada vencida: «Demorado» con su texto (sin WhatsApp de la empresa, «comunicate con»); sin patente, el chasis enmascarado");
-  c.ok(tPub.includes("Programado") && tPub.includes(`Sale el ${fechaCorta(c.dias(2))} · Llegada estimada: ${fechaCorta(c.dias(4))}`) && tPub.includes("Patente AB 123 CD") && tPub.includes("José C. Paz → Córdoba"),
-    "Programado: salida, llegada estimada, patente y recorrido");
+  c.ok(tPub.includes("Programado") && tPub.includes(`Sale el ${fechaCorta(c.dias(2))} · Llegada estimada: ${fechaCorta(c.dias(4))}`) && tPub.includes("Patente …3CD") && tPub.includes("San Isidro → Córdoba"),
+    "Programado: salida, llegada estimada, patente parcial (…3CD) y recorrido solo con localidades (de «Av. del Libertador 15.000, San Isidro», «San Isidro»)");
   c.ok(tPub.includes("Nueva fecha") && tPub.includes(`Nueva salida: ${fechaCorta(c.dias(6))} · Llegada estimada: ${fechaCorta(c.dias(8))}`), "Reprogramado: «Nueva fecha» con la nueva salida");
   c.ok(tPub.includes("Lo estamos retirando") && tPub.includes("Llegada estimada: a confirmar"), "En retiro sin llegada: «Lo estamos retirando» y «a confirmar»");
   c.ok(tPub.includes("Es estimada: si cambia, te avisamos."), "Aclaración debajo de las llegadas estimadas");
@@ -147,7 +147,7 @@ const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible"
   c.ok((await linkConstancia.count()) === 1 && (await linkConstancia.getAttribute("href")) === `/constancia/${TOKEN_CONSTANCIA}`, "Link a la constancia vigente del auto entregado (uno solo)");
   c.ok(!tPub.includes("Escribirle a") && tPub.includes(`Si tenés dudas, comunicate con ${NOMBRE_EMPRESA}.`) && tPub.includes("Hecho con TrakRoad"), "Sin WhatsApp de la empresa: sin botón y el pie lo dice; «Hecho con TrakRoad»");
   const filtrados = PROHIBIDOS_HTML.filter((p) => html.includes(p));
-  c.ok(filtrados.length === 0 && !tPub.includes("$") && !/V-\d{4}/.test(tPub), `El HTML no tiene precios, $, dirección, chofer, DNI, chasis completo, nombre del cliente ni código de viaje${filtrados.length ? `: ${filtrados.join(", ")}` : ""}`);
+  c.ok(filtrados.length === 0 && !tPub.includes("$") && !/V-\d{4}/.test(tPub), `El HTML no tiene precios, $, la calle del origen, la patente completa, dirección, chofer, DNI, chasis completo, nombre del cliente ni código de viaje${filtrados.length ? `: ${filtrados.join(", ")}` : ""}`);
   c.ok(!tPub.includes("Mustang") && !tPub.includes("300 SL"), "No aparecen los autos de otros clientes del mismo viaje");
   c.ok(await c.sinScrollHorizontal(cliente), "Página pública sin scroll horizontal a 375 px (modelo de 41 letras)");
   const chicos375 = await chicos(cliente);
@@ -270,6 +270,17 @@ const PROHIBIDOS_HTML = ["987.654", "98765400", "Calle Secreta", "Inconfundible"
   c.ok((await pc.locator("button:has-text('Link nuevo')").count()) === 1 && (await pc.locator(`button[data-mandar-seguimiento='${NORTE}']`).boundingBox()).width < 400, "Ficha a 1280 px: botón de ancho justo y «Link nuevo»");
   await pc.screenshot({ path: `${c.CAPTURAS}/61-ficha-1280.png`, fullPage: true });
   c.ok((await pc.locator("#ayuda-activo").innerText()) === "Si lo desactivás, el link de seguimiento queda en pausa; si lo volvés a activar, vuelve a andar.", "La ficha avisa que desactivar pone el link en pausa");
+
+  // Formularios de viaje: el aviso de que el cliente ve la ciudad
+  const AYUDA_LUGAR = "El cliente ve la ciudad en su link de seguimiento: no cargues direcciones acá.";
+  await pc.goto(`${c.APP}/viajes/${V("a1")}/editar`);
+  await c.texto(pc);
+  c.ok((await pc.locator("[data-ayuda-lugar]").innerText()) === AYUDA_LUGAR, "Editar viaje: debajo de origen y destino, «El cliente ve la ciudad…»");
+  await pc.goto(`${c.APP}/viajes/nuevo`);
+  await c.texto(pc);
+  const otra = pc.locator("button:has-text('Otra ruta')");
+  if (await otra.count()) await otra.first().click();
+  c.ok((await pc.locator("[data-ayuda-lugar]").innerText()) === AYUDA_LUGAR, "Nuevo viaje: el mismo aviso debajo de origen y destino");
 
   // Un cliente desactivado no tiene botón (su link está en pausa); la ficha lo avisa
   c.sql(`update public.clientes set activo = false where id = '${LARGO}'`);

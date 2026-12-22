@@ -4,7 +4,6 @@
 
 import type { TonoChip } from "@/components/ui/Chip";
 import { sumarDias, ZONA_HORARIA } from "./formato";
-import { formatearPatente } from "./identificacion-auto";
 import { linkWhatsAppA, normalizarWhatsApp } from "./recordatorio";
 
 export type EstadoSeguimiento = "programado" | "reprogramado" | "retirando" | "en_viaje" | "entregado";
@@ -12,6 +11,7 @@ export type EstadoSeguimiento = "programado" | "reprogramado" | "retirando" | "e
 /** Un auto tal como lo devuelve seguimiento_publico (sin precios, chofer, número de viaje ni direcciones). */
 export type AutoSeguimiento = {
   vehiculo: string | null;
+  /** Ya enmascarada por la base: «…3CD». */
   patente: string | null;
   /** Ya enmascarado por la base: «…392124» (solo si no hay patente). */
   chasis: string | null;
@@ -19,8 +19,9 @@ export type AutoSeguimiento = {
   salida: string;
   llegada: string | null;
   entregado: string | null;
-  origen: string;
-  destino: string;
+  /** Solo la localidad (localidad_publica); null si no se pudo sacar sin publicar una dirección. */
+  origen: string | null;
+  destino: string | null;
   /** Token del link de la constancia, solo si está vigente y es de este cliente. */
   constancia: string | null;
 };
@@ -53,7 +54,8 @@ export type TarjetaAuto = {
   titulo: string;
   identificacion: string | null;
   chip: { texto: string; tono: TonoChip };
-  recorrido: string;
+  /** «San Isidro → Córdoba»; null si no se sabe ninguno de los dos. */
+  recorrido: string | null;
   /** Línea de fecha debajo del recorrido (null en los entregados). */
   fecha: string | null;
   /** Mostrar «Es estimada: si cambia, te avisamos.» (solo con una llegada estimada por venir). */
@@ -71,6 +73,31 @@ export function chasisVisible(chasis: string): string {
   return `…${chasis.slice(chasis.length <= 6 ? -3 : -6)}`;
 }
 
+/** Patente parcial: «…» y los últimos 3 de la patente normalizada (lo que ya manda la base queda igual). */
+export function patenteVisible(patente: string): string {
+  if (patente.startsWith("…")) return patente;
+  return `…${patente.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(-3)}`;
+}
+
+/**
+ * Solo la localidad de un origen o destino escrito a mano (la misma regla que localidad_publica en
+ * la base): partes separadas por coma, sin vacías; 1 → esa, 2 → la segunda («calle número,
+ * localidad»), 3 o más → la penúltima. Con un número (una calle con altura) o vacía, null.
+ */
+export function localidadPublica(texto: string | null | undefined): string | null {
+  const partes = (texto ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+  const elegida = partes.length === 0 ? null : partes.length === 1 ? partes[0] : partes.length === 2 ? partes[1] : partes[partes.length - 2];
+  return elegida && !/\d/.test(elegida) ? elegida : null;
+}
+
+/** «San Isidro → Córdoba», «A confirmar → Córdoba»; sin ninguno de los dos, null (no hay línea). */
+export function textoRecorrido(origen: string | null, destino: string | null): string | null {
+  const o = localidadPublica(origen);
+  const d = localidadPublica(destino);
+  if (!o && !d) return null;
+  return `${o ?? "A confirmar"} → ${d ?? "A confirmar"}`;
+}
+
 /** «escribile a Rovirosa» si la empresa cargó su WhatsApp (hay botón); si no, «comunicate con Rovirosa». */
 const paraSaberMas = (empresa: string, conWhatsApp: boolean) => `Para saber más, ${conWhatsApp ? "escribile a" : "comunicate con"} ${empresa}.`;
 
@@ -81,8 +108,8 @@ const paraSaberMas = (empresa: string, conWhatsApp: boolean) => `Para saber más
 export function tarjetaAuto(a: AutoSeguimiento, hoy: string, empresa: string, conWhatsApp: boolean): TarjetaAuto {
   const comun = {
     titulo: a.vehiculo?.trim() || "Tu auto",
-    identificacion: a.patente ? `Patente ${formatearPatente(a.patente)}` : a.chasis ? `Chasis ${chasisVisible(a.chasis)}` : null,
-    recorrido: `${a.origen} → ${a.destino}`,
+    identificacion: a.patente ? `Patente ${patenteVisible(a.patente)}` : a.chasis ? `Chasis ${chasisVisible(a.chasis)}` : null,
+    recorrido: textoRecorrido(a.origen, a.destino),
   };
   const f = (d: string) => fechaCorta(d, hoy);
   const demorado = (fecha: string): TarjetaAuto => ({ ...comun, chip: { texto: "Demorado", tono: "advertencia" }, fecha, aclaracion: false, acento: "advertencia" });

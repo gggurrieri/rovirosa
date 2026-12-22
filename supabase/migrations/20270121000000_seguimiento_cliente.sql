@@ -16,7 +16,8 @@
 --   4. anular_link_seguimiento() y estado_seguimiento() (sin token) para la oficina.
 --   5. seguimiento_publico(): lo único que ve el cliente con el link, sin sesión. El mismo null
 --      para token con mal formato, inexistente, anulado, vencido o cliente desactivado (nadie
---      distingue un caso de otro). Une cada tabla por empresa_id del link. No salen: nombre del
+--      distingue un caso de otro). Origen y destino: solo la localidad (localidad_publica). Patente:
+--      «…» y los últimos 3. Une cada tabla por empresa_id del link. No salen: nombre del
 --      cliente, número o código de viaje, ids, chofer, unidad, ubicación, fotos, direcciones,
 --      contactos, receptor, DNI, precios, saldos ni el chasis completo (si no hay patente, solo
 --      …los últimos 6; …los últimos 3 si tiene 6 o menos). Los cancelados no aparecen. Tope de
@@ -250,6 +251,31 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 5. Lo que ve el cliente con el link (sin sesión)
 -- -----------------------------------------------------------------------------
+-- Origen y destino son texto libre: a veces traen una dirección («Av. del Libertador 15.000, San
+-- Isidro»). Al cliente le sale solo la localidad. Partes separadas por coma (sin espacios ni partes
+-- vacías): 1 parte → esa; 2 → la segunda («calle número, localidad»); 3 o más → la penúltima
+-- («Juncal 1234, CABA, Buenos Aires» → «CABA»). Si lo elegido tiene un número (una calle con su
+-- altura), null: la página muestra «A confirmar». La misma regla está en lib/seguimiento.ts.
+create or replace function public.localidad_publica(p_texto text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when e ~ '[0-9]' then null else e end
+  from (
+    select case when cardinality(a) = 1 then a[1]
+                when cardinality(a) = 2 then a[2]
+                when cardinality(a) >= 3 then a[cardinality(a) - 1] end as e
+    from (
+      select array_agg(t order by n) as a
+      from unnest(string_to_array(coalesce(p_texto, ''), ',')) with ordinality as u(x, n)
+      cross join lateral (select btrim(u.x, E' \t\r\n') as t) b
+      where b.t <> ''
+    ) partes
+  ) elegida
+$$;
+
 create or replace function public.seguimiento_publico(p_token text)
 returns jsonb
 language sql
@@ -290,7 +316,8 @@ as $$
     'autos', coalesce((
       select jsonb_agg(jsonb_build_object(
                'vehiculo', nullif(trim(concat_ws(' ', a.marca, a.modelo)), ''),
-               'patente', a.dominio,
+               -- Patente parcial: «…» y los últimos 3 (identifica el auto entre los del cliente sin publicar la patente)
+               'patente', case when a.dominio is not null then '…' || right(a.dominio, 3) end,
                -- Solo el final: los últimos 6, o los últimos 3 si el chasis tiene 6 o menos (si no, saldría entero)
                'chasis', case when a.dominio is null and a.vin is not null
                               then '…' || right(a.vin, case when length(a.vin) <= 6 then 3 else 6 end) end,
@@ -300,8 +327,9 @@ as $$
                'salida', a.fecha_salida,
                'llegada', a.fecha_llegada_estimada,
                'entregado', a.fecha_entrega,
-               'origen', a.origen,
-               'destino', a.destino,
+               -- Solo la localidad (los campos son texto libre y pueden traer una dirección)
+               'origen', public.localidad_publica(a.origen),
+               'destino', public.localidad_publica(a.destino),
                'constancia', (
                  select co.token
                  from public.constancia_items ci
@@ -357,6 +385,7 @@ $$;
 -- -----------------------------------------------------------------------------
 revoke all on function public.blindar_seguimiento_link() from public, anon, authenticated;
 revoke all on function public.auditar_seguimiento_link() from public, anon, authenticated;
+revoke all on function public.localidad_publica(text) from public, anon, authenticated;
 revoke all on function public.seguimiento_publico(text) from public;
 grant execute on function public.seguimiento_publico(text) to anon, authenticated;
 revoke all on function public.link_seguimiento(uuid, boolean) from public, anon;

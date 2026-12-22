@@ -247,6 +247,7 @@ export function FormularioViaje({
               onEscribir={setOrigen} onElegir={(t) => setOrigen(t)} />
             <CampoLugar etiqueta="Destino" mostrarEtiqueta={false} valor={destino} propios={lugaresUsados} conServicio={conServicio} clase={campo}
               onEscribir={setDestino} onElegir={(t) => setDestino(t)} />
+            <p data-ayuda-lugar className="col-span-2 text-sm text-tinta-3">El cliente ve la ciudad en su link de seguimiento: no cargues direcciones acá.</p>
             <div className="col-span-2 flex gap-2" role="radiogroup" aria-label="Moneda">
               {(["ARS", "USD"] as const).map((m) => (
                 <button key={m} type="button" role="radio" aria-checked={moneda === m} onClick={() => setMoneda(m)} className={`${chip(moneda === m)} flex-1 text-center`}>

@@ -26,7 +26,7 @@ update public.empresas set fotos_obligatorias = false where id = '00000000-0000-
 --   VE en viaje con 2 autos de Norte (uno ya entregado el 24/11) y un auto cancelado
 --   VX reprogramado; VC cancelado; VV entregado hace 31 y hace 29 días
 insert into public.viajes (id, empresa_id, fecha_salida, fecha_llegada_estimada, origen, destino, estado) values
-  ('eeeeeeee-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000001', '2026-11-28', '2026-11-30', 'José C. Paz', 'Córdoba', 'programado'),
+  ('eeeeeeee-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-000000000001', '2026-11-28', '2026-11-30', 'José C. Paz', 'Av. Colón 1234, Córdoba', 'programado'),
   ('eeeeeeee-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-000000000001', '2026-11-25', null, 'Pilar', 'Rosario', 'en_retiro'),
   ('eeeeeeee-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-000000000001', '2026-11-22', '2026-11-27', 'Buenos Aires', 'Mendoza', 'en_viaje'),
   ('eeeeeeee-0000-4000-8000-0000000000a4', '00000000-0000-4000-8000-000000000001', '2026-12-02', '2026-12-04', 'Tigre', 'Salta', 'reprogramado'),
@@ -127,17 +127,26 @@ do $$ declare d jsonb; a jsonb; v text; begin
   select x into a from jsonb_array_elements(d -> 'autos') x where x ->> 'vehiculo' = 'Ferrari F40';
   if a ->> 'chasis' <> '…392124' or a -> 'patente' <> 'null'::jsonb or a -> 'llegada' <> 'null'::jsonb then raise exception 'FALLA 2e: %', a; end if;
   select x into a from jsonb_array_elements(d -> 'autos') x where x ->> 'vehiculo' = 'Porsche 911 GT3';
-  if a ->> 'patente' <> 'AB123CD' or a -> 'chasis' <> 'null'::jsonb or a ->> 'salida' <> '2026-11-28' or a ->> 'llegada' <> '2026-11-30'
+  if a ->> 'patente' <> '…3CD' or a -> 'chasis' <> 'null'::jsonb or a ->> 'salida' <> '2026-11-28' or a ->> 'llegada' <> '2026-11-30'
      or a ->> 'origen' <> 'José C. Paz' or a ->> 'destino' <> 'Córdoba' then
     raise exception 'FALLA 2e: %', a;
   end if;
-  raise notice 'OK 2e: sin patente sale «…» y los últimos 6 del chasis; con patente, la patente y nunca el chasis';
+  raise notice 'OK 2e: con patente, «…» y sus últimos 3 (nunca el chasis); sin patente, «…» y los últimos 6 del chasis; de una dirección, solo la localidad';
 
   -- Nada de lo que no se muestra: precio, dirección de entrega, chofer, número de viaje, chasis completo, ids, nombre del cliente
-  if d::text ~* '(precio|98765400|987654|Calle Secreta|chofer|Inconfundible|numero|WP0ZZZ99ZTS392124|CHASISCOMPLETO|dni|receptor|Concesionaria|Ruiz|DeRuiz|eeeeeeee|3341aa03|unidad|saldo)' then
+  if d::text ~* '(precio|98765400|987654|Calle Secreta|AB123CD|Colón|1234|chofer|Inconfundible|numero|WP0ZZZ99ZTS392124|CHASISCOMPLETO|dni|receptor|Concesionaria|Ruiz|DeRuiz|eeeeeeee|3341aa03|unidad|saldo)' then
     raise exception 'FALLA 2f: se filtra algo que no va: %', d;
   end if;
-  raise notice 'OK 2f: no salen precios, dirección de entrega, chofer, número de viaje, chasis completo, ids, unidad ni el nombre del cliente';
+  raise notice 'OK 2f: no salen precios, la patente completa, la calle del destino, dirección de entrega, chofer, número de viaje, chasis completo, ids, unidad ni el nombre del cliente';
+end $$;
+
+-- 2g. Localidad de un origen o destino escrito como dirección (la misma regla que lib/seguimiento.ts)
+do $$ declare v text; begin
+  select string_agg(coalesce(public.localidad_publica(x), 'null'), ' | ' order by n) into v
+  from unnest(array['José C. Paz', 'Av. del Libertador 15.000, San Isidro', 'Juncal 1234, CABA, Buenos Aires', '  Córdoba , ',
+                    'Calle 5 123', 'Ruta 8, Km 50', ',,', null, 'Pilar, Buenos Aires, Argentina, ']) with ordinality as t(x, n);
+  if v <> 'José C. Paz | San Isidro | CABA | Córdoba | null | null | null | null | Buenos Aires' then raise exception 'FALLA 2g: %', v; end if;
+  raise notice 'OK 2g: localidad: 1 parte → esa; 2 → la segunda; 3 o más → la penúltima; con un número o vacía → null';
 end $$;
 
 -- 3. Formato del token: basura, mayúsculas, no hex y uno válido que no existe dan null sin error

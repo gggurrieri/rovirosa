@@ -157,7 +157,7 @@ function TarjetaSeguimiento({ auto, hoy, empresa, conWhatsApp }: { auto: AutoSeg
       <p className="mt-2">
         <Chip tono={t.chip.tono}>{t.chip.texto}</Chip>
       </p>
-      <p className="mt-2 text-base break-words">{t.recorrido}</p>
+      {t.recorrido && <p className="mt-2 text-base break-words">{t.recorrido}</p>}
       {t.fecha && <p className="text-base text-tinta-2">{t.fecha}</p>}
       {t.aclaracion && <p className="text-sm text-tinta-3">Es estimada: si cambia, te avisamos.</p>}
       {auto.constancia && (

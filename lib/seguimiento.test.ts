@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   type AutoSeguimiento,
+  localidadPublica,
+  patenteVisible,
+  textoRecorrido,
   chasisVisible,
   clientesConSeguimiento,
   tituloEntregados,
@@ -52,7 +55,7 @@ describe("tarjetaAuto: estado → texto", () => {
     expect(t.aclaracion).toBe(true);
     expect(t.acento).toBe("ninguno");
     expect(t.titulo).toBe("Porsche 911 GT3");
-    expect(t.identificacion).toBe("Patente AB 123 CD");
+    expect(t.identificacion).toBe("Patente …3CD");
     expect(t.recorrido).toBe("José C. Paz → Córdoba");
   });
   it("en retiro: «Lo estamos retirando»; en viaje: «En viaje» (tono info)", () => {
@@ -115,6 +118,36 @@ describe("chasisVisible (la misma regla que seguimiento_publico)", () => {
     expect(chasisVisible("1GT")).toBe("…1GT");
     expect(chasisVisible("…1GT")).toBe("…1GT");
     expect(tarjetaAuto(auto({ patente: null, chasis: "ABC1GT" }), HOY, "R", true).identificacion).toBe("Chasis …1GT");
+  });
+});
+
+describe("localidadPublica (la misma regla que la base)", () => {
+  it("1 parte → esa; 2 → la segunda; 3 o más → la penúltima", () => {
+    expect(localidadPublica("José C. Paz")).toBe("José C. Paz");
+    expect(localidadPublica("Av. del Libertador 15.000, San Isidro")).toBe("San Isidro");
+    expect(localidadPublica("Juncal 1234, CABA, Buenos Aires")).toBe("CABA");
+    expect(localidadPublica("  Córdoba , ")).toBe("Córdoba");
+    expect(localidadPublica("Pilar, Buenos Aires, Argentina, ")).toBe("Buenos Aires");
+  });
+  it("con un número (una calle con su altura) o vacía: null", () => {
+    expect(localidadPublica("Calle 5 123")).toBeNull();
+    expect(localidadPublica("Ruta 8, Km 50")).toBeNull();
+    expect(localidadPublica(",,")).toBeNull();
+    expect(localidadPublica(null)).toBeNull();
+  });
+  it("recorrido: «A confirmar» si falta uno; sin ninguno, no hay línea", () => {
+    expect(textoRecorrido("Av. del Libertador 15.000, San Isidro", "Córdoba")).toBe("San Isidro → Córdoba");
+    expect(textoRecorrido(null, "Córdoba")).toBe("A confirmar → Córdoba");
+    expect(textoRecorrido("Calle 5 123", null)).toBeNull();
+    expect(tarjetaAuto(auto({ origen: null, destino: null }), HOY, "R", true).recorrido).toBeNull();
+  });
+});
+
+describe("patenteVisible", () => {
+  it("«…» y los últimos 3 de la patente normalizada; lo que ya viene enmascarado queda igual", () => {
+    expect(patenteVisible("AB123CD")).toBe("…3CD");
+    expect(patenteVisible("ab 123 cd")).toBe("…3CD");
+    expect(patenteVisible("…3CD")).toBe("…3CD");
   });
 });
 
