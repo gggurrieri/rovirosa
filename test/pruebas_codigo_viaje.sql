@@ -3,7 +3,9 @@
 -- pedido dos veces sin gastar número, lo que mande el cliente se ignora, el número no se cambia,
 -- cargar en otra empresa no traba ni mueve su numeración, aislamiento con ids reales (id, número y
 -- número viejo), codigo_viaje(), buscar_viajes con V-12 / v12 / #12, recibos viejos intactos y
--- nuevos con viaje_codigo, y el mensaje de guardar_unidad con el código.
+-- nuevos con viaje_codigo, el mensaje de guardar_unidad con el código, buscar_viajes por el número
+-- de antes, crear_viaje con el id de un viaje ajeno (error genérico), el chofer no carga viajes y
+-- el trigger que protege el número corre en todo UPDATE.
 -- La concurrencia real (dos sesiones a la vez) y la renumeración con varias empresas están en
 -- test/sql/concurrencia_numero.sh y test/sql/renumerar_viajes.sh (las corre test/sql/correr.sh).
 -- Base con: stub_supabase.sql → stub_storage.sql → migraciones → seed.sql → reloj fijo.
@@ -290,3 +292,53 @@ begin
   end;
 end $$;
 reset role;
+
+-- 12. buscar_viajes por el número de antes: #187 y 187 sí; V-187 no (V es solo el número actual)
+set session_replication_role = replica;
+update public.viajes set numero_anterior = 187 where id = (select viaje_a12 from r);
+set session_replication_role = origin;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
+do $$
+declare t text; v jsonb;
+begin
+  foreach t in array array['#187', '187', 'Viaje #187'] loop
+    v := public.buscar_viajes(jsonb_build_object('texto', t));
+    if (v ->> 'total')::int <> 1 or (v -> 'filas' -> 0 ->> 'id')::uuid <> (select viaje_a12 from r) then raise exception 'FALLA 12: «%» → %', t, v -> 'total'; end if;
+  end loop;
+  foreach t in array array['V-187', 'v187', 'V-0187'] loop
+    v := public.buscar_viajes(jsonb_build_object('texto', t));
+    if (v ->> 'total')::int <> 0 then raise exception 'FALLA 12b: «%» trajo %', t, v -> 'total'; end if;
+  end loop;
+  raise notice 'OK 12: buscar_viajes encuentra el V-0012 por #187, 187 y «Viaje #187»; V-187 no (solo el número actual)';
+end $$;
+
+-- 13. crear_viaje con el id real de un viaje de otra empresa: error genérico, sin nombrar la clave
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ begin
+  begin
+    perform pg_temp.viaje('99999999-7777-4000-8000-000000000101', (select unidad_a from r), (select ruiz from r));
+    raise exception 'FALLA 13: no dio error';
+  exception when others then
+    if sqlerrm like 'FALLA%' then raise; end if;
+    if sqlerrm <> 'No pudimos guardar el viaje. Probá de nuevo' then raise exception 'FALLA 13: «%»', sqlerrm; end if;
+  end;
+  raise notice 'OK 13: crear_viaje con el id de un viaje ajeno dice «No pudimos guardar el viaje. Probá de nuevo» (no nombra la clave)';
+end $$;
+
+-- 14. El chofer (sin permiso de edición) no carga viajes, ni en su empresa: lo frena la numeración
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$ begin
+  perform pg_temp.espera_error($q$ insert into public.viajes (fecha_salida, origen, destino) values ('2026-12-21', 'X', 'Y') $q$,
+    'No tenés permiso para cargar viajes', '14');
+  raise notice 'OK 14: el chofer no carga viajes (42501 antes de tomar el bloqueo)';
+end $$;
+reset role;
+
+-- 15. El número se protege en todo UPDATE (trigger sin lista de columnas)
+do $$ begin
+  if (select pg_get_triggerdef(oid) from pg_trigger where tgname = 'trg_proteger_numero_viaje') !~ 'BEFORE UPDATE ON public\.viajes' then
+    raise exception 'FALLA 15: %', (select pg_get_triggerdef(oid) from pg_trigger where tgname = 'trg_proteger_numero_viaje');
+  end if;
+  raise notice 'OK 15: trg_proteger_numero_viaje corre en todo UPDATE';
+end $$;

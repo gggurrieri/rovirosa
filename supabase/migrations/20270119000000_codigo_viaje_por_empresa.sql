@@ -11,15 +11,21 @@
 --   3. trg_numerar_viaje (before insert) asigna max()+1 de la empresa con un bloqueo por empresa
 --      (pg_advisory_xact_lock, el mismo patrón que los recibos): sin duplicados ni saltos, porque
 --      un rollback devuelve el número. Lo que mande el cliente en numero o numero_anterior se ignora.
+--      Solo el dueño de la base (seed, soporte, restauración) carga en cualquier empresa; desde
+--      la app, solo en la propia y con permiso de edición.
 --   4. trg_proteger_numero_viaje: ni numero ni numero_anterior se cambian por UPDATE.
---   5. Funciones copiadas completas desde su última versión:
+--   5. Notificaciones sin mandar: los números viejos guardados en sus datos («Mañana sale el
+--      viaje #187») pasan al nuevo; si alguno no se puede traducir, la notificación vence.
+--   6. Funciones copiadas completas desde su última versión:
 --      - crear_viaje (20270117000000): si el INSERT choca por otro motivo que el id repetido,
---        el error sigue (antes devolvía numero null sin cargar nada).
+--        da un error genérico (antes devolvía numero null sin cargar nada; tampoco nombra la
+--        clave: no confirma que existe un viaje ajeno con ese id).
 --      - guardar_unidad (20261214000000): el mensaje nombra el viaje con su código.
 --      - detalle_recibo (20261220000000): suma viaje_codigo. Los recibos ya emitidos no se tocan
 --        (blindar_recibo): la app muestra su «Viaje #n» tal cual estaba.
 --      - buscar_viajes (20261202000000): el texto reconoce V-12, v12, V-0012, #12 y 12, exacto
---        contra el número (antes: parte del número como texto).
+--        contra el número (antes: parte del número como texto); #12 y 12 también contra el número
+--        de antes (numero_anterior), como Buscar.
 -- Backups anteriores a esta migración: ver docs/backups.md (se restauran sin renumerar).
 -- =============================================================================
 
@@ -39,6 +45,45 @@ begin
     update public.viajes v set numero_anterior = v.numero, numero = r.nuevo
     from (select id, row_number() over (partition by empresa_id order by numero) as nuevo from public.viajes) r
     where r.id = v.id;
+
+    -- Notificaciones todavía sin mandar con números guardados en sus datos (proximo_viaje y
+    -- viaje_agregado: datos.viajes[].numero; por las dudas también datos.entregas[].viaje, aunque
+    -- auto_entregado y pago_recibido se arman al mandar desde refs). El número viejo era global,
+    -- así que (empresa, numero_anterior) da un solo viaje. Si alguno no se traduce, vence (nada se borra).
+    with pendientes as (
+      select n.id, n.empresa_id, n.datos
+      from public.notificaciones n
+      where n.enviado_en is null and (jsonb_typeof(n.datos -> 'viajes') = 'array' or jsonb_typeof(n.datos -> 'entregas') = 'array')
+    ), traducidas as (
+      select p.id,
+        case when jsonb_typeof(p.datos -> 'viajes') = 'array' then (
+          select jsonb_agg(case when v.numero is null then e else e || jsonb_build_object('numero', v.numero) end order by o)
+          from jsonb_array_elements(p.datos -> 'viajes') with ordinality x(e, o)
+          left join public.viajes v on v.empresa_id = p.empresa_id and (e ->> 'numero') ~ '^\d{1,18}$'
+                                    and v.numero_anterior = (e ->> 'numero')::bigint) end as viajes,
+        case when jsonb_typeof(p.datos -> 'entregas') = 'array' then (
+          select jsonb_agg(case when v.numero is null then e else e || jsonb_build_object('viaje', v.numero) end order by o)
+          from jsonb_array_elements(p.datos -> 'entregas') with ordinality x(e, o)
+          left join public.viajes v on v.empresa_id = p.empresa_id and (e ->> 'viaje') ~ '^\d{1,18}$'
+                                    and v.numero_anterior = (e ->> 'viaje')::bigint) end as entregas,
+        -- Todo elemento con número tiene que encontrar su viaje
+        not exists (
+          select 1 from jsonb_array_elements(coalesce(p.datos -> 'viajes', '[]')) e
+          where e ? 'numero' and not exists (select 1 from public.viajes v where v.empresa_id = p.empresa_id
+                                               and (e ->> 'numero') ~ '^\d{1,18}$' and v.numero_anterior = (e ->> 'numero')::bigint))
+        and not exists (
+          select 1 from jsonb_array_elements(coalesce(p.datos -> 'entregas', '[]')) e
+          where e ? 'viaje' and not exists (select 1 from public.viajes v where v.empresa_id = p.empresa_id
+                                              and (e ->> 'viaje') ~ '^\d{1,18}$' and v.numero_anterior = (e ->> 'viaje')::bigint)) as completa
+      from pendientes p
+    )
+    update public.notificaciones n
+    set datos = case when t.completa
+                     then n.datos || coalesce(jsonb_build_object('viajes', t.viajes), '{}') || coalesce(jsonb_build_object('entregas', t.entregas), '{}')
+                     else n.datos end,
+        vence_en = case when t.completa then n.vence_en else least(n.vence_en, now()) end
+    from traducidas t
+    where t.id = n.id;
   end if;
 end;
 $$;
@@ -51,7 +96,7 @@ alter table public.viajes add constraint viajes_empresa_numero unique (empresa_i
 create index if not exists viajes_numero_anterior on public.viajes (empresa_id, numero_anterior) where numero_anterior is not null;
 
 comment on column public.viajes.numero is 'Número del viaje dentro de su empresa (1, 2, 3… sin saltos). Lo asigna trg_numerar_viaje y no se cambia. En la app: código V-0012.';
-comment on column public.viajes.numero_anterior is 'Número global que tenía el viaje antes de 20270119 (numeración compartida entre empresas). Solo lectura; null en los viajes nuevos. Sirve para reconocer documentos viejos («#187»): nunca se muestra en salidas públicas.';
+comment on column public.viajes.numero_anterior is 'Número global que tenía el viaje antes de 20270119 (numeración compartida entre empresas). Solo lectura; null en los viajes nuevos. Sirve para reconocer documentos viejos («#187»); la app no lo muestra en salidas públicas, pero los recibos emitidos antes conservan su texto congelado, que puede tener ese número global.';
 
 -- -----------------------------------------------------------------------------
 -- 2. Código para mostrar: V-0012 (más de 4 cifras, sin cortar: V-10000)
@@ -75,13 +120,22 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  -- Dueño de la base conectado como tal y sin SET ROLE (seed, soporte, restauración, migraciones).
+  -- security definer cambia current_user pero no el ajuste «role»: la app (PostgREST conecta como
+  -- authenticator y hace SET ROLE) nunca cae acá, y tampoco un superusuario que hizo SET ROLE.
+  v_servidor boolean := session_user in ('postgres', 'supabase_admin')
+                        and coalesce(current_setting('role', true), 'none') in ('none', 'postgres', 'supabase_admin');
 begin
-  -- Desde la app (rol authenticated o anon), solo en su empresa: si no, alguien podría trabar la
-  -- numeración de otra. Se mira el rol de la sesión (security definer no lo cambia); como dueño de
-  -- la base (seed, soporte, restauración) se puede cargar en cualquier empresa.
-  if coalesce(current_setting('role', true), 'none') in ('authenticated', 'anon')
-     and new.empresa_id is distinct from public.mi_empresa() then
-    raise exception 'No podés cargar viajes de otra empresa' using errcode = '42501';
+  -- Todo otro rol: solo en su empresa y con permiso de edición, ANTES de tomar el bloqueo
+  -- (si no, alguien podría trabar la numeración de otra empresa).
+  if not v_servidor then
+    if new.empresa_id is distinct from public.mi_empresa() then
+      raise exception 'No podés cargar viajes de otra empresa' using errcode = '42501';
+    end if;
+    if not coalesce(public.puedo_editar(), false) then
+      raise exception 'No tenés permiso para cargar viajes' using errcode = '42501';
+    end if;
   end if;
   -- Un número por vez en cada empresa (hasta el final de la transacción: un rollback lo devuelve)
   perform pg_advisory_xact_lock(hashtextextended('viaje:' || new.empresa_id::text, 0));
@@ -109,7 +163,8 @@ end;
 $$;
 
 drop trigger if exists trg_proteger_numero_viaje on public.viajes;
-create trigger trg_proteger_numero_viaje before update of numero, numero_anterior on public.viajes
+-- Sin lista de columnas: corre en todo UPDATE (una lista se puede esquivar desde otro trigger)
+create trigger trg_proteger_numero_viaje before update on public.viajes
 for each row execute function public.proteger_numero_viaje();
 
 revoke execute on function public.numerar_viaje() from public, anon, authenticated;
@@ -179,10 +234,11 @@ begin
             trim(p_origen), trim(p_destino), p_tarifa_id, nullif(trim(p_notas), ''))
     returning numero into v_numero;
   exception when unique_violation then
-    -- Solo el id repetido (el mismo pedido dos veces) es un duplicado; otro choque sigue como error
+    -- Solo el id repetido (el mismo pedido dos veces) es un duplicado. Otro choque (un id que es de
+    -- un viaje de otra empresa, o el número) da un error genérico, sin nombrar la clave.
     select numero into v_numero from public.viajes where id = p_id;
     if not found then
-      raise;
+      raise exception 'No pudimos guardar el viaje. Probá de nuevo' using errcode = '23505';
     end if;
     return jsonb_build_object('viaje_id', p_id, 'numero', v_numero, 'duplicado', true);
   end;
@@ -385,6 +441,8 @@ declare
   -- El código del viaje (V-12, v12, V-0012, #12, «Viaje #12» o solo 12): se compara exacto con el número
   v_numero     bigint := nullif((regexp_match(coalesce(v_filtros ->> 'texto', ''),
                           '^\s*(?:viaje\s*)?(?:v\s*-?\s*|#\s*)?0*(\d{1,9})\s*$', 'i'))[1], '')::bigint;
+  -- Sin «V» (#12 o 12) también vale el número de antes de la numeración por empresa
+  v_anterior   boolean := coalesce(v_filtros ->> 'texto', '') !~* '^\s*(viaje\s*)?v\s*-?\s*\d';
   v_por_pagina int := least(greatest(coalesce(nullif(v_filtros ->> 'por_pagina', '')::int, 50), 1), 5000);
   v_pagina     int := greatest(coalesce(nullif(v_filtros ->> 'pagina', '')::int, 1), 1);
   v_dir        text := case when lower(coalesce(v_filtros ->> 'dir', 'desc')) = 'asc' then 'asc' else 'desc' end;
@@ -420,7 +478,7 @@ begin
     ),
     viajes_con_totales as (
       select
-        v.id, v.numero, v.fecha_salida, v.origen, v.destino, v.estado,
+        v.id, v.numero, v.numero_anterior, v.fecha_salida, v.origen, v.destino, v.estado,
         u.nombre as unidad, ch.nombre as chofer,
         count(a.viaje_id) filter (where a.estado_cobro <> 'cancelado')::int as autos,
         count(a.viaje_id) filter (where a.estado_cobro <> 'cancelado' and a.fecha_entrega is not null)::int as entregados,
@@ -461,7 +519,7 @@ begin
              or ($2 = 'vencidos'  and vencido and saldo_ars + saldo_usd > 0)
              or ($2 = 'pagados'   and cobro = 'pagado'))
         and ($7::text is null
-             or numero = $10 or origen ilike $7 or destino ilike $7
+             or numero = $10 or ($11 and numero_anterior = $10) or origen ilike $7 or destino ilike $7
              or clientes ilike $7 or unidad ilike $7 or chofer ilike $7)
     ),
     pagina as (
@@ -492,7 +550,7 @@ begin
   $q$, v_orden)
   into v_resultado
   using v_estados, v_cobro, v_desde, v_hasta, v_unidad, v_cliente, v_texto,
-        (v_pagina - 1) * v_por_pagina, v_por_pagina, v_numero;
+        (v_pagina - 1) * v_por_pagina, v_por_pagina, v_numero, v_anterior;
 
   return v_resultado;
 end;

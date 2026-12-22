@@ -38,57 +38,57 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
         ← Clientes
       </Link>
       {creado && (
-        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-medium text-emerald-900">
+        <p role="status" className="rounded-xl bg-exito-suave px-4 py-3 text-base font-medium text-exito-tinta">
           ✅ Cliente creado. Ya lo podés elegir al cargar un viaje.
         </p>
       )}
       {guardado && (
-        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-medium text-emerald-900">
+        <p role="status" className="rounded-xl bg-exito-suave px-4 py-3 text-base font-medium text-exito-tinta">
           ✅ Datos del cliente guardados.
         </p>
       )}
 
-      <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <section className="rounded-2xl bg-superficie p-5 shadow-sm">
         <h1 className="text-2xl font-bold break-words">
-          {c.nombre} {!c.activo && <span className="text-base font-normal text-slate-600">(inactivo)</span>}
+          {c.nombre} {!c.activo && <span className="text-base font-normal text-tinta-3">(inactivo)</span>}
         </h1>
-        <p className="mt-1 text-base text-slate-600">{[c.ciudad, c.whatsapp && `WhatsApp ${mostrarWhatsApp(c.whatsapp)}`].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>
+        <p className="mt-1 text-base text-tinta-3">{[c.ciudad, c.whatsapp && `WhatsApp ${mostrarWhatsApp(c.whatsapp)}`].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>
         {/* En el celular «Debe» va solo en su renglón: un monto grande no entra en un tercio de pantalla. */}
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
           <div className="col-span-2 min-w-0 sm:col-span-1">
-            <dt className="text-slate-600">Debe</dt>
+            <dt className="text-tinta-3">Debe</dt>
             <dd className="text-2xl font-bold tabular-nums sm:text-lg">
               <Montos montos={c.saldo} />
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-slate-600">Vencido</dt>
-            <dd className={`text-lg font-bold tabular-nums ${tieneMonto(c.vencido) ? "text-red-700" : ""}`}>
+            <dt className="text-tinta-3">Vencido</dt>
+            <dd className={`text-lg font-bold tabular-nums ${tieneMonto(c.vencido) ? "text-peligro" : ""}`}>
               <Montos montos={c.vencido} />
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-slate-600">A favor</dt>
+            <dt className="text-tinta-3">A favor</dt>
             <dd className="text-lg font-bold tabular-nums">
               <Montos montos={c.aFavor} />
             </dd>
           </div>
         </dl>
         {cobranza?.pendiente && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-tinta-2">
             <span>Toca:</span>
             <ChipEtapa etapa={cobranza.etapa} />
-            <span className="text-slate-600">(debe desde hace {cobranza.dias} días)</span>
+            <span className="text-tinta-3">(debe desde hace {cobranza.dias} días)</span>
             {cobranza.etapa === 3 && <BotonYaLlame clienteId={c.id} />}
           </div>
         )}
         {cobranza && cobranza.etapa_hecha > 0 && cobranza.ultimo_en && (
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-tinta-3">
             {textoHecho(cobranza.etapa_hecha)} {haceCuanto(cobranza.ultimo_en)}.
           </p>
         )}
         {!(cobranza && cobranza.etapa_hecha > 0) && c.ultimoRecordatorio && (
-          <p className="mt-3 text-sm text-slate-600">Último recordatorio: {haceCuanto(c.ultimoRecordatorio)}</p>
+          <p className="mt-3 text-sm text-tinta-3">Último recordatorio: {haceCuanto(c.ultimoRecordatorio)}</p>
         )}
         <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:items-center">
           {tieneMonto(c.saldo) && (
@@ -115,14 +115,14 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Viajes ({autos.length} {autos.length === 1 ? "auto" : "autos"})</h2>
           {autos.length === 0 ? (
-            <p className="rounded-2xl bg-white p-4 text-base text-slate-600 shadow-sm">Todavía no tiene viajes.</p>
+            <p className="rounded-2xl bg-superficie p-4 text-base text-tinta-3 shadow-sm">Todavía no tiene viajes.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {autos.map((a) => (
                 <li key={a.item_id}>
-                  <Link href={`/viajes/${a.viaje_id}`} className="block rounded-2xl bg-white p-4 shadow-sm active:bg-slate-50">
+                  <Link href={`/viajes/${a.viaje_id}`} className="block rounded-2xl bg-superficie p-4 shadow-sm active:bg-superficie-2">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm text-slate-600">
+                      <p className="text-sm text-tinta-3">
                         <span className="font-semibold text-tinta-2">{codigoViaje(a.viaje_numero)}</span> · {formatearFecha(a.fecha_salida)}
                       </p>
                       <ChipEstado estado={a.estado_viaje} />
@@ -130,9 +130,9 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
                     <p className="mt-1 text-base font-semibold break-words">
                       {a.origen} → {a.destino}
                     </p>
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-tinta-3">
                       {a.vehiculo ?? "Auto"} · {formatearPlata(a.precio_centavos, a.moneda)} ·{" "}
-                      <span className={a.vencido ? "font-semibold text-red-700" : ""}>
+                      <span className={a.vencido ? "font-semibold text-peligro" : ""}>
                         {a.vencido ? "Vencido" : COBRO[a.estado_cobro]}
                         {a.saldo_centavos > 0 && a.estado_cobro !== "cancelado" && `: debe ${formatearPlata(a.saldo_centavos, a.moneda)}`}
                       </span>
@@ -148,13 +148,13 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">Pagos ({pagos.length})</h2>
             {pagos.length === 0 ? (
-              <p className="rounded-2xl bg-white p-4 text-base text-slate-600 shadow-sm">Todavía no hay pagos.</p>
+              <p className="rounded-2xl bg-superficie p-4 text-base text-tinta-3 shadow-sm">Todavía no hay pagos.</p>
             ) : (
-              <ul className="flex flex-col divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
+              <ul className="flex flex-col divide-y divide-borde-suave rounded-2xl bg-superficie px-4 shadow-sm">
                 {pagos.map((p) => (
                   <li key={p.id} className="flex items-baseline justify-between gap-3 py-3 text-base">
                     <span>{formatearFecha(p.fecha)}</span>
-                    <span className={`tabular-nums ${p.anulado_en ? "text-slate-600 line-through" : "font-semibold"}`}>{formatearPlata(p.monto_centavos, p.moneda)}</span>
+                    <span className={`tabular-nums ${p.anulado_en ? "text-tinta-3 line-through" : "font-semibold"}`}>{formatearPlata(p.monto_centavos, p.moneda)}</span>
                   </li>
                 ))}
               </ul>
@@ -163,13 +163,13 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
           {recordatorios.length > 0 && (
             <section className="flex flex-col gap-3">
               <h2 className="text-lg font-semibold">Recordatorios</h2>
-              <ul className="flex flex-col divide-y divide-slate-100 rounded-2xl bg-white px-4 shadow-sm">
+              <ul className="flex flex-col divide-y divide-borde-suave rounded-2xl bg-superficie px-4 shadow-sm">
                 {recordatorios.map((r) => (
                   <li key={r.id} className="flex items-baseline justify-between gap-3 py-3 text-sm">
                     <span>
                       {haceCuanto(r.enviado_en)} · {r.canal === "llamada" ? "📞 llamada" : r.etapa === 2 ? "2.º recordatorio" : "1.er recordatorio"}
                     </span>
-                    <span className="text-slate-600 tabular-nums">
+                    <span className="text-tinta-3 tabular-nums">
                       debía <Montos montos={{ ...(r.saldo_ars ? { ARS: r.saldo_ars } : {}), ...(r.saldo_usd ? { USD: r.saldo_usd } : {}) }} />
                     </span>
                   </li>
@@ -177,7 +177,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
               </ul>
             </section>
           )}
-          {vehiculos.length > 0 && <p className="text-sm text-slate-600">Autos que trajo: {vehiculos.join(", ")}.</p>}
+          {vehiculos.length > 0 && <p className="text-sm text-tinta-3">Autos que trajo: {vehiculos.join(", ")}.</p>}
         </div>
       </div>
 

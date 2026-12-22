@@ -360,7 +360,6 @@ export function avisosDisponibilidad(
   return avisos;
 }
 
-/** Para no crear dos veces el mismo cliente: "¿Es Juan Pérez (ficticio)?" */
 const CODIGO_VIAJE = /^\s*(?:viaje\s*)?(v\s*-?\s*|#\s*)?0*(\d{1,9})\s*$/i;
 
 /**
@@ -377,6 +376,7 @@ export function numeroDeCodigo(texto: string): { numero: number; soloActual: boo
   return { numero, soloActual: (m[1] ?? "").trim().toLowerCase().startsWith("v") };
 }
 
+/** Para no crear dos veces el mismo cliente: "¿Es Juan Pérez (ficticio)?" */
 export function clientesParecidos<T extends { nombre: string }>(texto: string, clientes: T[]): T[] {
   const palabras = normalizar(texto).split(/\s+/).filter((p) => p.length >= 3);
   if (palabras.length === 0) return [];

@@ -2,7 +2,8 @@
 # La migración 20270119 (código de viaje por empresa) renumera bien con varias empresas mezcladas:
 # base con las migraciones ANTERIORES (numeración global, con un hueco por un rollback) → viajes de
 # tres empresas intercalados → la migración y las siguientes → cada empresa 1..N en el orden de carga,
-# numero_anterior con el número global y una fila de auditoría por viaje.
+# numero_anterior con el número global y una fila de auditoría por viaje; las notificaciones sin
+# mandar pasan al número nuevo (o vencen si no se pueden traducir) y las mandadas no se tocan.
 # Usa las variables PG* estándar. Sale con error si algo no da.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -29,6 +30,18 @@ rollback;
 -- B carga uno con fecha vieja (salida anterior a todos): el orden es el de carga, no el de la fecha
 insert into public.viajes (empresa_id, fecha_salida, origen, destino) values ('00000000-0000-4000-8000-00000000000b', '2026-01-01', 'O6', 'D6');
 insert into public.viajes (empresa_id, fecha_salida, origen, destino) values ('00000000-0000-4000-8000-00000000000a', '2026-12-05', 'O7', 'D7');
+-- Notificaciones de A con los números globales: sin mandar (3 y 7), sin mandar con un número que
+-- no es de A (2, de B) y una ya mandada (3). Más una entrega guardada en datos (viaje 7).
+insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-00000000000a', 'a@a.com');
+insert into public.notificaciones (empresa_id, user_id, tipo, clave, url, vence_en, enviado_en, datos) values
+  ('00000000-0000-4000-8000-00000000000a', 'aaaaaaaa-0000-4000-8000-00000000000a', 'proximo_viaje', 'n1', '/viajes', now() + interval '1 day', null,
+   '{"viajes": [{"numero": 3, "origen": "O3"}, {"numero": 7, "origen": "O7"}]}'),
+  ('00000000-0000-4000-8000-00000000000a', 'aaaaaaaa-0000-4000-8000-00000000000a', 'viaje_agregado', 'n2', '/viajes', now() + interval '1 day', null,
+   '{"viajes": [{"numero": 2, "origen": "O2"}]}'),
+  ('00000000-0000-4000-8000-00000000000a', 'aaaaaaaa-0000-4000-8000-00000000000a', 'proximo_viaje', 'n3', '/viajes', now() + interval '1 day', now(),
+   '{"viajes": [{"numero": 3}]}'),
+  ('00000000-0000-4000-8000-00000000000a', 'aaaaaaaa-0000-4000-8000-00000000000a', 'auto_entregado', 'n4', '/viajes', now() + interval '1 day', null,
+   '{"entregas": [{"viaje": 7, "autos": []}]}');
 SQL
 psql -q -d "$BASE" -v ON_ERROR_STOP=1 $(printf -- '-f %s ' "${DESPUES[@]}") >/dev/null 2>&1
 
@@ -42,6 +55,14 @@ esperar "R1: cada empresa 1..N en el orden de carga, con el número global de an
   "A1<1 A2<3 A3<7 B1<2 B2<6 C1<4"
 esperar "R2: una fila de auditoría por viaje con el motivo" \
   "select count(*) from public.auditoria where tabla = 'viajes' and accion = 'UPDATE' and motivo = 'Numeración por empresa (V-0001)'" "6"
+esperar "R2b: notificación sin mandar: el viaje #3 y el #7 pasan a 2 y 3, y sigue vigente" \
+  "select string_agg(e ->> 'numero', ',') || '/' || (vence_en > now()) from public.notificaciones, jsonb_array_elements(datos -> 'viajes') e where clave = 'n1' group by vence_en" "2,3/true"
+esperar "R2c: con un número que no es de la empresa no se traduce: queda igual y vence (no se borra)" \
+  "select (datos -> 'viajes' -> 0 ->> 'numero') || '/' || (vence_en <= now()) from public.notificaciones where clave = 'n2'" "2/true"
+esperar "R2d: la ya mandada no se toca" \
+  "select (datos -> 'viajes' -> 0 ->> 'numero') || '/' || (vence_en > now()) from public.notificaciones where clave = 'n3'" "3/true"
+esperar "R2e: una entrega guardada en datos (viaje #7) pasa a 3" \
+  "select (datos -> 'entregas' -> 0 ->> 'viaje') || '/' || (vence_en > now()) from public.notificaciones where clave = 'n4'" "3/true"
 esperar "R3: el siguiente viaje de A es el 4 y el de C el 2" \
   "insert into public.viajes (empresa_id, fecha_salida, origen, destino) values ('00000000-0000-4000-8000-00000000000a', '2026-12-09', 'N', 'N'), ('00000000-0000-4000-8000-00000000000c', '2026-12-09', 'N', 'N') returning numero" "$(printf '4\n2')"
 esperar "R4: la columna ya no es una identidad (no queda secuencia para resincronizar)" \

@@ -52,7 +52,7 @@ export function ResultadosMes({ mes, hoy, resultados, clase = "" }: { mes: Mes; 
           Sin viajes este mes.
         </p>
       ) : (
-        <dl className="mt-2 divide-y divide-slate-100 text-base">
+        <dl className="mt-2 divide-y divide-borde-suave text-base">
           <Fila
             titulo="Facturado"
             valor={<Montos montos={resultados.facturado} />}
@@ -189,7 +189,7 @@ export function AvisoAccion({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-base text-emerald-900"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-exito-suave px-4 py-3 text-base text-exito-tinta"
     >
       <span>
         Viaje {codigoViaje(numero)}: {NOMBRE_ESTADO[hacia as EstadoViaje].toLowerCase()}.

@@ -16,6 +16,10 @@ c.sql(`set session_replication_role = replica;
   update public.viajes set numero_anterior = 12 where id = '${V5}';
   insert into public.viajes (empresa_id, numero, numero_anterior, fecha_salida, origen, destino)
   values ('00000000-0000-4000-8000-000000000002', 12, 187, public.hoy_ar(), 'Ciudad ajena', 'Destino ajeno');`);
+// Un auto cuyo chasis termina en V12345: «V12345» tiene que encontrarlo (con V se buscan viajes y autos)
+const AUTO_V = c.sql(`select v.id from public.vehiculos v where v.empresa_id = '${A}' and v.vin is null and v.dominio is null
+  and not exists (select 1 from public.items_viaje i where i.vehiculo_id = v.id and i.fecha_entrega is not null) order by v.id limit 1`);
+c.sql(`select set_config('rovirosa.motivo', 'prueba', false); update public.vehiculos set vin = 'WAUZZZ8KXAV12345' where id = '${AUTO_V}'`);
 const [RUTA12, RUTA5] = [V12, V5].map((id) => c.sql(`select origen || ' → ' || destino from public.viajes where id = '${id}'`));
 
 /** Busca desde la pantalla Buscar y devuelve el texto de la sección «Viaje». */
@@ -90,10 +94,20 @@ async function buscar(page, q) {
   c.ok((await c.texto(cel)).includes("V-0012"), "Desde Viajes, «v12» lleva a Buscar con el viaje");
   await cel.screenshot({ path: `${c.CAPTURAS}/codigo-4-lista-cel.png`, fullPage: false });
 
-  // 4. Sin resultados: el mensaje de siempre
-  await buscar(cel, "V-9999");
+  // 4. Código sin viaje: «No hay ningún viaje V-0099.»; con V, además el mensaje corto de autos
+  await buscar(cel, "V-0099");
   t = await c.texto(cel);
-  c.ok(t.includes("No encontramos ningún auto con «V-9999».") && !t.includes("Viaje V-"), "Código que no existe: el mensaje de siempre");
+  c.ok(t.includes("No hay ningún viaje V-0099.") && t.includes("No encontramos ningún auto con «V-0099».") && !t.includes("Los autos cargados antes"),
+    "V-0099 sin resultados: los dos mensajes cortos (viaje y auto)");
+  await buscar(cel, "#99");
+  t = await c.texto(cel);
+  c.ok(t.includes("No hay ningún viaje V-0099.") && !t.includes("ningún auto"), "#99 sin resultados: solo «No hay ningún viaje V-0099.» (# es solo viajes)");
+  await cel.screenshot({ path: `${c.CAPTURAS}/codigo-8-sin-viaje-cel.png`, fullPage: false });
+  // Con V también se buscan autos: V12345 encuentra el chasis …V12345 y avisa que no hay ese viaje
+  await buscar(cel, "V12345");
+  t = await c.texto(cel);
+  c.ok(t.includes("WAUZZZ8KXAV12345") && t.includes("No hay ningún viaje V-12345."), "«V12345» busca autos también: encuentra el chasis …V12345 (y no hay viaje V-12345)");
+  c.ok(await c.sinScrollHorizontal(cel), "Sin scroll horizontal a 375 px");
 
   // 5. Computadora: menú «Buscar», lista con columna «Código», búsqueda y detalle
   const pc = await c.nuevaPagina(navegador, { ancho: 1280 });

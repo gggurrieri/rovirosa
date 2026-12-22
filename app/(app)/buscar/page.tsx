@@ -20,14 +20,19 @@ export default async function Buscar({ searchParams }: PageProps<"/buscar">) {
   await exigirApp();
   const { q } = await searchParams;
   const texto = (typeof q === "string" ? q : "").trim().slice(0, 60);
-  // «V-12» o «#12» es un viaje, no un auto; «12» puede ser las dos cosas (se buscan las dos).
-  // Un número corto («7») busca solo el viaje: como auto pediría al menos 2 letras o números.
+  // «#12» es solo un viaje (un chasis no lleva #). «V-12», «V12345» o «12» pueden ser también un
+  // auto (el final de un chasis): se buscan las dos cosas. Un número corto («7») busca solo el
+  // viaje: como auto pediría al menos 2 letras o números.
   const codigo = numeroDeCodigo(texto);
-  const soloViaje = codigo !== null && (/[v#]/i.test(texto) || !esBusquedaValida(texto));
+  const soloViaje = codigo !== null && (texto.includes("#") || !esBusquedaValida(texto));
   const [viajes, autos] = texto ? await Promise.all([buscarViajesPorCodigo(texto), soloViaje ? null : buscarAutos(texto)]) : [null, null];
   const viajesEncontrados = viajes?.ok ? viajes.viajes : [];
   const hayViajes = viajesEncontrados.length > 0;
   const resultado = autos ?? (viajes && !viajes.ok ? viajes : texto ? { ok: true as const, autos: [], hayMas: false } : null);
+  // Código sin viaje: se dice si no hay nada, o si se escribió con V aunque aparezcan autos (con un
+  // número solo, «987», los autos encontrados alcanzan). Sin autos tampoco: los dos mensajes cortos.
+  const sinViaje = codigo !== null && viajes?.ok === true && !hayViajes;
+  const sinAutos = resultado?.ok === true && resultado.autos.length === 0;
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
@@ -53,7 +58,7 @@ export default async function Buscar({ searchParams }: PageProps<"/buscar">) {
             autoFocus={!texto}
             className={`${estiloCampo} h-14 min-w-0 flex-1 text-lg uppercase placeholder:text-base placeholder:normal-case`}
           />
-          <button type="submit" className="h-14 shrink-0 rounded-control bg-primario px-5 text-lg font-semibold text-white active:bg-primario-fuerte">
+          <button type="submit" className="h-14 shrink-0 rounded-control bg-primario px-5 text-lg font-semibold text-sobre-color active:bg-primario-fuerte">
             Buscar
           </button>
         </div>
@@ -72,13 +77,25 @@ export default async function Buscar({ searchParams }: PageProps<"/buscar">) {
         </section>
       )}
 
+      {sinViaje && (sinAutos || /^\s*(?:viaje\s*)?v/i.test(texto)) && (
+        <EstadoVacio
+          icono="🔎"
+          texto={
+            <>
+              <span className="block font-semibold text-tinta">No hay ningún viaje {codigoViaje(codigo.numero)}.</span>
+              {!soloViaje && sinAutos && <span className="mt-2 block font-semibold text-tinta">No encontramos ningún auto con «{texto}».</span>}
+            </>
+          }
+        />
+      )}
+
       {resultado && !resultado.ok && !hayViajes && (
         <p role="alert" className="rounded-control bg-peligro-suave px-4 py-3 text-base text-peligro-fuerte">
           {resultado.error}
         </p>
       )}
 
-      {resultado?.ok && resultado.autos.length === 0 && !hayViajes && (
+      {sinAutos && !hayViajes && !sinViaje && (
         <EstadoVacio
           icono="🔎"
           texto={
