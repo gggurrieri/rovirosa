@@ -76,3 +76,27 @@ update viajes set numero = 100 where numero = 1;
 \echo '    (lo siguiente debe fallar con 42501: cargar en otra empresa)'
 insert into viajes (empresa_id, fecha_salida, origen, destino) values ('00000000-0000-4000-8000-000000000002', '2026-12-20', 'X', 'Y');
 reset role;
+
+\echo '--- 11. Constancia al cliente (20270120): otra empresa no ve, no anota ni cambia contactos con ids reales'
+-- Una constancia de Rovirosa cargada como dueño de la base (id fijo, no buscado con RLS)
+insert into constancias (id, empresa_id, viaje_id, cliente_id, receptor_nombre, receptor_dni, firma, fecha, registrado_por, token, token_vence)
+select 'cccccccc-0000-4000-8000-0000000000e1', v.empresa_id, v.id, i.cliente_id, 'Ana Gómez', '27888999', 'data:image/png;base64,' || repeat('A', 300),
+       hoy_ar(), 'aaaaaaaa-0000-4000-8000-000000000001', token_nuevo(), hoy_ar() + 90
+from viajes v join items_viaje i on i.viaje_id = v.id where v.numero = 12 and v.empresa_id = '00000000-0000-4000-8000-000000000001' order by i.id limit 1;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'whatsapp', true) ->> 'anotado' as dueno_anota_debe_ser_true;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+select count(*) as envios_que_ve_la_otra_debe_ser_0 from constancia_envios where constancia_id = 'cccccccc-0000-4000-8000-0000000000e1';
+select constancias_sin_mandar() ->> 'total' as sin_mandar_de_la_otra_debe_ser_0;
+\echo '    (lo siguiente debe fallar con «No se encontró la constancia»)'
+select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'mail', true);
+\echo '    (lo siguiente debe fallar con «No se encontró el cliente»: cliente real de Rovirosa)'
+select guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', '1155551234', null);
+\echo '    (lo siguiente debe fallar: nadie escribe directo en constancia_envios)'
+insert into constancia_envios (constancia_id, canal, con_destinatario) values ('cccccccc-0000-4000-8000-0000000000e1', 'mail', true);
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+\echo '    (lo siguiente debe fallar con 42501: el chofer no anota envíos)'
+select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'mail', true);
+reset role;
+select count(*) as envios_de_la_constancia_debe_ser_1 from constancia_envios where constancia_id = 'cccccccc-0000-4000-8000-0000000000e1';
