@@ -156,17 +156,25 @@ describe("textoPagos", () => {
 describe("textoEntregas", () => {
   const focus = { dominio: "AB123CD", marca: "Ford", modelo: "Focus" };
   it("un auto de un viaje", () => {
-    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus] }] })).toEqual({ titulo: "✅ Viaje V-0012: auto entregado", cuerpo: "AB123CD · Ford Focus" });
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus] }] })).toEqual({ titulo: "✅ Viaje V-0012: auto entregado", cuerpo: "Mandale la constancia al cliente · AB123CD · Ford Focus" });
   });
   it("sin patente usa marca y modelo", () => {
-    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [{ dominio: null, marca: "Ford", modelo: "Focus" }] }] }).cuerpo).toBe("Ford Focus");
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [{ dominio: null, marca: "Ford", modelo: "Focus" }] }] }).cuerpo).toBe("Mandale la constancia al cliente · Ford Focus");
   });
   it("varios autos de un viaje", () => {
     const autos = [focus, { ...focus, dominio: "AC456EF" }, { ...focus, dominio: "AD789GH" }];
-    expect(textoEntregas({ entregas: [{ viaje: 12, autos }] })).toEqual({ titulo: "✅ Viaje V-0012: 3 autos entregados", cuerpo: "AB123CD, AC456EF y 1 más" });
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos }] })).toEqual({ titulo: "✅ Viaje V-0012: 3 autos entregados", cuerpo: "Mandale la constancia al cliente · AB123CD, AC456EF y 1 más" });
   });
   it("varios viajes", () => {
-    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus, focus] }, { viaje: 13, autos: [focus] }] })).toEqual({ titulo: "✅ 3 autos entregados", cuerpo: "Viajes V-0012 y V-0013" });
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus, focus] }, { viaje: 13, autos: [focus] }] })).toEqual({ titulo: "✅ 3 autos entregados", cuerpo: "Mandales las constancias a los clientes · Viajes V-0012 y V-0013" });
+  });
+  it("tocarlo lleva a las constancias del viaje (un solo viaje); varios viajes, a la lista", () => {
+    const id = "6d17062f-b680-5151-905c-f9ce98f3fb0e";
+    const datos = { entregas: [{ viaje: 12, autos: [focus] }] };
+    expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos, url: `/viajes/${id}` })?.url).toBe(`/viajes/${id}#constancias`);
+    expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos, url: "/viajes" })?.url).toBe("/viajes");
+    // Solo las entregas: los otros avisos que van a un viaje no cambian
+    expect(contenidoPush({ id: "n", tipo: "viaje_agregado", datos: { viajes: [{ numero: 1, origen: "A", destino: "B", autos: 1 }] }, url: `/viajes/${id}` })?.url).toBe(`/viajes/${id}`);
   });
   it("nunca lleva datos de quien recibe aunque vengan", () => {
     const t = textoEntregas({ entregas: [{ viaje: 12, autos: [focus], receptor_nombre: "Ana Gómez", receptor_dni: "27888999" }] });

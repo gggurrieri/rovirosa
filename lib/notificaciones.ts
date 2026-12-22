@@ -119,7 +119,13 @@ const datosEntregas = z.object({
 const nombreAuto = (a: z.infer<typeof auto>) => [a.marca, a.modelo].filter(Boolean).join(" ").trim();
 const etiquetaAuto = (a: z.infer<typeof auto>) => corto(a.dominio?.trim() || nombreAuto(a) || "Auto", 30);
 
-/** «✅ Viaje V-0012: auto entregado» / «AB123CD · Ford Focus». Varios autos o viajes: uno solo con la lista. */
+/** Lo primero que se lee del aviso: la constancia firmada todavía no le llegó al cliente (entrega 2). */
+export const MANDAR_CONSTANCIA = "Mandale la constancia al cliente";
+
+/**
+ * «✅ Viaje V-0012: auto entregado» / «Mandale la constancia al cliente · AB123CD · Ford Focus».
+ * Varios autos o viajes: uno solo con la lista. Tocarlo lleva a las constancias del viaje.
+ */
 export function textoEntregas(datos: unknown): { titulo: string; cuerpo: string } {
   const { entregas } = datosEntregas.parse(datos);
   const autos = entregas.flatMap((e) => e.autos);
@@ -127,13 +133,19 @@ export function textoEntregas(datos: unknown): { titulo: string; cuerpo: string 
     const { viaje } = entregas[0];
     if (autos.length === 1) {
       const a = autos[0];
-      const cuerpo = a.dominio?.trim() && nombreAuto(a) ? `${corto(a.dominio.trim(), 30)} · ${corto(nombreAuto(a), 30)}` : etiquetaAuto(a);
-      return { titulo: `✅ Viaje ${codigoViaje(viaje)}: auto entregado`, cuerpo };
+      const auto = a.dominio?.trim() && nombreAuto(a) ? `${corto(a.dominio.trim(), 30)} · ${corto(nombreAuto(a), 30)}` : etiquetaAuto(a);
+      return { titulo: `✅ Viaje ${codigoViaje(viaje)}: auto entregado`, cuerpo: `${MANDAR_CONSTANCIA} · ${auto}` };
     }
-    return { titulo: `✅ Viaje ${codigoViaje(viaje)}: ${autos.length} autos entregados`, cuerpo: lista(autos.map(etiquetaAuto)) };
+    return { titulo: `✅ Viaje ${codigoViaje(viaje)}: ${autos.length} autos entregados`, cuerpo: `${MANDAR_CONSTANCIA} · ${lista(autos.map(etiquetaAuto))}` };
   }
-  return { titulo: `✅ ${plural(autos.length, "auto entregado", "autos entregados")}`, cuerpo: `Viajes ${lista(entregas.map((e) => codigoViaje(e.viaje)))}` };
+  return {
+    titulo: `✅ ${plural(autos.length, "auto entregado", "autos entregados")}`,
+    cuerpo: `Mandales las constancias a los clientes · Viajes ${lista(entregas.map((e) => codigoViaje(e.viaje)))}`,
+  };
 }
+
+/** Un solo viaje («/viajes/{id}»): el aviso de entrega abre directo en sus constancias. */
+export const urlEntregas = (url: string) => (/^\/viajes\/[0-9a-f-]{36}$/i.test(url) ? `${url}#constancias` : url);
 
 /** Un viaje para mañana que apareció después del aviso de las 19. */
 export function textoViajeAgregado(datos: unknown): { titulo: string; cuerpo: string } {
@@ -189,7 +201,7 @@ export function contenidoPush(n: { id?: string; tipo: string; datos: unknown; ur
     if (n.tipo === "resumen_cobros") return { ...textoResumenCobros(n.datos), url: n.url, tag: "resumen_cobros" };
     if (n.tipo === "proximo_viaje") return { ...textoProximoViaje(n.datos), url: n.url, tag: "proximo_viaje" };
     if (n.tipo === "pago_recibido") return { ...textoPagos(n.datos), url: n.url, tag: propia("pago_recibido") };
-    if (n.tipo === "auto_entregado") return { ...textoEntregas(n.datos), url: n.url, tag: propia("auto_entregado") };
+    if (n.tipo === "auto_entregado") return { ...textoEntregas(n.datos), url: urlEntregas(n.url), tag: propia("auto_entregado") };
     if (n.tipo === "viaje_agregado") return { ...textoViajeAgregado(n.datos), url: n.url, tag: propia("viaje_agregado") };
     if (n.tipo === "mantenimiento") return { ...textoMantenimiento(n.datos), url: n.url, tag: "mantenimiento" };
     if (n.tipo === "prueba") return { titulo: "TrakRoad", cuerpo: "✅ Las notificaciones andan en este dispositivo", url: n.url, tag: propia("prueba") };

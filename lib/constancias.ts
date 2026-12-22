@@ -94,11 +94,38 @@ export function mensajeChofer(d: { chofer: string | null; numero: number; origen
   return `${saludo}, este es el link para las entregas del viaje ${codigoViaje(d.numero)} (${d.origen} → ${d.destino}). Al cargar cada auto tocá Retirar y sacale las fotos. En cada entrega, sacale las fotos de nuevo, cargá nombre y DNI de quien recibe y que firme en la pantalla. Ahí mismo cargá los gastos (combustible, peajes, viáticos) con la foto del ticket:\n${d.link}`;
 }
 
+/** "Concesionaria Norte (ficticia)" → "Concesionaria Norte": la aclaración no va en el saludo. */
+const nombreSaludo = (cliente: string) => cliente.replace(/\s*\([^)]*\)\s*$/, "").trim();
+const queAutos = (autos: string[]) => (autos.length === 1 ? `de tu ${autos[0]}` : `de tus ${autos.length} autos`);
+
 /** Mensaje para mandarle la constancia al cliente. */
 export function mensajeCliente(d: { cliente: string; empresa: string; autos: string[]; link: string }): string {
-  const nombre = d.cliente.replace(/\s*\([^)]*\)\s*$/, "").trim();
-  const que = d.autos.length === 1 ? `de tu ${d.autos[0]}` : `de tus ${d.autos.length} autos`;
-  return `Hola ${nombre}, te escribo de ${d.empresa}. Te comparto la constancia de entrega ${que}, con la firma de quien lo recibió:\n${d.link}`;
+  return `Hola ${nombreSaludo(d.cliente)}, te escribo de ${d.empresa}. Te comparto la constancia de entrega ${queAutos(d.autos)}, con la firma de quien lo recibió:\n${d.link}`;
+}
+
+/**
+ * Mail para mandarle la constancia al cliente (se abre con mailto: desde la casilla del usuario,
+ * sin servicio de mail). `vence`: hasta cuándo anda el link ("AAAA-MM-DD"). Sin remitente
+ * (nombre del usuario), ese renglón no va.
+ */
+export function mailCliente(d: { numero: number; cliente: string; empresa: string; autos: string[]; link: string; vence: string; remitente: string | null }): {
+  asunto: string;
+  cuerpo: string;
+} {
+  const firma = ["Saludos,", d.remitente?.trim() || null, d.empresa].filter(Boolean);
+  const cuerpo = [
+    `Hola ${nombreSaludo(d.cliente)},`,
+    "",
+    `Te escribo de ${d.empresa}. Te comparto la constancia de entrega ${queAutos(d.autos)}, con la firma de quien lo recibió:`,
+    "",
+    d.link,
+    "",
+    `Podés verla o descargarla en PDF hasta el ${formatearFecha(d.vence)}.`,
+    "Cualquier consulta, respondé este mail.",
+    "",
+    ...firma,
+  ].join("\n");
+  return { asunto: `Constancia de entrega N° ${d.numero} · ${d.empresa}`, cuerpo };
 }
 
 export type DatosConstancia = {
