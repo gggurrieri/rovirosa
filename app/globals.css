@@ -37,6 +37,9 @@
   --color-advertencia-suave: #fffbeb;
   /* -tinta: texto largo sobre el fondo -suave del mismo estado (más oscuro que -fuerte) */
   --color-advertencia-tinta: #78350f;
+  /* Violeta: un estado más (chip), texto 9,7:1 sobre su fondo */
+  --color-violeta-suave: #ede9fe;
+  --color-violeta-tinta: #4c1d95;
   /* Neutros: tinta-3 es el gris más claro permitido para texto (7:1 sobre el fondo) */
   --color-tinta: #0f172a;
   --color-tinta-2: #334155;

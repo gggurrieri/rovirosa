@@ -28,14 +28,14 @@ export function BotonRecordar({
         className={
           clase ??
           (grande
-            ? "flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-lg font-semibold text-white active:bg-emerald-800 disabled:opacity-60"
-            : "flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-emerald-800 disabled:opacity-60")
+            ? "flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-exito text-lg font-semibold text-sobre-color active:bg-exito-fuerte disabled:opacity-60"
+            : "flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-exito-fuerte disabled:opacity-60")
         }
       >
         {enviando ? "Abriendo WhatsApp…" : (contenido ?? "📲 Recordar por WhatsApp")}
       </button>
       {estado.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-peligro">
           {estado.error}{" "}
           {estado.clienteId && (
             <Link href={`/clientes/${estado.clienteId}#contacto`} className="font-medium underline">
