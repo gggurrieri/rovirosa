@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { destinoSinMandar, emailValido, linkMail, linkWhatsAppCliente, textoEnvio, textoParaCopiar, textoSinMandar, ultimosPorCanal, validarContacto } from "./envio-constancia";
+import { destinoSinMandar, emailValido, linkMail, linkWhatsAppCliente, textoEnvio, textoParaCopiar, textoSinMandar, ultimosPorCanal, cambiosContacto, venceAlMandar } from "./envio-constancia";
 
-describe("emailValido (la misma regla que el CHECK de clientes.email)", () => {
+describe("emailValido (la misma regla que el CHECK de clientes.email y la ficha)", () => {
   it("acepta mails comunes, con + y apóstrofo, y dominios .com.ar", () => {
-    for (const m of ["nombre@empresa.com", "o'neil+trakroad@empresa.com.ar", "VENTAS@Norte-Ficticia.com", "a.b_c-d@sub.dominio.org"]) expect(emailValido(m), m).toBe(true);
+    for (const m of ["nombre@empresa.com", "o'neil+trakroad@empresa.com.ar", "VENTAS@Norte-Ficticia.com", "a.b_c-d@sub.dominio.org", "a.b-c@sub-dominio.empresa.com.ar"]) expect(emailValido(m), m).toBe(true);
   });
   it("rechaza lo que armaría un mailto: peligroso o no es un mail", () => {
     for (const m of ["x@y.com?bcc=otro@z.com", "x@y.com&cc=z@w.com", "a b@c.com", "sin-arroba", "a@b", "a@b.c", "a@@b.com", "a@b.com\n", "<a@b.com>", "a@b.com,c@d.com", "a#b@c.com", `${"a".repeat(250)}@b.com`, ""])
       expect(emailValido(m), m).toBe(false);
+  });
+  it("sin punto al principio o al final de lo de antes de la @, ni dos seguidos; etiquetas sin guion en los bordes", () => {
+    for (const m of [".a@b.com", "a.@b.com", "a..b@c.com", "a@-b.com", "a@b-.com", "a@b..com", "a@.b.com"]) expect(emailValido(m), m).toBe(false);
   });
 });
 
@@ -55,20 +58,46 @@ describe("linkWhatsAppCliente", () => {
   });
 });
 
-describe("validarContacto", () => {
+describe("cambiosContacto", () => {
+  const vacio = { whatsappAntes: null, emailAntes: null };
   it("pide al menos uno", () => {
-    expect(validarContacto({ whatsapp: " ", email: "" })).toEqual({ error: "Cargá un WhatsApp o un mail." });
+    expect(cambiosContacto({ whatsapp: " ", email: "", ...vacio })).toEqual({ error: "Cargá un WhatsApp o un mail." });
   });
-  it("WhatsApp con característica; se guarda normalizado", () => {
-    expect(validarContacto({ whatsapp: "5555", email: "" })).toEqual({ error: "Revisá el WhatsApp: con característica, por ejemplo 11 5555 1234." });
-    expect(validarContacto({ whatsapp: "11 5555 1234", email: "" })).toEqual({ whatsapp: "5491155551234", email: null });
+  it("WhatsApp con característica; se manda normalizado", () => {
+    expect(cambiosContacto({ whatsapp: "5555", email: "", ...vacio })).toEqual({ error: "Revisá el WhatsApp: con característica, por ejemplo 11 5555 1234." });
+    expect(cambiosContacto({ whatsapp: "11 5555 1234", email: "", ...vacio })).toEqual({ cambios: { whatsapp: "5491155551234" }, whatsapp: "5491155551234", email: null });
   });
-  it("mail como nombre@empresa.com; se guarda sin espacios y en minúsculas", () => {
-    expect(validarContacto({ whatsapp: "", email: "x@y.com?bcc=z@w.com" })).toEqual({ error: "Revisá el mail: tiene que ser como nombre@empresa.com." });
-    expect(validarContacto({ whatsapp: "", email: "  Ventas@Norte.COM " })).toEqual({ whatsapp: null, email: "ventas@norte.com" });
+  it("mail como nombre@empresa.com; se manda en minúsculas", () => {
+    expect(cambiosContacto({ whatsapp: "", email: "x@y.com?bcc=z@w.com", ...vacio })).toEqual({ error: "Revisá el mail: tiene que ser como nombre@empresa.com." });
+    expect(cambiosContacto({ whatsapp: "", email: "  Ventas@Norte.COM ", ...vacio })).toEqual({ cambios: { email: "ventas@norte.com" }, whatsapp: null, email: "ventas@norte.com" });
   });
-  it("los dos juntos", () => {
-    expect(validarContacto({ whatsapp: "+54 9 351 555-1234", email: "a@b.com" })).toEqual({ whatsapp: "5493515551234", email: "a@b.com" });
+  it("solo va lo que se tocó (comparado con lo cargado tal cual)", () => {
+    const antes = { whatsappAntes: "11 5555-0000", emailAntes: "a@b.com" };
+    expect(cambiosContacto({ whatsapp: "11 5555-0000", email: "c@d.com", ...antes })).toEqual({ cambios: { email: "c@d.com" }, whatsapp: "11 5555-0000", email: "c@d.com" });
+    expect(cambiosContacto({ whatsapp: "11 5555-0000", email: "a@b.com", ...antes })).toEqual({ cambios: {}, whatsapp: "11 5555-0000", email: "a@b.com" });
+    // Un WhatsApp viejo que no sirve, sin tocar, no frena guardar el mail
+    expect(cambiosContacto({ whatsapp: "123", email: "c@d.com", whatsappAntes: "123", emailAntes: null })).toMatchObject({ cambios: { email: "c@d.com" } });
+  });
+  it("vaciar un campo cargado lo borra (\"\")", () => {
+    expect(cambiosContacto({ whatsapp: "11 5555 1234", email: "", whatsappAntes: "11 5555 1234", emailAntes: "a@b.com" })).toEqual({ cambios: { email: "" }, whatsapp: "11 5555 1234", email: null });
+    expect(cambiosContacto({ whatsapp: "", email: "", whatsappAntes: null, emailAntes: "a@b.com" })).toEqual({ error: "Cargá un WhatsApp o un mail." });
+  });
+  it("un mail viejo mal cargado que no se tocó: hay que corregirlo o borrarlo", () => {
+    const antes = { whatsappAntes: null, emailAntes: "viejo mal@cargado" };
+    expect(cambiosContacto({ whatsapp: "11 5555 1234", email: "viejo mal@cargado", ...antes })).toEqual({ error: "El mail cargado no es válido: corregilo o borralo." });
+    expect(cambiosContacto({ whatsapp: "11 5555 1234", email: "", ...antes })).toEqual({ cambios: { whatsapp: "5491155551234", email: "" }, whatsapp: "5491155551234", email: null });
+  });
+});
+
+describe("venceAlMandar (la misma cuenta que la base)", () => {
+  it("90 días desde hoy", () => {
+    expect(venceAlMandar("2027-01-10", "2026-12-20", "2026-12-22")).toBe("2027-03-22");
+  });
+  it("no más de 180 días desde la entrega", () => {
+    expect(venceAlMandar("2026-12-27", "2026-07-25", "2026-12-22")).toBe("2027-01-21");
+  });
+  it("nunca menos de lo que ya tenía", () => {
+    expect(venceAlMandar("2027-06-01", "2026-07-25", "2026-12-22")).toBe("2027-06-01");
   });
 });
 

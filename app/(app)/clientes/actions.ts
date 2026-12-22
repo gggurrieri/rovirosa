@@ -1,4 +1,5 @@
 "use server";
+import { emailValido } from "@/lib/envio-constancia";
 import { exigirAppAccion } from "@/lib/guardia";
 
 import { revalidatePath } from "next/cache";
@@ -62,7 +63,8 @@ const datosCliente = z.object({
   nombre: z.string().trim().min(1, { error: "Escribí el nombre." }).max(120),
   tipo: z.enum(["concesionaria", "particular", "coleccionista", "otro"]),
   whatsapp: z.string().max(30),
-  email: z.union([z.literal(""), z.email({ error: "Revisá el email: no parece válido." })]),
+  // La misma regla que el CHECK de la base y la constancia (lib/envio-constancia.ts)
+  email: z.union([z.literal(""), z.string().refine(emailValido, { error: "Revisá el mail: tiene que ser como nombre@empresa.com." })]),
   ciudad: z.string().max(80),
   notas: z.string().max(1000),
   activo: z.boolean(),

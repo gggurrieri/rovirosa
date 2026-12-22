@@ -99,13 +99,13 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 -- 1. El dueño manda por WhatsApp y el administrativo por mail: 2 filas, a nombre de cada uno
 do $$ declare d jsonb; begin
-  d := public.registrar_envio_constancia((select id from k where cual = 'n1'), 'whatsapp', true);
+  d := public.registrar_envio_constancia((select id from k where cual = 'n1'), 'whatsapp', true, (select token from k where cual = 'n1'));
   if d ->> 'token' <> (select token from k where cual = 'n1') or (d ->> 'anotado')::boolean is not true or (d ->> 'numero') is null then
     raise exception 'FALLA 1: %', d;
   end if;
 end $$;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
-select public.registrar_envio_constancia((select id from k where cual = 'n1'), 'mail', true);
+select public.registrar_envio_constancia((select id from k where cual = 'n1'), 'mail', true, (select token from k where cual = 'n1'));
 do $$ begin
   if (select string_agg(canal || ':' || enviado_por || ':' || empresa_id || ':' || con_destinatario, ',' order by canal)
       from public.constancia_envios where constancia_id = (select id from k where cual = 'n1'))
@@ -118,7 +118,7 @@ end $$;
 -- 2 y 3. Otra empresa, con el id REAL de una constancia de Rovirosa: no anota, no ve, no cuenta
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
 do $$ begin
-  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'n2'), 'whatsapp'), 'P0002', '2a');
+  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n2'), 'whatsapp', (select token from k where cual = 'n2')), 'P0002', '2a');
   if (select count(*) from public.constancia_envios where constancia_id = (select id from k where cual = 'n1')) <> 0 then
     raise exception 'FALLA 3: otra empresa ve los envíos de Rovirosa';
   end if;
@@ -134,7 +134,7 @@ end $$;
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
 do $$ begin
-  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'n2'), 'whatsapp'), '42501', '4a');
+  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n2'), 'whatsapp', (select token from k where cual = 'n2')), '42501', '4a');
   perform pg_temp.espera_codigo('select public.constancias_sin_mandar()', '42501', '4b');
   perform pg_temp.espera_codigo($q$ select public.guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', '1155551234', null) $q$, '42501', '4c');
   if (select count(*) from public.clientes) + (select count(*) from public.constancia_envios) <> 0 then raise exception 'FALLA 4: el chofer ve clientes o envíos'; end if;
@@ -158,7 +158,7 @@ reset role;
 set role anon;
 set request.jwt.claim.sub = '';
 do $$ declare d jsonb; e jsonb; begin
-  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'n2'), 'whatsapp'), 'permission denied', '5a');
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n2'), 'whatsapp', (select token from k where cual = 'n2')), 'permission denied', '5a');
   perform pg_temp.espera_error('select public.constancias_sin_mandar()', 'permission denied', '5b');
   perform pg_temp.espera_error($q$ select public.guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', '1155551234', null) $q$, 'permission denied', '5c');
   perform pg_temp.espera_error('select count(*) from public.constancia_envios', 'permission denied', '5d');
@@ -194,10 +194,10 @@ update public.constancias set anulada_en = now(), anulada_motivo = 'Prueba de an
 update public.constancia_items set anulado = true where constancia_id = (select id from k where cual = 'n5');
 set role authenticated;
 do $$ begin
-  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'n5'), 'whatsapp'), 'La constancia está anulada', '7a');
-  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'n2'), 'sms'), 'Elegí cómo mandarla', '7b');
-  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, null, true)', (select id from k where cual = 'n2')), '22023', '7c');
-  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, %L, true)', gen_random_uuid(), 'mail'), 'P0002', '7d');
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n5'), 'whatsapp', (select token from k where cual = 'n5')), 'La constancia está anulada', '7a');
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n2'), 'sms', (select token from k where cual = 'n2')), 'Elegí cómo mandarla', '7b');
+  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, null, true, %L)', (select id from k where cual = 'n2'), (select token from k where cual = 'n2')), '22023', '7c');
+  perform pg_temp.espera_codigo(format('select public.registrar_envio_constancia(%L, %L, true, %L)', gen_random_uuid(), 'mail', repeat('0', 64)), 'P0002', '7d');
   if exists (select 1 from public.constancia_envios where constancia_id in (select id from k where cual in ('n5', 'n2'))) then raise exception 'FALLA 7: se anotó'; end if;
   raise notice 'OK 7: una constancia anulada, un canal que no existe o una constancia inventada no se anotan';
 end $$;
@@ -208,8 +208,8 @@ update public.constancias set token_vence = date '2026-11-24' where id = (select
 update public.constancias set token_anulado_en = now() where id = (select id from k where cual = 'n4');
 set role authenticated;
 do $$ begin
-  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'n3'), 'whatsapp'), 'El link venció: generá uno nuevo', '8a');
-  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'n4'), 'mail'), 'El link venció: generá uno nuevo', '8b');
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n3'), 'whatsapp', (select token from k where cual = 'n3')), 'El link venció: generá uno nuevo', '8a');
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n4'), 'mail', (select token from k where cual = 'n4')), 'El link venció: generá uno nuevo', '8b');
   if exists (select 1 from public.constancia_envios where constancia_id in (select id from k where cual in ('n3', 'n4'))) then raise exception 'FALLA 8: se anotó'; end if;
   if (select token from public.constancias where id = (select id from k where cual = 'n3')) <> (select token from k where cual = 'n3')
      or (select token_vence from public.constancias where id = (select id from k where cual = 'n3')) <> date '2026-11-24'
@@ -221,7 +221,7 @@ end $$;
 -- Con «Link nuevo» (renovar_link_constancia) vuelve a andar
 do $$ declare nuevo text; d jsonb; begin
   nuevo := public.renovar_link_constancia((select id from k where cual = 'n3'));
-  d := public.registrar_envio_constancia((select id from k where cual = 'n3'), 'whatsapp', false);
+  d := public.registrar_envio_constancia((select id from k where cual = 'n3'), 'whatsapp', false, nuevo);
   if d ->> 'token' <> nuevo or public.constancia_publica(nuevo) is null or public.constancia_publica((select token from k where cual = 'n3')) is not null then
     raise exception 'FALLA 8c: %', d;
   end if;
@@ -235,7 +235,7 @@ reset role;
 update public.constancias set token_vence = public.hoy_ar() + 5 where id = (select id from k where cual = 'ruiz');
 set role authenticated;
 do $$ declare d jsonb; begin
-  d := public.registrar_envio_constancia((select id from k where cual = 'ruiz'), 'mail', true);
+  d := public.registrar_envio_constancia((select id from k where cual = 'ruiz'), 'mail', true, (select token from k where cual = 'ruiz'));
   if d ->> 'token' <> (select token from k where cual = 'ruiz') or (d ->> 'token_vence')::date <> public.hoy_ar() + 90
      or (select token from public.constancias where id = (select id from k where cual = 'ruiz')) <> (select token from k where cual = 'ruiz')
      or (select token_vence from public.constancias where id = (select id from k where cual = 'ruiz')) <> public.hoy_ar() + 90 then
@@ -255,9 +255,9 @@ end $$;
 -- 10. Doble toque (60 s, mismo usuario y canal): 1 fila; otro canal: otra fila; tope diario: 22023
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
-select public.registrar_envio_constancia((select id from k where cual = 'rally'), 'whatsapp', true);
-select public.registrar_envio_constancia((select id from k where cual = 'rally'), 'whatsapp', true) ->> 'anotado' as segundo_toque_anotado;
-select public.registrar_envio_constancia((select id from k where cual = 'rally'), 'mail', true);
+select public.registrar_envio_constancia((select id from k where cual = 'rally'), 'whatsapp', true, (select token from k where cual = 'rally'));
+select public.registrar_envio_constancia((select id from k where cual = 'rally'), 'whatsapp', true, (select token from k where cual = 'rally')) ->> 'anotado' as segundo_toque_anotado;
+select public.registrar_envio_constancia((select id from k where cual = 'rally'), 'mail', true, (select token from k where cual = 'rally'));
 do $$ begin
   if (select string_agg(canal, ',' order by canal) from public.constancia_envios where constancia_id = (select id from k where cual = 'rally')) <> 'mail,whatsapp' then
     raise exception 'FALLA 10: %', (select string_agg(canal, ',') from public.constancia_envios where constancia_id = (select id from k where cual = 'rally'));
@@ -271,7 +271,7 @@ from generate_series(2, 29) n;
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
 do $$ begin
-  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true)', (select id from k where cual = 'rally'), 'mail'), 'Esta constancia ya se mandó muchas veces hoy', '10b');
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'rally'), 'mail', (select token from k where cual = 'rally')), 'Esta constancia ya se mandó muchas veces hoy', '10b');
   raise notice 'OK 10: doble toque en 60 s = 1 fila, otro canal = otra fila, y más de 30 envíos en el día se frenan';
 end $$;
 
@@ -331,7 +331,7 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
 do $$ begin
   perform pg_temp.espera_error($q$ select public.guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', null, 'x@y.com?bcc=otro@z.com') $q$, 'Revisá el mail', '12b');
   perform pg_temp.espera_error($q$ select public.guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', '11-5555', null) $q$, 'Revisá el WhatsApp', '12c');
-  perform pg_temp.espera_error($q$ select public.guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', ' ', '') $q$, 'Cargá un WhatsApp o un mail', '12d');
+  perform pg_temp.espera_error($q$ select public.guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', null, null) $q$, 'Cargá un WhatsApp o un mail', '12d');
   perform pg_temp.espera_codigo($q$ select public.guardar_contacto_cliente(gen_random_uuid(), '1155551234', null) $q$, 'P0002', '12e');
   perform public.guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', '5491155551234', null);
   if (select whatsapp || '/' || email from public.clientes where id = '3341aa03-7be5-5a2d-81c7-cf14cd71e52a') <> '5491155551234/compras@norte-ficticia.com' then
@@ -351,6 +351,60 @@ do $$ begin
   if (select whatsapp from public.clientes where id = '3341aa03-7be5-5a2d-81c7-cf14cd71e52a') = '1155551234' then raise exception 'FALLA 12a: otra empresa cambió el contacto'; end if;
   raise notice 'OK 12: guardar_contacto_cliente toca solo el dato que viene, valida formato, queda auditado y no llega a clientes de otra empresa';
 end $$;
+
+-- 12b. Un mail viejo mal cargado (de antes del CHECK) frena guardar solo el WhatsApp; vaciarlo ('') lo arregla
+alter table public.clientes drop constraint clientes_email_formato;
+update public.clientes set email = 'viejo mal@cargado' where id = 'f48a9120-6439-5000-b13b-a967451ae8d3';
+alter table public.clientes add constraint clientes_email_formato
+  check (email is null or (length(email) <= 254
+         and email ~ '^[A-Za-z0-9_+''-]+(\.[A-Za-z0-9_+''-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$')) not valid;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
+do $$ begin
+  perform pg_temp.espera_codigo($q$ select public.guardar_contacto_cliente('f48a9120-6439-5000-b13b-a967451ae8d3', '5491155559999', null) $q$, '23514', '12i');
+  perform public.guardar_contacto_cliente('f48a9120-6439-5000-b13b-a967451ae8d3', '5491155559999', '');
+  if (select whatsapp || '/' || coalesce(email, '-') from public.clientes where id = 'f48a9120-6439-5000-b13b-a967451ae8d3') <> '5491155559999/-' then
+    raise exception 'FALLA 12j: %', (select whatsapp || '/' || coalesce(email, '-') from public.clientes where id = 'f48a9120-6439-5000-b13b-a967451ae8d3');
+  end if;
+  -- null no toca; '' vacía el WhatsApp sin tocar el mail
+  perform public.guardar_contacto_cliente('f48a9120-6439-5000-b13b-a967451ae8d3', null, 'juan@ficticio.com.ar');
+  perform public.guardar_contacto_cliente('f48a9120-6439-5000-b13b-a967451ae8d3', '', null);
+  if (select coalesce(whatsapp, '-') || '/' || email from public.clientes where id = 'f48a9120-6439-5000-b13b-a967451ae8d3') <> '-/juan@ficticio.com.ar' then
+    raise exception 'FALLA 12k: %', (select coalesce(whatsapp, '-') || '/' || email from public.clientes where id = 'f48a9120-6439-5000-b13b-a967451ae8d3');
+  end if;
+  raise notice 'OK 12b: un mail viejo inválido frena el CHECK (23514); con '''' se borra y se guarda el WhatsApp; null no toca el otro dato';
+end $$;
+reset role;
+
+-- 16. El link que se abrió tiene que ser el vigente: con otro token, 22023 y no anota
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
+do $$ declare antes int := (select count(*) from public.constancia_envios); begin
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, %L)', (select id from k where cual = 'n1'), 'whatsapp', repeat('f', 64)), 'Ese link ya no sirve: recargá la página', '16a');
+  perform pg_temp.espera_error(format('select public.registrar_envio_constancia(%L, %L, true, null)', (select id from k where cual = 'n1'), 'whatsapp'), 'Ese link ya no sirve', '16b');
+  if (select count(*) from public.constancia_envios) <> antes then raise exception 'FALLA 16: se anotó'; end if;
+  raise notice 'OK 16: si el link que se abrió no es el vigente (se generó otro), no se anota y pide recargar';
+end $$;
+
+-- 17. Tope: el link no se estira más allá de la fecha de la constancia + 180 días, y nunca se acorta
+reset role;
+update public.constancias set fecha = public.hoy_ar() - 150, token_vence = public.hoy_ar() + 5 where id = (select id from k where cual = 'n1');
+set role authenticated;
+do $$ declare d jsonb; begin
+  d := public.registrar_envio_constancia((select id from k where cual = 'n1'), 'whatsapp', true, (select token from k where cual = 'n1'));
+  if (d ->> 'token_vence')::date <> public.hoy_ar() + 30 or (select token_vence from public.constancias where id = (select id from k where cual = 'n1')) <> public.hoy_ar() + 30 then
+    raise exception 'FALLA 17a: %', d;
+  end if;
+end $$;
+reset role;
+update public.constancias set token_vence = public.hoy_ar() + 200 where id = (select id from k where cual = 'n1');
+set role authenticated;
+do $$ declare d jsonb; begin
+  d := public.registrar_envio_constancia((select id from k where cual = 'n1'), 'mail', true, (select token from k where cual = 'n1'));
+  if (d ->> 'token_vence')::date <> public.hoy_ar() + 200 then raise exception 'FALLA 17b: lo acortó %', d; end if;
+  raise notice 'OK 17: mandar estira el link hasta la fecha de la constancia + 180 días como mucho, y no acorta uno más largo';
+end $$;
+reset role;
 
 -- 13. Mail inválido directo en clientes: el CHECK lo frena (not valid: los viejos no rompen)
 do $$ begin
@@ -380,4 +434,22 @@ do $$ declare otra uuid; begin
     values ('00000000-0000-4000-8000-000000000002', %L, 'mail', true, 'aaaaaaaa-0000-4000-8000-000000000003') $q$, (select id from k where cual = 'n2')),
     'La constancia no existe', '15a');
   raise notice 'OK 15: un envío no puede apuntar a una constancia de otra empresa';
+end $$;
+
+-- 18. Mail con la regla unificada (la misma de la app): puntos sueltos antes de la @, etiquetas sin guion en los bordes
+do $$ declare m text; begin
+  foreach m in array array['.a@b.com', 'a.@b.com', 'a..b@c.com', 'a@-b.com', 'a@b-.com', 'a@b..com', 'a@b.c'] loop
+    perform pg_temp.espera_error(format($q$ insert into public.clientes (empresa_id, nombre, email) values ('00000000-0000-4000-8000-000000000001', 'Regla', %L) $q$, m), 'new row for relation "clientes" violates check constraint', '18 ' || m);
+  end loop;
+  insert into public.clientes (empresa_id, nombre, email) values ('00000000-0000-4000-8000-000000000001', 'Regla', 'a.b-c@sub-dominio.empresa.com.ar');
+  raise notice 'OK 18: el CHECK del mail sigue la regla unificada con la app';
+end $$;
+
+-- 19. Aviso ✅ Auto entregado: «mandadas» solo si todas sus constancias ya se mandaron
+do $$ begin
+  if (public.datos_notificacion('auto_entregado', '00000000-0000-4000-8000-000000000001', array[(select id from k where cual = 'n1')], null, false) ->> 'mandadas')::boolean is not true
+     or (public.datos_notificacion('auto_entregado', '00000000-0000-4000-8000-000000000001', array[(select id from k where cual = 'n1'), (select id from k where cual = 'n2')], null, false) ->> 'mandadas')::boolean is not false then
+    raise exception 'FALLA 19';
+  end if;
+  raise notice 'OK 19: el aviso de entrega sabe si ya se mandaron todas sus constancias';
 end $$;

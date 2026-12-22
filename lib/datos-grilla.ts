@@ -17,14 +17,15 @@ export type ResultadoGrilla = {
  * puede editar; si no, 0). Con «Falta patente o chasis» o «Constancia sin mandar», la base trae
  * todos y se filtra acá.
  */
-export async function buscarViajes(filtros: FiltrosViajes, porPagina: number): Promise<ResultadoGrilla> {
+export async function buscarViajes(pedidos: FiltrosViajes, porPagina: number): Promise<ResultadoGrilla> {
   const supabase = await crearClienteServidor();
-  const [{ data, error }, pendientes, sinMandar] = await Promise.all([
+  // «Constancia sin mandar» primero: si la base no lo deja (sin permiso), el filtro se ignora.
+  const sinMandar = pedidos.falta === "constancia" ? await constanciasSinMandar().catch(() => null) : null;
+  const filtros = pedidos.falta === "constancia" && !sinMandar ? { ...pedidos, falta: null } : pedidos;
+  const [{ data, error }, pendientes] = await Promise.all([
     supabase.rpc("buscar_viajes", { p_filtros: aParametrosBusqueda(filtros, porPagina) }),
     // Con el filtro hace falta sí o sí; sin el filtro es solo la marca de cada fila (si falla, sin marca).
     filtros.falta === "identificacion" ? autosSinIdentificar(200) : autosSinIdentificar(200).catch(() => null),
-    // «Constancia sin mandar» (el aviso de Inicio trae acá con varios viajes)
-    filtros.falta === "constancia" ? constanciasSinMandar() : Promise.resolve(null),
   ]);
   if (error) fallo("los viajes", error);
   const sinIdentificar = new Map((pendientes?.viajes ?? []).map((v) => [v.viaje_id, v.autos]));

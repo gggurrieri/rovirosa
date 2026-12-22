@@ -85,18 +85,18 @@ select 'cccccccc-0000-4000-8000-0000000000e1', v.empresa_id, v.id, i.cliente_id,
 from viajes v join items_viaje i on i.viaje_id = v.id where v.numero = 12 and v.empresa_id = '00000000-0000-4000-8000-000000000001' order by i.id limit 1;
 set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
-select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'whatsapp', true) ->> 'anotado' as dueno_anota_debe_ser_true;
+select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'whatsapp', true, (select token from constancias where id = 'cccccccc-0000-4000-8000-0000000000e1')) ->> 'anotado' as dueno_anota_debe_ser_true;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
 select count(*) as envios_que_ve_la_otra_debe_ser_0 from constancia_envios where constancia_id = 'cccccccc-0000-4000-8000-0000000000e1';
 select constancias_sin_mandar() ->> 'total' as sin_mandar_de_la_otra_debe_ser_0;
 \echo '    (lo siguiente debe fallar con «No se encontró la constancia»)'
-select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'mail', true);
+select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'mail', true, repeat('a', 64));
 \echo '    (lo siguiente debe fallar con «No se encontró el cliente»: cliente real de Rovirosa)'
 select guardar_contacto_cliente('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', '1155551234', null);
 \echo '    (lo siguiente debe fallar: nadie escribe directo en constancia_envios)'
 insert into constancia_envios (constancia_id, canal, con_destinatario) values ('cccccccc-0000-4000-8000-0000000000e1', 'mail', true);
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
 \echo '    (lo siguiente debe fallar con 42501: el chofer no anota envíos)'
-select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'mail', true);
+select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'mail', true, repeat('a', 64));
 reset role;
 select count(*) as envios_de_la_constancia_debe_ser_1 from constancia_envios where constancia_id = 'cccccccc-0000-4000-8000-0000000000e1';

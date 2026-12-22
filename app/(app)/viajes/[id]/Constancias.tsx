@@ -7,6 +7,7 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { urlBase } from "@/lib/url-base";
 import { AccionesConstancia } from "./AccionesConstancia";
 import { LinkChofer } from "./LinkChofer";
+import { RefrescarAlVolver } from "./RefrescarAlVolver";
 
 type Constancia = {
   id: string;
@@ -89,6 +90,8 @@ export async function Constancias({
   return (
     <section id="constancias" aria-label="Entregas con firma" className="flex scroll-mt-20 flex-col gap-3 rounded-tarjeta bg-superficie p-5 shadow-tarjeta">
       <h2 className="text-lg font-semibold">{activa || constancias.length > 0 ? "Entregas con firma" : "Link del chofer"}</h2>
+      {/* Un solo refresco al volver de WhatsApp o del mail, si hay algo para mandar */}
+      {constancias.some((c) => !c.anulada_en && !c.token_anulado_en && c.token_vence >= hoy) && <RefrescarAlVolver />}
       {conLinkAhora && <LinkChofer viajeId={viajeId} hayLink={(linksVigentes ?? 0) > 0} />}
       {constancias.length === 0 ? (
         activa && <p className="text-base text-tinta-3">Todavía no hay constancias. Cada entrega con firma genera una, en PDF.</p>
@@ -128,13 +131,15 @@ export async function Constancias({
                 {linkVigente && c.clientes && (
                   <div className="mt-2">
                     <MandarConstancia
-                      key={`${c.id}-${deEsta.length}-${c.clientes.whatsapp ?? ""}-${c.clientes.email ?? ""}-${c.token_vence}`}
+                      key={`${c.id}-${c.token}-${deEsta.length}-${c.clientes.whatsapp ?? ""}-${c.clientes.email ?? ""}-${c.token_vence}`}
                       viajeId={viajeId}
                       numero={c.numero}
                       envio={{
                         constanciaId: c.id,
+                        token: c.token,
                         link: `${base}/constancia/${c.token}`,
                         vence: c.token_vence,
+                        fecha: c.fecha,
                         cliente: { id: c.cliente_id, nombre: c.clientes.nombre, whatsapp: c.clientes.whatsapp, email: c.clientes.email },
                       }}
                       autos={autos}

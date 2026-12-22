@@ -287,6 +287,42 @@ async function entregar(page, grupo, nombre, dni) {
   await sec12.locator("li:has-text('Colección Ruiz') a[data-mandar=whatsapp]").waitFor();
   c.ok(c.sql(`select token <> '${coRuiz[2]}' from public.constancias where id = '${coRuiz[0]}'`) === "t", "Con «Link nuevo» los botones vuelven, con el link nuevo");
 
+  // ---------------------------------------------------------------------------------------------
+  // F. El link que se abrió ya no es el vigente (otro generó uno nuevo): no se anota y pide recargar
+  // ---------------------------------------------------------------------------------------------
+  const enviosRuiz = c.sql(`select count(*) from public.constancia_envios where constancia_id = '${coRuiz[0]}'`);
+  c.sql(`update public.constancias set token = public.token_nuevo() where id = '${coRuiz[0]}'`);
+  const liRuizViejo = sec12.locator("li:has-text('Colección Ruiz')");
+  await liRuizViejo.locator("a[data-mandar=whatsapp]").click();
+  await liRuizViejo.locator("text=Ese link ya no sirve: recargá la página").waitFor();
+  c.ok(c.sql(`select count(*) from public.constancia_envios where constancia_id = '${coRuiz[0]}'`) === enviosRuiz,
+    "Si el link que se abrió ya no es el vigente, no se anota y avisa «Ese link ya no sirve: recargá la página»");
+
+  // ---------------------------------------------------------------------------------------------
+  // G. Un mail viejo mal cargado (de antes de la regla): hay que corregirlo o borrarlo
+  // ---------------------------------------------------------------------------------------------
+  c.sql(`alter table public.clientes drop constraint clientes_email_formato;
+    update public.clientes set email = 'juan mal@ficticio' where id = '${JUAN}';
+    alter table public.clientes add constraint clientes_email_formato check (email is null or (length(email) <= 254
+      and email ~ '^[A-Za-z0-9_+''-]+(\\.[A-Za-z0-9_+''-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\\.)+[A-Za-z]{2,}$')) not valid`);
+  await pc.goto(`${c.APP}/viajes/${VJ}`);
+  await c.texto(pc);
+  await secJ.locator("text=El mail cargado no parece válido").waitFor();
+  await secJ.locator("button:has-text('Corregir')").last().click();
+  const formJ = secJ.locator("form[aria-label^='WhatsApp o mail de']");
+  c.ok((await formJ.locator("input[name=email]").inputValue()) === "juan mal@ficticio", "El formulario trae el mail cargado, para corregirlo");
+  await formJ.locator("input[name=whatsapp]").fill("11 5555 0003");
+  await formJ.locator("button:has-text('Guardar')").click();
+  await formJ.locator("text=El mail cargado no es válido: corregilo o borralo").waitFor();
+  c.ok(c.sql(`select whatsapp from public.clientes where id = '${JUAN}'`) !== "5491155550003", "Con el mail viejo mal cargado sin tocar, avisa «corregilo o borralo» y no guarda");
+  await pc.screenshot({ path: `${c.CAPTURAS}/60-mail-viejo-1280.png`, fullPage: true });
+  await formJ.locator("input[name=email]").fill("");
+  await formJ.locator("button:has-text('Guardar')").click();
+  await formJ.waitFor({ state: "detached" });
+  c.ok(c.sql(`select coalesce(whatsapp, '-') || '/' || coalesce(email, '-') from public.clientes where id = '${JUAN}'`) === "5491155550003/-",
+    "Con el mail borrado se guarda: queda el WhatsApp nuevo y el mail vacío");
+  c.ok((await secJ.innerText()).includes("Sin mail cargado"), "Después de borrarlo figura «Sin mail cargado»");
+
   for (const p of [cel, chofer, pc]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" ")}`);
   await navegador.close();
   c.terminar();

@@ -168,11 +168,16 @@ describe("textoEntregas", () => {
   it("varios viajes", () => {
     expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus, focus] }, { viaje: 13, autos: [focus] }] })).toEqual({ titulo: "✅ 3 autos entregados", cuerpo: "Mandales las constancias a los clientes · Viajes V-0012 y V-0013" });
   });
-  it("tocarlo lleva a las constancias del viaje (un solo viaje); varios viajes, a la lista", () => {
+  it("si ya se mandaron todas las constancias, no pide mandarlas", () => {
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus] }], mandadas: true })).toEqual({ titulo: "✅ Viaje V-0012: auto entregado", cuerpo: "AB123CD · Ford Focus" });
+    expect(textoEntregas({ entregas: [{ viaje: 12, autos: [focus] }, { viaje: 13, autos: [focus] }], mandadas: true }).cuerpo).toBe("Viajes V-0012 y V-0013");
+  });
+  it("tocarlo lleva a las constancias del viaje (un solo viaje); varios viajes, a Viajes filtrado", () => {
     const id = "6d17062f-b680-5151-905c-f9ce98f3fb0e";
     const datos = { entregas: [{ viaje: 12, autos: [focus] }] };
     expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos, url: `/viajes/${id}` })?.url).toBe(`/viajes/${id}#constancias`);
-    expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos, url: "/viajes" })?.url).toBe("/viajes");
+    expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos, url: "/viajes" })?.url).toBe("/viajes?falta=constancia");
+    expect(contenidoPush({ id: "n", tipo: "auto_entregado", datos: { ...datos, mandadas: true }, url: "/viajes" })?.url).toBe("/viajes");
     // Solo las entregas: los otros avisos que van a un viaje no cambian
     expect(contenidoPush({ id: "n", tipo: "viaje_agregado", datos: { viajes: [{ numero: 1, origen: "A", destino: "B", autos: 1 }] }, url: `/viajes/${id}` })?.url).toBe(`/viajes/${id}`);
   });

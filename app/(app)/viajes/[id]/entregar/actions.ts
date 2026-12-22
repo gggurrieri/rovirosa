@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { DatosEntrega, ResultadoEntrega } from "@/components/entrega/FormularioEntrega";
 import type { CanalEnvio } from "@/lib/envio-constancia";
-import { validarContacto } from "@/lib/envio-constancia";
+import { cambiosContacto, MAIL_VIEJO_INVALIDO } from "@/lib/envio-constancia";
 import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { mensajeChofer } from "@/lib/constancias";
 import { type Identificar, registrarEntrega } from "@/lib/entregas-servidor";
@@ -52,7 +52,7 @@ export async function entregarDesdeApp(viajeId: string, d: DatosEntrega): Promis
   // cliente (solo acá, en la app; el link del chofer nunca recibe esto). Si falla, el ✅ sale igual.
   const { data: co } = await supabase
     .from("constancias")
-    .select("id, token_vence, cliente_id, clientes(nombre, whatsapp, email)")
+    .select("id, fecha, token_vence, cliente_id, clientes(nombre, whatsapp, email)")
     .eq("token", r.token)
     .maybeSingle();
   const cliente = (Array.isArray(co?.clientes) ? co.clientes[0] : co?.clientes) as { nombre: string; whatsapp: string | null; email: string | null } | null | undefined;
@@ -61,8 +61,10 @@ export async function entregarDesdeApp(viajeId: string, d: DatosEntrega): Promis
     ...r,
     envio: {
       constanciaId: String(co.id),
+      token: r.token,
       link: `${await urlBase()}/constancia/${r.token}`,
       vence: String(co.token_vence),
+      fecha: String(co.fecha),
       cliente: { id: String(co.cliente_id), nombre: cliente.nombre, whatsapp: cliente.whatsapp, email: cliente.email },
     },
   };
@@ -72,12 +74,14 @@ export async function entregarDesdeApp(viajeId: string, d: DatosEntrega): Promis
  * Anota que se mandó la constancia (se llama en paralelo con abrir WhatsApp o el mail, sin
  * esperar). Solo con el link vigente: si venció, la base no anota y pide generar uno nuevo.
  */
-export async function anotarEnvioConstancia(viajeId: string, id: string, canal: CanalEnvio, conDestinatario: boolean): Promise<{ error: string | null }> {
+export async function anotarEnvioConstancia(viajeId: string, id: string, canal: CanalEnvio, conDestinatario: boolean, token: string): Promise<{ error: string | null }> {
   await exigirAppAccion();
   if (!z.guid().safeParse(id).success || !z.guid().safeParse(viajeId).success) return { error: "No se encontró la constancia." };
   if (canal !== "whatsapp" && canal !== "mail") return { error: "Elegí cómo mandarla: WhatsApp o mail." };
+  // El link que se abrió: si ya no es el vigente (se generó otro), la base no anota.
+  if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) return { error: "Ese link ya no sirve: recargá la página." };
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.rpc("registrar_envio_constancia", { p_id: id, p_canal: canal, p_con_destinatario: conDestinatario === true });
+  const { error } = await supabase.rpc("registrar_envio_constancia", { p_id: id, p_canal: canal, p_con_destinatario: conDestinatario === true, p_token: token });
   if (error) return { error: mensajeDeBase(error) };
   revalidatePath(`/viajes/${viajeId}`);
   revalidatePath("/");
@@ -87,8 +91,9 @@ export async function anotarEnvioConstancia(viajeId: string, id: string, canal: 
 export type ResultadoContacto = { error: string } | { error: null; whatsapp: string | null; email: string | null };
 
 /**
- * «Cargar WhatsApp o mail del cliente» desde la constancia: guarda solo los datos que cambiaron
- * (guardar_contacto_cliente no pisa el resto de la ficha). Devuelve cómo quedaron.
+ * «Cargar WhatsApp o mail del cliente» desde la constancia: guarda solo lo que el usuario cambió
+ * (comparado con lo que tenía cargado, tal cual); vaciar un campo lo borra. guardar_contacto_cliente
+ * no pisa el resto de la ficha. Devuelve cómo quedaron.
  */
 export async function guardarContactoCliente(
   viajeId: string,
@@ -97,20 +102,20 @@ export async function guardarContactoCliente(
 ): Promise<ResultadoContacto> {
   await exigirAppAccion();
   if (!z.guid().safeParse(clienteId).success || !z.guid().safeParse(viajeId).success) return { error: "No se encontró el cliente." };
-  const d = validarContacto({ whatsapp: String(datos?.whatsapp ?? "").slice(0, 40), email: String(datos?.email ?? "").slice(0, 254) });
+  const texto = (v: unknown, max: number) => String(v ?? "").slice(0, max);
+  const antes = (v: unknown) => (typeof v === "string" ? v.slice(0, 254) : null);
+  const d = cambiosContacto({ whatsapp: texto(datos?.whatsapp, 40), email: texto(datos?.email, 254), whatsappAntes: antes(datos?.whatsappAntes), emailAntes: antes(datos?.emailAntes) });
   if ("error" in d) return d;
-  // Lo que no cambió no se manda: si otro lo cambió mientras tanto, no se pisa.
-  const whatsapp = d.whatsapp && d.whatsapp !== datos.whatsappAntes ? d.whatsapp : null;
-  const email = d.email && d.email !== datos.emailAntes ? d.email : null;
-  if (whatsapp || email) {
+  if (d.cambios.whatsapp !== undefined || d.cambios.email !== undefined) {
     const supabase = await crearClienteServidor();
-    const { error } = await supabase.rpc("guardar_contacto_cliente", { p_cliente_id: clienteId, p_whatsapp: whatsapp, p_email: email });
-    // El mail viejo mal cargado frena el CHECK aunque solo cambie el WhatsApp: que lo corrija.
-    if (error) return { error: error.code === "23514" ? "Revisá el mail: tiene que ser como nombre@empresa.com." : mensajeDeBase(error) };
+    // null = no tocar; "" = borrar
+    const { error } = await supabase.rpc("guardar_contacto_cliente", { p_cliente_id: clienteId, p_whatsapp: d.cambios.whatsapp ?? null, p_email: d.cambios.email ?? null });
+    // Un mail viejo mal cargado (de antes de la regla) frena el CHECK aunque solo cambie el WhatsApp.
+    if (error) return { error: error.code === "23514" ? MAIL_VIEJO_INVALIDO : mensajeDeBase(error) };
     revalidatePath(`/viajes/${viajeId}`);
     revalidatePath(`/clientes/${clienteId}`);
   }
-  return { error: null, whatsapp: d.whatsapp ?? datos.whatsappAntes ?? null, email: d.email ?? datos.emailAntes ?? null };
+  return { error: null, whatsapp: d.whatsapp, email: d.email };
 }
 
 export type EstadoLink = { error: string | null; link?: string; whatsapp?: string };

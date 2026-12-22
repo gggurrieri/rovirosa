@@ -1,19 +1,34 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { anotarEnvioConstancia, guardarContactoCliente } from "@/app/(app)/viajes/[id]/entregar/actions";
 import { Boton, claseBoton, ErrorFormulario, estiloCampo } from "@/components/ui";
 import { mailCliente, mensajeCliente } from "@/lib/constancias";
-import { type CanalEnvio, type EnvioConstancia, emailValido, linkMail, linkWhatsAppCliente, textoEnvio, textoParaCopiar, ultimosPorCanal, validarContacto } from "@/lib/envio-constancia";
+import {
+  type CanalEnvio,
+  cambiosContacto,
+  type EnvioConstancia,
+  emailValido,
+  linkMail,
+  linkWhatsAppCliente,
+  textoEnvio,
+  textoParaCopiar,
+  ultimosPorCanal,
+  venceAlMandar,
+} from "@/lib/envio-constancia";
+import { hoyEnArgentina } from "@/lib/formato";
 
 /** Lo que hace falta para mandar una constancia: viene del servidor (nunca del link del chofer). */
 export type DatosEnvio = {
   constanciaId: string;
+  /** Token del link que se abre (la base anota solo si sigue siendo el vigente). */
+  token: string;
   /** Link público de la constancia (PDF), vigente. */
   link: string;
-  /** Hasta cuándo anda el link ("AAAA-MM-DD"). */
+  /** Hasta cuándo anda el link ahora ("AAAA-MM-DD"). */
   vence: string;
+  /** Fecha de la entrega ("AAAA-MM-DD"): el link no se estira más de 180 días desde ahí. */
+  fecha: string;
   cliente: { id: string; nombre: string; whatsapp: string | null; email: string | null };
 };
 
@@ -49,7 +64,6 @@ export function MandarConstancia({
   /** No se pudieron leer los envíos: se muestra sin estado. */
   errorEnvios?: boolean;
 }) {
-  const router = useRouter();
   const [cliente, setCliente] = useState(envio.cliente);
   const [locales, setLocales] = useState<EnvioConstancia[]>([]);
   const [abriendo, setAbriendo] = useState<CanalEnvio | null>(null);
@@ -57,23 +71,14 @@ export function MandarConstancia({
   const [editando, setEditando] = useState(false);
   const [copia, setCopia] = useState<"no" | "copiado" | "fallo">("no");
   const espera = useRef<number | undefined>(undefined);
-
-  // Al volver de WhatsApp o del mail (la pestaña recupera el foco), el estado se ve al día.
-  useEffect(() => {
-    if (tamano !== "normal") return;
-    const alVolver = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
-  }, [tamano, router]);
   useEffect(() => () => window.clearTimeout(espera.current), []);
 
   const todos = [...locales, ...envios];
   const mandada = todos.length > 0;
   const texto = mensajeCliente({ cliente: cliente.nombre, empresa, autos, link: envio.link });
   const wa = linkWhatsAppCliente(cliente.whatsapp, texto);
-  const mail = mailCliente({ numero, cliente: cliente.nombre, empresa, autos, link: envio.link, vence: envio.vence, remitente });
+  // La misma cuenta que la base al anotar el envío: el mail nunca promete más días de los que hay.
+  const mail = mailCliente({ numero, cliente: cliente.nombre, empresa, autos, link: envio.link, vence: venceAlMandar(envio.vence, envio.fecha, hoyEnArgentina()), remitente });
   const hrefMail = linkMail(cliente.email, mail);
   const emailMalo = Boolean(cliente.email?.trim()) && !emailValido(cliente.email);
   const sinContacto = !cliente.whatsapp?.trim() && !cliente.email?.trim();
@@ -83,9 +88,10 @@ export function MandarConstancia({
     setAbriendo(canal);
     window.clearTimeout(espera.current);
     espera.current = window.setTimeout(() => setAbriendo(null), 2000);
-    anotarEnvioConstancia(viajeId, envio.constanciaId, canal, conDestinatario)
+    anotarEnvioConstancia(viajeId, envio.constanciaId, canal, conDestinatario, envio.token)
       .then((r) => {
-        if (r.error) setError(abrio ? `Se abrió, pero no se pudo anotar que la mandaste: ${r.error}` : `No se pudo anotar que la mandaste: ${r.error}`);
+        if (r.error?.startsWith("Ese link ya no sirve")) setError(r.error);
+        else if (r.error) setError(abrio ? `Se abrió, pero no se pudo anotar que la mandaste: ${r.error}` : `No se pudo anotar que la mandaste: ${r.error}`);
         else {
           setLocales((l) => [{ canal, enviado_en: new Date().toISOString(), nombre: remitente }, ...l]);
           setCopia("no");
@@ -273,9 +279,13 @@ function FormularioContacto({
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    const v = validarContacto({ whatsapp, email });
+    const v = cambiosContacto({ whatsapp, email, whatsappAntes: cliente.whatsapp, emailAntes: cliente.email });
     if ("error" in v) {
       setError(v.error);
+      return;
+    }
+    if (v.cambios.whatsapp === undefined && v.cambios.email === undefined) {
+      alGuardar({ whatsapp: v.whatsapp, email: v.email });
       return;
     }
     setGuardando(true);
@@ -325,7 +335,7 @@ function FormularioContacto({
           className={estiloCampo}
         />
       </label>
-      <p className="text-sm break-words text-tinta-3">Se guarda en la ficha de {cliente.nombre}.</p>
+      <p className="text-sm break-words text-tinta-3">Se guarda en la ficha de {cliente.nombre}. Si dejás un campo vacío, se borra de la ficha.</p>
       <ErrorFormulario error={error} />
       <Boton type="submit" ancho enviando={guardando} textoEnviando="Guardando…">
         Guardar

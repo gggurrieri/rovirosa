@@ -39,7 +39,7 @@ mandar() {
 begin;
 select set_config('request.jwt.claim.sub', '$1', true);
 set local role authenticated;
-select 'R=' || (r ->> 'anotado') || ' ' || (r ->> 'token') from public.registrar_envio_constancia('eeeeeeee-0000-4000-8000-000000000001', '$2', true) r;
+select 'R=' || (r ->> 'anotado') || ' ' || (r ->> 'token') from public.registrar_envio_constancia('eeeeeeee-0000-4000-8000-000000000001', '$2', true, '$TOKEN') r;
 select pg_sleep($3);
 commit;
 SQL

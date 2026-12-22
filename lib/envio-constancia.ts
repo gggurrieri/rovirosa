@@ -2,18 +2,20 @@
 // app de mail del usuario con el mensaje armado, y la persona lo manda. Funciones puras (sirven en
 // el navegador y en el servidor); el texto del mail está en lib/constancias.ts (mailCliente).
 
-import { ZONA_HORARIA } from "./formato";
+import { sumarDias, ZONA_HORARIA } from "./formato";
 import { linkWhatsAppA, normalizarWhatsApp } from "./recordatorio";
 
 export type CanalEnvio = "whatsapp" | "mail";
 export type EnvioConstancia = { canal: CanalEnvio; enviado_en: string; nombre: string | null };
 
 /**
- * La misma regla que el CHECK clientes_email_formato de la base (20270120000000): solo letras,
- * números y . _ + ' - antes de la @, y un dominio con punto. Nada de ? & , ; espacios o saltos que
+ * La misma regla que el CHECK clientes_email_formato de la base (20270120000000) y que la ficha del
+ * cliente: antes de la @, letras, números y _ + ' - separados por puntos sueltos (sin punto al
+ * principio, al final ni dos seguidos); después, etiquetas que no empiezan ni terminan en guion,
+ * con al menos un punto y terminación de 2 letras o más. Nada de ? & , ; : < > " ni espacios, que
  * agregarían destinatarios o parámetros a un mailto: (Ley 25.326: no mandarle datos a un tercero).
  */
-const EMAIL = /^[A-Za-z0-9._+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+const EMAIL = /^[A-Za-z0-9_+'-]+(\.[A-Za-z0-9_+'-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 export const emailValido = (email: string | null | undefined): email is string => typeof email === "string" && email.length <= 254 && EMAIL.test(email);
 
 const codificar = (t: string) => encodeURIComponent(t.replace(/\r?\n/g, "\r\n"));
@@ -39,15 +41,48 @@ export function linkWhatsAppCliente(whatsapp: string | null | undefined, texto: 
   return { href: `https://wa.me/?text=${encodeURIComponent(texto)}`, conDestinatario: false, estado: cargado ? "invalido" : "sin_numero" };
 }
 
-/** «Cargar WhatsApp o mail» desde la constancia: lo que se guarda (normalizado) o el error para mostrar. */
-export function validarContacto(d: { whatsapp: string; email: string }): { whatsapp: string | null; email: string | null } | { error: string } {
+export const MAIL_VIEJO_INVALIDO = "El mail cargado no es válido: corregilo o borralo.";
+
+/**
+ * «Cargar WhatsApp o mail» desde la constancia: qué cambió (comparando con lo que estaba cargado,
+ * tal cual) y cómo queda. En `cambios`, "" = borrar ese dato; lo que no se tocó no va (no se pisa
+ * si otro lo cambió mientras tanto). Un mail viejo mal cargado que no se tocó frena el guardado (la
+ * base no deja grabar la fila así): hay que corregirlo o borrarlo.
+ */
+export function cambiosContacto(d: { whatsapp: string; email: string; whatsappAntes: string | null; emailAntes: string | null }):
+  | { cambios: { whatsapp?: string; email?: string }; whatsapp: string | null; email: string | null }
+  | { error: string } {
   const w = d.whatsapp.trim();
-  const e = d.email.trim().toLowerCase();
-  if (!w && !e) return { error: "Cargá un WhatsApp o un mail." };
-  const numero = w ? normalizarWhatsApp(w) : null;
-  if (w && !numero) return { error: "Revisá el WhatsApp: con característica, por ejemplo 11 5555 1234." };
-  if (e && !emailValido(e)) return { error: "Revisá el mail: tiene que ser como nombre@empresa.com." };
-  return { whatsapp: numero, email: e || null };
+  const e = d.email.trim();
+  const cambiaW = w !== (d.whatsappAntes ?? "").trim();
+  const cambiaE = e !== (d.emailAntes ?? "").trim();
+  const finalW = cambiaW ? w : (d.whatsappAntes ?? "").trim();
+  const finalE = cambiaE ? e : (d.emailAntes ?? "").trim();
+  if (!finalW && !finalE) return { error: "Cargá un WhatsApp o un mail." };
+  const numero = cambiaW && w ? normalizarWhatsApp(w) : null;
+  if (cambiaW && w && !numero) return { error: "Revisá el WhatsApp: con característica, por ejemplo 11 5555 1234." };
+  const mail = e.toLowerCase();
+  if (cambiaE && e && !emailValido(mail)) return { error: "Revisá el mail: tiene que ser como nombre@empresa.com." };
+  if (!cambiaE && finalE && !emailValido(finalE)) return { error: MAIL_VIEJO_INVALIDO };
+  const cambios: { whatsapp?: string; email?: string } = {};
+  if (cambiaW) cambios.whatsapp = numero ?? "";
+  if (cambiaE) cambios.email = e ? mail : "";
+  return {
+    cambios,
+    whatsapp: cambiaW ? numero : d.whatsappAntes,
+    email: cambiaE ? (e ? mail : null) : d.emailAntes,
+  };
+}
+
+/**
+ * Hasta cuándo anda el link si se manda hoy: la misma cuenta que registrar_envio_constancia (90
+ * días desde hoy, no más de 180 desde la entrega, nunca menos que lo que ya tenía). Con fechas
+ * "AAAA-MM-DD" en hora argentina. Si la página quedó abierta de un día para otro, da un día de
+ * menos, nunca de más: el mail no promete algo que no se cumple.
+ */
+export function venceAlMandar(vence: string, fecha: string, hoy: string): string {
+  const tope = [sumarDias(hoy, 90), sumarDias(fecha, 180)].sort()[0];
+  return [vence, tope].sort()[1];
 }
 
 /** El último envío de cada canal, el más nuevo primero (un renglón por canal en el detalle). */

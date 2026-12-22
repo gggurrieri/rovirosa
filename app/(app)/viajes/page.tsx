@@ -7,6 +7,8 @@ import Link from "next/link";
 import { Boton, EstadoVacio, estiloCampo } from "@/components/ui";
 import { ChipEstado } from "@/components/ChipEstado";
 import { Montos } from "@/components/Montos";
+import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
+import { misFunciones } from "@/lib/datos-funciones";
 import { buscarViajes, opcionesFiltros } from "@/lib/datos-grilla";
 import { codigoViaje, formatearFecha, formatearPlata } from "@/lib/formato";
 import { type FilaGrilla, type FiltrosViajes as Filtros, filtrosAURL, filtrosDesdeURL, NOMBRE_COBRO, type Orden } from "@/lib/grilla";
@@ -31,7 +33,10 @@ const COLOR_COBRO: Record<FilaGrilla["cobro"], string> = {
 
 export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
   await exigirApp();
-  const filtros = filtrosDesdeURL(await searchParams);
+  const leidos = filtrosDesdeURL(await searchParams);
+  // «Constancia sin mandar» solo para quien ve la operación con la entrega con firma prendida; si no, se ignora.
+  const [{ perfil }, funciones] = leidos.falta === "constancia" ? await Promise.all([obtenerSesion(), misFunciones()]) : [{ perfil: null }, null];
+  const filtros = leidos.falta === "constancia" && !(puedeVerOperacion(perfil) && funciones?.has("constancia")) ? { ...leidos, falta: null } : leidos;
   const [resultado, opciones, soporte] = await Promise.all([buscarViajes(filtros, POR_PAGINA), opcionesFiltros(), soyAdminPlataforma()]);
   const { total, totales, filas } = resultado;
   const qs = filtrosAURL(filtros);

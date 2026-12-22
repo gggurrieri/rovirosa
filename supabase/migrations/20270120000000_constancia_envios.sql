@@ -7,9 +7,11 @@
 --      se multiplican copias de datos personales que nunca se borran. Se escribe solo con
 --      registrar_envio_constancia(); nada se borra; queda en la auditoría.
 --   2. registrar_envio_constancia(): solo con el link de la constancia vigente (los botones
---      aparecen solo así). NO renueva un link anulado o vencido (eso sigue siendo «Link nuevo»,
---      renovar_link_constancia): devuelve 22023 y no anota. Con el link vigente deja el MISMO
---      token (no rompe links ya mandados) y estira token_vence a hoy + 90 días. La constancia se
+--      aparecen solo así) y que sea el MISMO que se abrió (p_token): si se generó otro mientras
+--      tanto, 22023 «Ese link ya no sirve». NO renueva un link anulado o vencido (eso sigue siendo
+--      «Link nuevo», renovar_link_constancia): devuelve 22023 y no anota. Con el link vigente deja
+--      el mismo token (no rompe links ya mandados) y estira token_vence a hoy + 90 días, nunca más
+--      allá de la fecha de la constancia + 180 días (y nunca lo acorta). La constancia se
 --      bloquea (for update) mientras se anota: dos toques a la vez no se pisan. Doble toque del
 --      mismo usuario y canal en 60 s: una sola fila. Tope: 30 envíos por constancia por día.
 --   3. constancias_sin_mandar(): para el aviso de Inicio. Cuenta las no anuladas, con algún auto
@@ -17,11 +19,17 @@
 --      esta entrega (constancias_envio_desde(), fecha fija al aplicar la migración): si no, el
 --      primer día saldrían como «sin mandar» todas las de antes.
 --   4. guardar_contacto_cliente(): función angosta para «Cargar WhatsApp o mail» desde la
---      constancia. Toca solo whatsapp y email, y solo el campo que viene (no pisa nombre, notas
---      ni el otro dato que alguien cambió mientras tanto). Con los permisos del usuario (RLS).
+--      constancia. Toca solo whatsapp y email, y solo el campo que viene: null = no tocar,
+--      '' = vaciar (así se puede borrar un mail viejo mal cargado). No pisa nombre, notas ni el
+--      otro dato que alguien cambió mientras tanto. Con los permisos del usuario (RLS).
 --   5. clientes.email con CHECK de formato (not valid: no rompe datos viejos, frena los nuevos).
---      Un mail como «x@y.com?bcc=otro@z.com» armaría un mailto: que copia a un tercero.
--- Ninguna función de antes cambia. El link del chofer no ve ni puede llamar nada de esto.
+--      Un mail como «x@y.com?bcc=otro@z.com» armaría un mailto: que copia a un tercero. La misma
+--      regla está en la app (lib/envio-constancia.ts emailValido, también en la ficha): antes de la
+--      @, letras, números y _ + ' - separados por puntos sueltos; después, etiquetas que no
+--      empiezan ni terminan en guion, con al menos un punto y terminación de 2 letras o más.
+--   6. datos_notificacion (copiada completa de 20270106000000): el aviso ✅ Auto entregado suma
+--      «mandadas» = todas sus constancias ya tienen un envío (entonces no pide mandarlas).
+-- Ninguna otra función de antes cambia. El link del chofer no ve ni puede llamar nada de esto.
 -- Se puede volver a correr sin error.
 -- =============================================================================
 
@@ -90,7 +98,7 @@ $do$;
 -- -----------------------------------------------------------------------------
 -- 2. Anotar un envío
 -- -----------------------------------------------------------------------------
-create or replace function public.registrar_envio_constancia(p_id uuid, p_canal text, p_con_destinatario boolean)
+create or replace function public.registrar_envio_constancia(p_id uuid, p_canal text, p_con_destinatario boolean, p_token text)
 returns jsonb
 language plpgsql
 security definer
@@ -109,7 +117,7 @@ begin
     raise exception 'Elegí cómo mandarla: WhatsApp o mail' using errcode = '22023';
   end if;
   -- Bloquea la constancia: dos toques a la vez se anotan de a uno (doble toque y tope, sin carreras).
-  select co.id, co.empresa_id, co.numero, co.anulada_en, co.token, co.token_vence, co.token_anulado_en
+  select co.id, co.empresa_id, co.numero, co.fecha, co.anulada_en, co.token, co.token_vence, co.token_anulado_en
   into v_co
   from public.constancias co
   where co.id = p_id and co.empresa_id = public.mi_empresa()
@@ -119,6 +127,11 @@ begin
   end if;
   if v_co.anulada_en is not null then
     raise exception 'La constancia está anulada: no se puede mandar' using errcode = '22023';
+  end if;
+  -- Lo que se abrió en WhatsApp o el mail tiene que ser el link de ahora (si alguien generó uno
+  -- nuevo mientras tanto, el que se mandó ya no anda).
+  if p_token is distinct from v_co.token then
+    raise exception 'Ese link ya no sirve: recargá la página' using errcode = '22023';
   end if;
   if v_co.token_anulado_en is not null or v_co.token_vence < v_hoy then
     raise exception 'El link venció: generá uno nuevo' using errcode = '22023';
@@ -139,8 +152,10 @@ begin
     values (v_co.empresa_id, p_id, p_canal, coalesce(p_con_destinatario, false), auth.uid());
   end if;
 
-  -- El mismo link, que dure 90 días desde hoy (el trigger de constancias audita sin copiar el token).
-  v_vence := greatest(v_co.token_vence, v_hoy + 90);
+  -- El mismo link, que dure 90 días desde hoy, pero no más de 180 días desde la entrega (un link
+  -- con DNI y firma no queda vivo para siempre de tanto reenviarlo). Nunca se acorta. El trigger de
+  -- constancias audita sin copiar el token.
+  v_vence := greatest(v_co.token_vence, least(v_hoy + 90, v_co.fecha + 180));
   if v_vence <> v_co.token_vence then
     update public.constancias set token_vence = v_vence where id = p_id;
   end if;
@@ -203,24 +218,26 @@ security invoker
 set search_path = ''
 as $$
 declare
-  v_whatsapp text := nullif(trim(coalesce(p_whatsapp, '')), '');
-  v_email    text := lower(nullif(trim(coalesce(p_email, '')), ''));
+  -- null = no tocar; '' (o solo espacios) = vaciar
+  v_whatsapp text := trim(p_whatsapp);
+  v_email    text := lower(trim(p_email));
 begin
   if not public.puedo_editar() then
     raise exception 'No tenés permiso para editar clientes' using errcode = '42501';
   end if;
-  if v_whatsapp is null and v_email is null then
+  if p_whatsapp is null and p_email is null then
     raise exception 'Cargá un WhatsApp o un mail' using errcode = '22023';
   end if;
-  if v_whatsapp is not null and v_whatsapp !~ '^\+?[0-9]{8,19}$' then
+  if v_whatsapp <> '' and v_whatsapp !~ '^\+?[0-9]{8,19}$' then
     raise exception 'Revisá el WhatsApp: con característica, por ejemplo 11 5555 1234' using errcode = '22023';
   end if;
-  if v_email is not null and (length(v_email) > 254
-     or v_email !~ '^[A-Za-z0-9._+''-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$') then
+  if v_email <> '' and (length(v_email) > 254
+     or v_email !~ '^[A-Za-z0-9_+''-]+(\.[A-Za-z0-9_+''-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$') then
     raise exception 'Revisá el mail: tiene que ser como nombre@empresa.com' using errcode = '22023';
   end if;
   update public.clientes
-  set whatsapp = coalesce(v_whatsapp, whatsapp), email = coalesce(v_email, email)
+  set whatsapp = case when p_whatsapp is null then whatsapp else nullif(v_whatsapp, '') end,
+      email    = case when p_email is null then email else nullif(v_email, '') end
   where id = p_cliente_id;
   if not found then
     raise exception 'No se encontró el cliente' using errcode = 'P0002';
@@ -236,20 +253,61 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'clientes_email_formato' and conrelid = 'public.clientes'::regclass) then
     alter table public.clientes add constraint clientes_email_formato
       check (email is null or (length(email) <= 254
-             and email ~ '^[A-Za-z0-9._+''-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$')) not valid;
+             and email ~ '^[A-Za-z0-9_+''-]+(\.[A-Za-z0-9_+''-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$')) not valid;
   end if;
 end;
 $$;
 
 -- -----------------------------------------------------------------------------
--- 6. Permisos
+-- 6. Aviso ✅ Auto entregado: si ya se mandaron todas sus constancias, no pide mandarlas
+--    (copiada completa de 20270106000000; suma «mandadas»)
+-- -----------------------------------------------------------------------------
+create or replace function public.datos_notificacion(p_tipo text, p_empresa uuid, p_refs uuid[], p_datos jsonb, p_ocultar boolean)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case p_tipo
+    when 'pago_recibido' then jsonb_build_object('pagos', coalesce((
+      select jsonb_agg(case when p_ocultar then jsonb_build_object('cliente', c.nombre)
+                            else jsonb_build_object('cliente', c.nombre, 'monto', p.monto_centavos, 'moneda', p.moneda) end
+                       order by p.creado_en)
+      from public.pagos p
+      join public.clientes c on c.id = p.cliente_id and c.empresa_id = p.empresa_id
+      where p.id = any (p_refs) and p.empresa_id = p_empresa and p.anulado_en is null), '[]'::jsonb))
+    when 'auto_entregado' then jsonb_build_object('entregas', coalesce((
+      select jsonb_agg(jsonb_build_object('viaje', x.numero, 'autos', x.autos) order by x.numero)
+      from (select v.numero,
+                   jsonb_agg(jsonb_build_object('dominio', ve.dominio, 'marca', ve.marca, 'modelo', ve.modelo)
+                             order by ve.dominio nulls last, ve.marca) as autos
+            from public.constancias k
+            join public.viajes v on v.id = k.viaje_id and v.empresa_id = k.empresa_id
+            join public.constancia_items ci on ci.constancia_id = k.id and not ci.anulado and ci.empresa_id = k.empresa_id
+            join public.items_viaje it on it.id = ci.item_id and it.empresa_id = k.empresa_id
+            left join public.vehiculos ve on ve.id = it.vehiculo_id and ve.empresa_id = k.empresa_id
+            where k.id = any (p_refs) and k.empresa_id = p_empresa and k.anulada_en is null
+            group by v.numero) x), '[]'::jsonb),
+      -- Todas las constancias vigentes del aviso ya se le mandaron al cliente
+      'mandadas', not exists (
+        select 1 from public.constancias k
+        where k.id = any (p_refs) and k.empresa_id = p_empresa and k.anulada_en is null
+          and not exists (select 1 from public.constancia_envios e where e.constancia_id = k.id and e.empresa_id = k.empresa_id)))
+    else case when p_ocultar then p_datos - 'montos' else p_datos end
+  end
+$$;
+revoke execute on function public.datos_notificacion(text, uuid, uuid[], jsonb, boolean) from public, anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 7. Permisos
 -- -----------------------------------------------------------------------------
 revoke execute on function public.blindar_constancia_envio() from public, anon, authenticated;
 revoke execute on function public.constancias_envio_desde() from public, anon;
-revoke execute on function public.registrar_envio_constancia(uuid, text, boolean) from public, anon;
+revoke execute on function public.registrar_envio_constancia(uuid, text, boolean, text) from public, anon;
 revoke execute on function public.constancias_sin_mandar(int, int) from public, anon;
 revoke execute on function public.guardar_contacto_cliente(uuid, text, text) from public, anon;
 grant  execute on function public.constancias_envio_desde() to authenticated;
-grant  execute on function public.registrar_envio_constancia(uuid, text, boolean) to authenticated;
+grant  execute on function public.registrar_envio_constancia(uuid, text, boolean, text) to authenticated;
 grant  execute on function public.constancias_sin_mandar(int, int) to authenticated;
 grant  execute on function public.guardar_contacto_cliente(uuid, text, text) to authenticated;
