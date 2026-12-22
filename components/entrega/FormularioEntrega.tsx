@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BotonPDF } from "./BotonPDF";
+import { type DatosEnvio, MandarConstancia } from "./MandarConstancia";
 import { type AutoAEntregar, agruparPorCliente, validarEntrega } from "@/lib/constancias";
 import { faltantes, textoFaltan } from "@/lib/fotos";
 import { bloqueoSinIdentificar, estaIdentificado, limpiarIdentificaciones, normalizarIdentificacion } from "@/lib/identificacion-auto";
@@ -25,7 +26,16 @@ export type DatosEntrega = {
   identificaciones?: Record<string, IdentificacionEscrita>;
 };
 export type ResultadoEntrega =
-  | { ok: true; numero: number; token: string; viajeEntregado: boolean; /** Repetido o ya cargado por la oficina (no bloquea). */ avisos?: string[] }
+  | {
+      ok: true;
+      numero: number;
+      token: string;
+      viajeEntregado: boolean;
+      /** Repetido o ya cargado por la oficina (no bloquea). */
+      avisos?: string[];
+      /** Solo desde la app (nunca el link del chofer): para mandársela al cliente desde el ✅. */
+      envio?: DatosEnvio;
+    }
   | { ok: false; error: string };
 
 /**
@@ -37,13 +47,16 @@ export function FormularioEntrega({
   empresa,
   registrar,
   viajeId,
+  remitente = null,
   fotos,
 }: {
   autos: AutoAEntregar[];
   empresa: string;
   registrar: (d: DatosEntrega) => Promise<ResultadoEntrega>;
-  /** Desde la app: la constancia se ve en su pantalla, con "Volver al viaje". */
+  /** Desde la app: la constancia se ve en su pantalla, con "Volver al viaje", y se manda al cliente. */
   viajeId?: string;
+  /** Desde la app: nombre de quien entrega (firma del mail al cliente). */
+  remitente?: string | null;
   /** Link del chofer: fotos de la entrega (y si son obligatorias) y ubicación al confirmar. */
   fotos?: { obligatorias: boolean };
 }) {
@@ -52,7 +65,7 @@ export function FormularioEntrega({
     const conPendientes = agruparPorCliente(autos).filter((g) => g.autos.some((a) => !a.entregado));
     return conPendientes.length === 1 ? conPendientes[0].cliente_id : null;
   });
-  const [hechas, setHechas] = useState<{ numero: number; token: string; cliente: string; autos: number; avisos: string[] }[]>([]);
+  const [hechas, setHechas] = useState<{ numero: number; token: string; cliente: string; autos: string[]; avisos: string[]; envio?: DatosEnvio }[]>([]);
   const [entregados, setEntregados] = useState<Set<string>>(new Set());
   const grupos = agruparPorCliente(autos.map((a) => (entregados.has(a.item_id) ? { ...a, entregado: true } : a)));
   const pendientes = grupos.filter((g) => g.autos.some((a) => !a.entregado));
@@ -60,17 +73,25 @@ export function FormularioEntrega({
   return (
     <div className="flex flex-col gap-4">
       {hechas.map((h) => (
-        <div key={h.token} role="status" className="rounded-2xl bg-exito-suave p-4 text-base text-exito-fuerte">
-          <p className="font-semibold">
-            ✅ Entregado{h.autos > 1 ? `s ${h.autos} autos` : ""} a {h.cliente}. Constancia N° {h.numero}.
-          </p>
-          {h.avisos.map((a) => (
-            <p key={a} className="mt-1 text-base text-tinta-2">
-              {a}
+        <div key={h.token} role="status" className="flex flex-col gap-2 rounded-tarjeta bg-exito-suave p-4 text-exito-tinta">
+          <div>
+            <p className="text-lg font-semibold break-words">
+              <span aria-hidden="true">✅</span> Entregado{h.autos.length > 1 ? `s ${h.autos.length} autos` : ""} a {h.cliente}. Constancia N° {h.numero}.
             </p>
-          ))}
+            {h.avisos.map((a) => (
+              <p key={a} className="mt-1 text-base text-tinta-2">
+                {a}
+              </p>
+            ))}
+          </div>
+          {viajeId && h.envio && (
+            <>
+              <p className="text-base font-medium">Mandásela al cliente:</p>
+              <MandarConstancia viajeId={viajeId} numero={h.numero} envio={h.envio} autos={h.autos} empresa={empresa} remitente={remitente} tamano="accion" />
+            </>
+          )}
           {viajeId ? (
-            <Link href={`/viajes/${viajeId}/constancias/${h.numero}`} className="mt-1 inline-flex min-h-11 items-center font-medium underline">
+            <Link href={`/viajes/${viajeId}/constancias/${h.numero}`} className="inline-flex min-h-11 items-center self-start font-medium underline">
               Ver la constancia
             </Link>
           ) : (
@@ -94,7 +115,8 @@ export function FormularioEntrega({
           registrar={registrar}
           fotos={fotos}
           alTerminar={(r, items) => {
-            setHechas((h) => [...h, { numero: r.numero, token: r.token, cliente: g.cliente, autos: items.length, avisos: r.avisos ?? [] }]);
+            const nombres = items.map((id) => g.autos.find((a) => a.item_id === id)?.vehiculo ?? "auto");
+            setHechas((h) => [...h, { numero: r.numero, token: r.token, cliente: g.cliente, autos: nombres, avisos: r.avisos ?? [], envio: r.envio }]);
             setEntregados((e) => new Set([...e, ...items]));
             setAbierto(null);
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -122,7 +144,7 @@ function Grupo({
   cerrar: () => void;
   registrar: (d: DatosEntrega) => Promise<ResultadoEntrega>;
   fotos?: { obligatorias: boolean };
-  alTerminar: (r: { numero: number; token: string; avisos?: string[] }, items: string[]) => void;
+  alTerminar: (r: { numero: number; token: string; avisos?: string[]; envio?: DatosEnvio }, items: string[]) => void;
 }) {
   const disponibles = grupo.autos.filter((a) => !a.entregado);
   const [elegidos, setElegidos] = useState<Set<string>>(new Set(disponibles.map((a) => a.item_id)));

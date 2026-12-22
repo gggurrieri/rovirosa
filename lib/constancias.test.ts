@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { agruparPorCliente, firmaValida, formatearDNI, fotosParaPDF, generarPDF, limpiarDNI, mensajeChofer, mensajeCliente, textoPDF, textoSalida, validarEntrega } from "./constancias";
+import { agruparPorCliente, firmaValida, formatearDNI, fotosParaPDF, generarPDF, limpiarDNI, mailCliente, mensajeChofer, mensajeCliente, textoPDF, textoSalida, validarEntrega } from "./constancias";
 
 // PNG de 1 × 1 válido, repetido en base64 solo para superar el largo mínimo no sirve: se usa uno real.
 const PNG_1x1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -66,6 +66,47 @@ describe("mensajes", () => {
       "Hola Concesionaria Norte, te escribo de Rovirosa. Te comparto la constancia de entrega de tu Audi R8, con la firma de quien lo recibió:\nL",
     );
     expect(mensajeCliente({ cliente: "Ana", empresa: "R", autos: ["A", "B"], link: "L" })).toContain("de tus 2 autos");
+  });
+});
+
+describe("mailCliente", () => {
+  const base = { numero: 41, cliente: "Juan Pérez", empresa: "Rovirosa (demo)", autos: ["Audi R8 2024"], link: "https://trakroad.com.ar/constancia/abc", vence: "2027-03-22", remitente: "Rodrigo" };
+
+  it("un auto: asunto con número y empresa, y el cuerpo completo", () => {
+    const m = mailCliente(base);
+    expect(m.asunto).toBe("Constancia de entrega N° 41 · Rovirosa (demo)");
+    expect(m.cuerpo).toBe(
+      [
+        "Hola Juan Pérez,",
+        "",
+        "Te escribo de Rovirosa (demo). Te comparto la constancia de entrega de tu Audi R8 2024, con la firma de quien lo recibió:",
+        "",
+        "https://trakroad.com.ar/constancia/abc",
+        "",
+        "Podés verla o descargarla en PDF hasta el 22/03/2027.",
+        "Cualquier consulta, respondé este mail.",
+        "",
+        "Saludos,",
+        "Rodrigo",
+        "Rovirosa (demo)",
+      ].join("\n"),
+    );
+  });
+
+  it("varios autos: no los lista, dice cuántos", () => {
+    const m = mailCliente({ ...base, autos: ["A", "B", "C"] });
+    expect(m.cuerpo).toContain("la constancia de entrega de tus 3 autos, con la firma");
+    expect(m.cuerpo).not.toContain("A, B");
+  });
+
+  it("el saludo va sin la aclaración del nombre (como en WhatsApp)", () => {
+    expect(mailCliente({ ...base, cliente: "Concesionaria Norte (ficticia)" }).cuerpo.split("\n")[0]).toBe("Hola Concesionaria Norte,");
+  });
+
+  it("sin remitente se omite ese renglón", () => {
+    const m = mailCliente({ ...base, remitente: null });
+    expect(m.cuerpo.endsWith("Saludos,\nRovirosa (demo)")).toBe(true);
+    expect(mailCliente({ ...base, remitente: "   " }).cuerpo.endsWith("Saludos,\nRovirosa (demo)")).toBe(true);
   });
 });
 

@@ -161,6 +161,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
         viajeId={viaje.id}
         estado={viaje.estado}
         empresa={perfil?.empresa ?? ""}
+        remitente={perfil?.nombre ?? null}
         hayPendientes={viaje.autos.some((a) => a.estado_cobro !== "cancelado" && !a.fecha_entrega)}
         vehiculos={new Map(viaje.autos.map((a) => [a.item_id, a.vehiculo ?? "auto"]))}
       />

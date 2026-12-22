@@ -93,6 +93,8 @@ export default async function VerConstancia({ params }: PageProps<"/viajes/[id]/
           <BotonPDF token={fila.token} numero={d.numero} ancho tamano="accion">
             📄 Compartir o guardar el PDF
           </BotonPDF>
+          {/* Compartir el PDF no se anota: el aviso de «sin mandar» sigue hasta que se use «Mandar» */}
+          <p className="text-sm text-tinta-3">Compartir el PDF no la marca como mandada: para eso usá «Mandar por WhatsApp» o «Mandar por mail» en el viaje.</p>
         </>
       )}
     </div>

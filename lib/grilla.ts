@@ -10,6 +10,8 @@ export const ESTADOS_VIAJE = Object.keys(NOMBRE_ESTADO) as EstadoViaje[];
 export const ORDENES = ["numero", "fecha_salida", "ruta", "unidad", "autos", "estado", "facturado", "saldo"] as const;
 export type Orden = (typeof ORDENES)[number];
 export type Cobro = "con_saldo" | "vencidos" | "pagados";
+export type Falta = "identificacion" | "constancia";
+const FALTAS: Falta[] = ["identificacion", "constancia"];
 const COBROS: Cobro[] = ["con_saldo", "vencidos", "pagados"];
 
 export type FiltrosViajes = {
@@ -23,8 +25,11 @@ export type FiltrosViajes = {
   orden: Orden;
   dir: "asc" | "desc";
   pagina: number;
-  /** «Falta patente o chasis»: solo los viajes con autos por entregar sin identificar. */
-  falta: "identificacion" | null;
+  /**
+   * «Falta patente o chasis»: solo los viajes con autos por entregar sin identificar.
+   * «Constancia sin mandar» (aviso de Inicio): solo los viajes con constancias que el cliente no tiene.
+   */
+  falta: Falta | null;
   /** Si "desde" venía después de "hasta" y se dieron vuelta (para avisarlo). */
   fechasInvertidas: boolean;
 };
@@ -81,7 +86,7 @@ export function filtrosDesdeURL(params: Parametros): FiltrosViajes {
     orden: (ORDENES as readonly string[]).includes(orden) ? (orden as Orden) : FILTROS_VACIOS.orden,
     dir: uno(params, "dir") === "asc" ? "asc" : "desc",
     pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : 1,
-    falta: uno(params, "falta") === "identificacion" ? "identificacion" : null,
+    falta: (FALTAS as string[]).includes(uno(params, "falta")) ? (uno(params, "falta") as Falta) : null,
     fechasInvertidas,
   };
 }
@@ -108,13 +113,14 @@ export function filtrosAURL(f: FiltrosViajes, cambios: Partial<FiltrosViajes> = 
 export const MAXIMO_SIN_IDENTIFICAR = 5000;
 
 /**
- * Lo que recibe buscar_viajes() en la base. Con «Falta patente o chasis» se piden todos los viajes
- * (sin paginar y, si no se eligió estado, solo los que todavía no terminaron) y después se filtran.
+ * Lo que recibe buscar_viajes() en la base. Con «Falta patente o chasis» o «Constancia sin mandar»
+ * se piden todos los viajes (sin paginar) y después se filtran. Para la patente, si no se eligió
+ * estado, solo los que todavía no terminaron; las constancias son de viajes ya entregados o cerrados.
  */
 export function aParametrosBusqueda(f: FiltrosViajes, porPagina: number) {
   const todos = f.falta !== null;
   return {
-    estados: todos && f.estados.length === 0 ? ([...ESTADOS_PENDIENTES] as EstadoViaje[]) : f.estados,
+    estados: f.falta === "identificacion" && f.estados.length === 0 ? ([...ESTADOS_PENDIENTES] as EstadoViaje[]) : f.estados,
     cobro: f.cobro,
     desde: f.desde,
     hasta: f.hasta,
@@ -168,6 +174,11 @@ export function filtrarSinIdentificar(
   porPagina: number,
 ): { total: number; totales: Totales; filas: FilaGrilla[] } {
   const con = filas.filter((f) => (sinIdentificar.get(f.id) ?? 0) > 0).map((f) => ({ ...f, sin_identificar: sinIdentificar.get(f.id) ?? 0 }));
+  return paginarConTotales(con, pagina, porPagina);
+}
+
+/** Total, totales (centavos) y la página pedida de unas filas ya filtradas. */
+function paginarConTotales(con: FilaGrilla[], pagina: number, porPagina: number): { total: number; totales: Totales; filas: FilaGrilla[] } {
   const totales = con.reduce(
     (t, f) => ({
       facturado_ars: t.facturado_ars + f.facturado_ars,
@@ -178,6 +189,19 @@ export function filtrarSinIdentificar(
     { facturado_ars: 0, saldo_ars: 0, facturado_usd: 0, saldo_usd: 0 },
   );
   return { total: con.length, totales, filas: con.slice((pagina - 1) * porPagina, pagina * porPagina) };
+}
+
+/**
+ * «Constancia sin mandar»: de todos los viajes que trajo la base, los que tienen constancias que el
+ * cliente todavía no tiene (conConstancias: viaje_id → cuántas). Recalcula total y totales y pagina.
+ */
+export function filtrarConstanciasSinMandar(
+  filas: FilaGrilla[],
+  conConstancias: Map<string, number>,
+  pagina: number,
+  porPagina: number,
+): { total: number; totales: Totales; filas: FilaGrilla[] } {
+  return paginarConTotales(filas.filter((f) => (conConstancias.get(f.id) ?? 0) > 0), pagina, porPagina);
 }
 
 export const NOMBRE_COBRO: Record<CobroViaje, string> = {

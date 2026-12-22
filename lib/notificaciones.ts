@@ -115,24 +115,47 @@ export function textoPagos(datos: unknown): { titulo: string; cuerpo: string } {
 const auto = z.object({ dominio: z.string().nullish(), marca: z.string().nullish(), modelo: z.string().nullish() });
 const datosEntregas = z.object({
   entregas: z.array(z.object({ viaje: z.number().int(), autos: z.array(auto).min(1) })).min(1),
+  /** Todas sus constancias ya se le mandaron al cliente (datos_notificacion, 20270120000000). */
+  mandadas: z.boolean().optional(),
 });
 const nombreAuto = (a: z.infer<typeof auto>) => [a.marca, a.modelo].filter(Boolean).join(" ").trim();
 const etiquetaAuto = (a: z.infer<typeof auto>) => corto(a.dominio?.trim() || nombreAuto(a) || "Auto", 30);
 
-/** «✅ Viaje V-0012: auto entregado» / «AB123CD · Ford Focus». Varios autos o viajes: uno solo con la lista. */
+/** Lo primero que se lee del aviso: la constancia firmada todavía no le llegó al cliente (entrega 2). */
+export const MANDAR_CONSTANCIA = "Mandale la constancia al cliente";
+
+/**
+ * «✅ Viaje V-0012: auto entregado» / «Mandale la constancia al cliente · AB123CD · Ford Focus».
+ * Varios autos o viajes: uno solo con la lista. Si ya se mandaron todas las constancias, no lo pide.
+ */
 export function textoEntregas(datos: unknown): { titulo: string; cuerpo: string } {
-  const { entregas } = datosEntregas.parse(datos);
+  const { entregas, mandadas } = datosEntregas.parse(datos);
   const autos = entregas.flatMap((e) => e.autos);
+  const pedir = (t: string, pedido = MANDAR_CONSTANCIA) => (mandadas ? t : `${pedido} · ${t}`);
   if (entregas.length === 1) {
     const { viaje } = entregas[0];
     if (autos.length === 1) {
       const a = autos[0];
-      const cuerpo = a.dominio?.trim() && nombreAuto(a) ? `${corto(a.dominio.trim(), 30)} · ${corto(nombreAuto(a), 30)}` : etiquetaAuto(a);
-      return { titulo: `✅ Viaje ${codigoViaje(viaje)}: auto entregado`, cuerpo };
+      const auto = a.dominio?.trim() && nombreAuto(a) ? `${corto(a.dominio.trim(), 30)} · ${corto(nombreAuto(a), 30)}` : etiquetaAuto(a);
+      return { titulo: `✅ Viaje ${codigoViaje(viaje)}: auto entregado`, cuerpo: pedir(auto) };
     }
-    return { titulo: `✅ Viaje ${codigoViaje(viaje)}: ${autos.length} autos entregados`, cuerpo: lista(autos.map(etiquetaAuto)) };
+    return { titulo: `✅ Viaje ${codigoViaje(viaje)}: ${autos.length} autos entregados`, cuerpo: pedir(lista(autos.map(etiquetaAuto))) };
   }
-  return { titulo: `✅ ${plural(autos.length, "auto entregado", "autos entregados")}`, cuerpo: `Viajes ${lista(entregas.map((e) => codigoViaje(e.viaje)))}` };
+  return {
+    titulo: `✅ ${plural(autos.length, "auto entregado", "autos entregados")}`,
+    cuerpo: pedir(`Viajes ${lista(entregas.map((e) => codigoViaje(e.viaje)))}`, "Mandales las constancias a los clientes"),
+  };
+}
+
+/**
+ * A dónde lleva el aviso de entrega: un solo viaje («/viajes/{id}») → sus constancias; varios
+ * («/viajes») → Viajes filtrado por constancias sin mandar (si ya se mandaron, la lista de siempre).
+ */
+export function urlEntregas(url: string, datos?: unknown): string {
+  const mandadas = typeof datos === "object" && datos !== null && (datos as { mandadas?: unknown }).mandadas === true;
+  if (/^\/viajes\/[0-9a-f-]{36}$/i.test(url)) return `${url}#constancias`;
+  if (url === "/viajes" && !mandadas) return "/viajes?falta=constancia";
+  return url;
 }
 
 /** Un viaje para mañana que apareció después del aviso de las 19. */
@@ -189,7 +212,7 @@ export function contenidoPush(n: { id?: string; tipo: string; datos: unknown; ur
     if (n.tipo === "resumen_cobros") return { ...textoResumenCobros(n.datos), url: n.url, tag: "resumen_cobros" };
     if (n.tipo === "proximo_viaje") return { ...textoProximoViaje(n.datos), url: n.url, tag: "proximo_viaje" };
     if (n.tipo === "pago_recibido") return { ...textoPagos(n.datos), url: n.url, tag: propia("pago_recibido") };
-    if (n.tipo === "auto_entregado") return { ...textoEntregas(n.datos), url: n.url, tag: propia("auto_entregado") };
+    if (n.tipo === "auto_entregado") return { ...textoEntregas(n.datos), url: urlEntregas(n.url, n.datos), tag: propia("auto_entregado") };
     if (n.tipo === "viaje_agregado") return { ...textoViajeAgregado(n.datos), url: n.url, tag: propia("viaje_agregado") };
     if (n.tipo === "mantenimiento") return { ...textoMantenimiento(n.datos), url: n.url, tag: "mantenimiento" };
     if (n.tipo === "prueba") return { titulo: "TrakRoad", cuerpo: "✅ Las notificaciones andan en este dispositivo", url: n.url, tag: propia("prueba") };

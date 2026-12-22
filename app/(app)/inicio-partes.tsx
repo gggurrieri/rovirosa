@@ -5,6 +5,7 @@ import { Montos } from "@/components/Montos";
 import { type Alerta, formatearDesvio } from "@/lib/combustible";
 import type { obtenerResultados } from "@/lib/datos-hoy";
 import { esMesFuturo, type Mes, mesAnterior, mesATexto, mesSiguiente, nombreMes } from "@/lib/hoy";
+import { destinoSinMandar, type SinMandar, textoSinMandar } from "@/lib/envio-constancia";
 import { textoSinIdentificar } from "@/lib/identificacion-auto";
 import { type Aviso as AvisoMantenimiento, cuandoToca } from "@/lib/mantenimiento";
 import type { Montos as TipoMontos } from "@/lib/tablero";
@@ -139,6 +140,21 @@ export function AvisoIdentificacion({ total }: { total: number }) {
         <p className="text-lg font-semibold">{textoSinIdentificar(total)}</p>
         <p className="text-base text-tinta-2">Sin eso no se puede entregar.</p>
         <p className="mt-1 text-base font-medium text-primario">Ver cuáles →</p>
+      </Link>
+    </section>
+  );
+}
+
+/** Constancias firmadas que el cliente todavía no tiene: una fila que lleva a mandarlas. */
+export function AvisoConstancias({ datos }: { datos: SinMandar }) {
+  if (datos.total === 0) return null;
+  return (
+    <section aria-label="Constancias sin mandar" className="order-5 flex flex-col gap-2 lg:order-none">
+      <TituloSeccion titulo="Constancias" tono="advertencia" />
+      <Link href={destinoSinMandar(datos)} className="block rounded-tarjeta bg-superficie p-4 shadow-tarjeta active:bg-fondo">
+        <p className="text-lg font-semibold">{textoSinMandar(datos.total)}</p>
+        <p className="text-base text-tinta-2">Las firmaron en la entrega y el cliente todavía no las tiene.</p>
+        <p className="mt-1 text-base font-medium text-primario">Mandar →</p>
       </Link>
     </section>
   );

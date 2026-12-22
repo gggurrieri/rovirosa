@@ -145,11 +145,18 @@ export function FiltrosViajes({
             </div>
           </fieldset>
           {/* Autos por entregar sin patente ni chasis (el aviso de Inicio trae acá) */}
-          <div className="flex lg:items-end lg:justify-end">
+          <div className="flex flex-wrap gap-2 lg:items-end lg:justify-end">
             <label className="flex min-h-toque cursor-pointer items-center rounded-full border border-borde-campo px-4 text-sm lg:min-h-10 lg:px-3 has-[:checked]:border-primario has-[:checked]:bg-primario-suave has-[:checked]:text-primario-fuerte has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario">
               <input type="checkbox" name="falta" value="identificacion" defaultChecked={filtros.falta === "identificacion"} className="sr-only" />
               ⚠️ Falta patente o chasis
             </label>
+            {/* Constancias sin mandar: solo se llega desde el aviso de Inicio; acá se ve y se puede sacar */}
+            {filtros.falta === "constancia" && (
+              <label className="flex min-h-toque cursor-pointer items-center rounded-full border border-borde-campo px-4 text-sm lg:min-h-10 lg:px-3 has-[:checked]:border-primario has-[:checked]:bg-primario-suave has-[:checked]:text-primario-fuerte has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario">
+                <input type="checkbox" name="falta" value="constancia" defaultChecked className="sr-only" />
+                📄 Constancia sin mandar
+              </label>
+            )}
           </div>
         </div>
         <div className={`flex items-center gap-4 ${activos === 0 ? "lg:-mt-3 lg:h-0 lg:overflow-hidden" : ""}`}>
