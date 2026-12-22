@@ -158,6 +158,7 @@ export function FormularioEdicion({
           clase={campo} onEscribir={setOrigen} onElegir={(t) => setOrigen(t)} />
         <CampoLugar nombre="destino" etiqueta="Destino" valor={destino} deshabilitado={!puede("destino")} propios={lugaresUsados} conServicio={conServicio}
           clase={campo} onEscribir={setDestino} onElegir={(t) => setDestino(t)} />
+        <p data-ayuda-lugar className="col-span-2 -mt-1 text-sm text-tinta-3">El cliente ve la ciudad en su link de seguimiento: no cargues direcciones acá.</p>
         <label className="flex flex-col gap-1">
           <span className="text-sm text-tinta-3">Salida</span>
           <input name="fecha_salida" type="date" value={fechaSalida} disabled={!puede("fecha_salida")} onChange={(e) => setFechaSalida(e.target.value)} className={campo} />

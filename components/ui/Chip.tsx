@@ -1,12 +1,12 @@
 export type TonoChip = "neutro" | "info" | "exito" | "advertencia" | "peligro" | "violeta";
 
 const TONOS: Record<TonoChip, string> = {
-  neutro: "bg-slate-200 text-tinta-2",
+  neutro: "bg-apagado text-tinta-2",
   info: "bg-primario-suave text-primario-fuerte",
   exito: "bg-exito-suave text-exito-fuerte",
   advertencia: "bg-advertencia-suave text-advertencia-fuerte",
   peligro: "bg-peligro-suave text-peligro-fuerte",
-  violeta: "bg-violet-100 text-violet-900",
+  violeta: "bg-violeta-suave text-violeta-tinta",
 };
 
 /** Etiqueta de estado (viaje, cobro, etapa). Solo informa: no se toca. */

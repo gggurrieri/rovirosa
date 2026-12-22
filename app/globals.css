@@ -37,6 +37,14 @@
   --color-advertencia-suave: #fffbeb;
   /* -tinta: texto largo sobre el fondo -suave del mismo estado (más oscuro que -fuerte) */
   --color-advertencia-tinta: #78350f;
+  /* Fondos de chip un poco más fuertes que -suave (etapas de cobranza: amber-100 y red-100) */
+  --color-advertencia-chip: #fef3c7;
+  --color-peligro-chip: #fee2e2;
+  /* Texto más oscuro sobre advertencia-suave (aviso de «Qué cambia» en Configuración → Empresa) */
+  --color-advertencia-profunda: #451a03;
+  /* Violeta: un estado más (chip), texto 9,7:1 sobre su fondo */
+  --color-violeta-suave: #ede9fe;
+  --color-violeta-tinta: #4c1d95;
   /* Neutros: tinta-3 es el gris más claro permitido para texto (7:1 sobre el fondo) */
   --color-tinta: #0f172a;
   --color-tinta-2: #334155;

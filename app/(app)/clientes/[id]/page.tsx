@@ -15,6 +15,10 @@ import { codigoViaje, formatearFecha, formatearPlata } from "@/lib/formato";
 import { mostrarWhatsApp } from "@/lib/cliente-nuevo";
 import { haceCuanto } from "@/lib/recordatorio";
 import { tieneMonto } from "@/lib/tablero";
+import { obtenerEstadoSeguimiento } from "@/lib/datos-seguimiento";
+import { LinkNuevoSeguimiento } from "@/components/seguimiento/LinkNuevoSeguimiento";
+import { MandarSeguimiento } from "@/components/seguimiento/MandarSeguimiento";
+import { claseBoton } from "@/components/ui";
 import { FormularioCliente } from "./FormularioCliente";
 
 export const metadata: Metadata = { title: "Cliente · TrakRoad" };
@@ -27,7 +31,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
   const { id } = await params;
   const { guardado, creado } = await searchParams;
   if (!ES_UUID.test(id)) notFound();
-  const [ficha, cobranza, funciones] = await Promise.all([obtenerFichaCliente(id), obtenerCobranzaCliente(id), misFunciones()]);
+  const [ficha, cobranza, funciones, seguimiento] = await Promise.all([obtenerFichaCliente(id), obtenerCobranzaCliente(id), misFunciones(), obtenerEstadoSeguimiento(id)]);
   if (!ficha) notFound();
   const { cliente: c, autos, pagos, recordatorios } = ficha;
   const vehiculos = [...new Set(autos.map((a) => a.vehiculo).filter(Boolean))];
@@ -90,7 +94,7 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
         {!(cobranza && cobranza.etapa_hecha > 0) && c.ultimoRecordatorio && (
           <p className="mt-3 text-sm text-tinta-3">Último recordatorio: {haceCuanto(c.ultimoRecordatorio)}</p>
         )}
-        <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:items-center">
+        <div className="mt-4 flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-start">
           {tieneMonto(c.saldo) && (
             <>
               {funciones.has("recordatorios") && (
@@ -98,17 +102,24 @@ export default async function FichaCliente({ params, searchParams }: PageProps<"
                   <BotonRecordar clienteId={c.id} grande />
                 </div>
               )}
-              <Link href={`/cobros/nuevo?cliente=${c.id}`} className="flex h-12 items-center justify-center rounded-xl border border-borde-campo px-5 text-base font-medium">
+              <Link href={`/cobros/nuevo?cliente=${c.id}`} className={claseBoton({ variante: "secundario" })}>
                 Registrar pago
               </Link>
             </>
           )}
           {tieneMonto(c.aFavor) && (
-            <Link href={`/cobros/usar?cliente=${c.id}`} className="flex h-12 items-center justify-center rounded-xl border border-borde-campo px-5 text-base font-medium">
+            <Link href={`/cobros/usar?cliente=${c.id}`} className={claseBoton({ variante: "secundario" })}>
               Usar saldo a favor
             </Link>
           )}
+          {/* El seguimiento no depende de la deuda: siempre, salvo cliente desactivado (la base no lo deja mandar) */}
+          {c.activo && <MandarSeguimiento clienteId={c.id} whatsapp={c.whatsapp} />}
         </div>
+        {c.activo && seguimiento?.vigente && (
+          <div className="mt-1">
+            <LinkNuevoSeguimiento clienteId={c.id} cliente={c.nombre} />
+          </div>
+        )}
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">

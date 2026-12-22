@@ -12,12 +12,12 @@ export function BotonYaLlame({ clienteId }: { clienteId: string }) {
       <button
         type="submit"
         disabled={enviando}
-        className="flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-slate-700 disabled:opacity-60"
+        className="flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-tinta-2 disabled:opacity-60"
       >
         {enviando ? "Guardando…" : "✅ Ya lo llamé"}
       </button>
       {estado.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-peligro">
           {estado.error}
         </p>
       )}

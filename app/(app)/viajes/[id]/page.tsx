@@ -27,6 +27,9 @@ import { veoGanancia } from "@/lib/datos-ganancia";
 import { GananciaViaje } from "./GananciaViaje";
 import { GastosViaje } from "./GastosViaje";
 import { IdentificarAuto } from "./IdentificarAuto";
+import { MandarSeguimiento } from "@/components/seguimiento/MandarSeguimiento";
+import { obtenerDatosSeguimientoViaje } from "@/lib/datos-seguimiento";
+import { clientesConSeguimiento } from "@/lib/seguimiento";
 import { avisoQuedaronSinIdentificar, pendienteDeIdentificar, textoIdentificacion } from "@/lib/identificacion-auto";
 
 export const metadata: Metadata = { title: "Viaje · TrakRoad" };
@@ -68,6 +71,17 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
   const esPendiente = (a: (typeof viaje.autos)[number]) =>
     pendienteDeIdentificar({ dominio: a.dominio, chasis: a.chasis, cancelado: a.estado_cobro === "cancelado", fecha_entrega: a.fecha_entrega }, viaje.estado);
   const sinIdentificar = viaje.autos.filter(esPendiente);
+  // Un renglón por cliente activo con algún auto de este viaje que sale en su seguimiento
+  const datosSeguimiento = puedeEditar && viaje.estado !== "cancelado" ? await obtenerDatosSeguimientoViaje([...new Set(viaje.autos.map((a) => a.cliente_id))]) : null;
+  const clientesSeguimiento = datosSeguimiento
+    ? clientesConSeguimiento(
+        viaje.autos.map((a) => ({ cliente_id: a.cliente_id, cliente_nombre: a.cliente_nombre, cancelado: a.estado_cobro === "cancelado", fecha_entrega: a.fecha_entrega })),
+        viaje.estado,
+        hoy,
+        datosSeguimiento.dias,
+        datosSeguimiento.activos,
+      )
+    : [];
 
   return (
     <div className="flex flex-col gap-5 lg:max-w-3xl">
@@ -154,6 +168,24 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           .map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "auto", cliente: a.cliente_nombre, vehiculo_id: a.vehiculo_id, sinIdentificar: esPendiente(a) }))}
         conFirma={funciones.has("constancia")}
       />
+
+      {clientesSeguimiento.length > 0 && (
+        <section aria-labelledby="seguimiento-clientes" className="flex flex-col gap-3">
+          <h2 id="seguimiento-clientes" className="text-lg font-semibold">
+            Seguimiento para los clientes
+          </h2>
+          <ul className="flex flex-col divide-y divide-borde-suave rounded-2xl bg-superficie px-4 shadow-sm">
+            {clientesSeguimiento.map(([clienteId, nombre]) => (
+              <li key={clienteId} className="flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+                <p className="min-w-0 text-base font-medium break-words">{nombre}</p>
+                <div className="lg:shrink-0">
+                  <MandarSeguimiento clienteId={clienteId} viajeId={viaje.id} nombre={nombre} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Constancias
         activa={funciones.has("constancia")}
