@@ -98,17 +98,17 @@ end $$;
 -- 2. Contenido: claves exactas, filtros, estados, orden e identificación
 do $$ declare d jsonb; a jsonb; v text; begin
   d := public.seguimiento_publico((select valor from s where cual = 't1'));
-  if (select string_agg(k, ',' order by k) from jsonb_object_keys(d) k) <> 'autos,empresa,mas,whatsapp' then
+  if (select string_agg(k, ',' order by k) from jsonb_object_keys(d) k) <> 'autos,dias,empresa,mas,whatsapp' then
     raise exception 'FALLA 2a: claves de arriba %', (select string_agg(k, ',') from jsonb_object_keys(d) k);
   end if;
   if exists (select 1 from jsonb_array_elements(d -> 'autos') x
              where (select string_agg(k, ',' order by k) from jsonb_object_keys(x) k) <> 'chasis,constancia,destino,entregado,estado,llegada,origen,patente,salida,vehiculo') then
     raise exception 'FALLA 2a: claves de cada auto %', d -> 'autos' -> 0;
   end if;
-  if d ->> 'empresa' <> 'Rovirosa (demo)' or d -> 'whatsapp' <> 'null'::jsonb or (d ->> 'mas')::boolean then
+  if d ->> 'empresa' <> 'Rovirosa (demo)' or d -> 'whatsapp' <> 'null'::jsonb or (d ->> 'mas')::boolean or (d ->> 'dias')::int <> 30 then
     raise exception 'FALLA 2a: %', d - 'autos';
   end if;
-  raise notice 'OK 2a: arriba solo empresa, whatsapp, mas y autos; cada auto solo vehiculo, patente, chasis, estado, fechas, origen, destino y constancia';
+  raise notice 'OK 2a: arriba solo empresa, whatsapp, dias (de entregados visibles), mas y autos; cada auto solo vehiculo, patente, chasis, estado, fechas, origen, destino y constancia';
 
   -- Orden: en camino por llegada (27/11 VE, 30/11 VP, 04/12 VX, sin fecha VR al final) y después
   -- los entregados del más nuevo al más viejo (24/11, 11/11, 08/11, 06/11, 27/10). Hace 31 días, no.

@@ -283,6 +283,7 @@ as $$
   select jsonb_build_object(
     'empresa', l.empresa,
     'whatsapp', l.whatsapp_contacto,
+    'dias', l.dias,
     'mas', coalesce((select max(a.total) from a), 0) > 200,
     'autos', coalesce((
       select jsonb_agg(jsonb_build_object(
