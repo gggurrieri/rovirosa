@@ -80,8 +80,9 @@ async function firmar(page, grupo) {
   await pc.reload();
   const tSeccion = await seccion.innerText();
   c.ok(tSeccion.includes("N° ") && tSeccion.includes("Juan Pérez (DNI 30.123.456)") && tSeccion.includes(cliente1), "El viaje lista la constancia con quién recibió y su DNI");
-  const alCliente = decodeURIComponent(await seccion.locator("a:has-text('Mandar al cliente')").first().getAttribute("href"));
-  c.ok(alCliente.includes("constancia de entrega") && alCliente.includes("/constancia/"), "\"Mandar al cliente\" abre WhatsApp con el link de la constancia");
+  // Entrega 2: «Mandar por WhatsApp» de la constancia (se prueba completo en 60-constancia-cliente)
+  const alCliente = decodeURIComponent(await seccion.locator("a[data-mandar=whatsapp]").first().getAttribute("href"));
+  c.ok(alCliente.includes("constancia de entrega") && alCliente.includes("/constancia/"), "\"Mandar por WhatsApp\" abre WhatsApp con el link de la constancia");
 
   // 6. Anular el link (por ejemplo, cambió el chofer): deja de servir
   c.ok((await seccion.locator("button:visible:has-text('Anular link')").count()) === 0, "Anular el link no queda a un toque: va en el menú ⋯");

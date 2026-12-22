@@ -213,7 +213,7 @@ export function MandarConstancia({
           </div>
           {hrefMail && (
             <div className="flex flex-col gap-1">
-              <Boton variante="texto" tamano="compacto" className="self-start" onClick={copiar}>
+              <Boton variante="texto" tamano="compacto" className="-ml-3 self-start" onClick={copiar}>
                 Copiar el mail para pegarlo
               </Boton>
               <div aria-live="polite" className="flex flex-col gap-1 empty:hidden">
@@ -221,7 +221,7 @@ export function MandarConstancia({
                 {copia === "fallo" && <TextoACopiar texto={textoParaCopiar(cliente.email ?? "", mail)} />}
               </div>
               {copia !== "no" && (
-                <Boton variante="texto" tamano="compacto" className="self-start" onClick={() => anotar("mail", true, false)}>
+                <Boton variante="texto" tamano="compacto" className="-ml-3 self-start" onClick={() => anotar("mail", true, false)}>
                   Ya la mandé
                 </Boton>
               )}
