@@ -39,7 +39,7 @@ export function AccionesConstancia({
                 setError(null);
                 setConfirmando(true);
               }}
-              className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-base font-medium text-red-700 hover:bg-red-50"
+              className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-base font-medium text-peligro hover:bg-peligro-suave"
             >
               Anular constancia…
             </button>
@@ -51,7 +51,7 @@ export function AccionesConstancia({
           type="button"
           disabled={ocupado}
           onClick={() => empezar(async () => setError((await renovarLinkConstancia(viajeId, id)).error))}
-          className="flex min-h-11 items-center self-start text-sm font-medium text-sky-700 disabled:opacity-60"
+          className="flex min-h-toque items-center self-start text-sm font-medium text-primario disabled:opacity-60"
         >
           🔄 Link nuevo para el cliente
         </button>
@@ -67,33 +67,33 @@ export function AccionesConstancia({
               if (!r.error) setConfirmando(false);
             });
           }}
-          className="mt-2 flex flex-col gap-3 rounded-2xl bg-red-50 p-4"
+          className="mt-2 flex flex-col gap-3 rounded-tarjeta bg-peligro-suave p-4"
         >
-          <p className="text-base font-semibold text-red-950">¿Anular la constancia N° {numero}?</p>
-          <p className="text-base text-red-900">Sus autos vuelven a quedar sin entregar. No se borra: queda anulada con el motivo.</p>
+          <p className="text-base font-semibold text-peligro-tinta">¿Anular la constancia N° {numero}?</p>
+          <p className="text-base text-peligro-fuerte">Sus autos vuelven a quedar sin entregar. No se borra: queda anulada con el motivo.</p>
           <label className="flex flex-col gap-1">
-            <span className="text-base font-medium text-red-950">¿Por qué se anula?</span>
+            <span className="text-base font-medium text-peligro-tinta">¿Por qué se anula?</span>
             <input
               name="motivo"
               required
               maxLength={300}
               autoFocus
               placeholder="Ej.: firmó otra persona por error"
-              className="h-12 rounded-lg border border-red-200 bg-white px-3 text-base"
+              className="h-12 rounded-control border border-peligro bg-superficie px-3 text-base"
             />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setConfirmando(false)} className="h-12 rounded-xl border border-borde-campo bg-white text-base font-medium">
+            <button type="button" onClick={() => setConfirmando(false)} className="h-12 rounded-control border border-borde-campo bg-superficie text-base font-medium">
               No
             </button>
-            <button type="submit" disabled={ocupado} className="h-12 rounded-xl bg-red-700 text-base font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={ocupado} className="h-12 rounded-control bg-peligro text-base font-semibold text-sobre-color disabled:opacity-60">
               {ocupado ? "Anulando…" : "Anular constancia"}
             </button>
           </div>
         </form>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-peligro">
           {error}
         </p>
       )}

@@ -4,6 +4,8 @@ import { exigirAppAccion } from "@/lib/guardia";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { DatosEntrega, ResultadoEntrega } from "@/components/entrega/FormularioEntrega";
+import type { CanalEnvio } from "@/lib/envio-constancia";
+import { validarContacto } from "@/lib/envio-constancia";
 import { linkWhatsAppA, normalizarWhatsApp } from "@/lib/recordatorio";
 import { mensajeChofer } from "@/lib/constancias";
 import { type Identificar, registrarEntrega } from "@/lib/entregas-servidor";
@@ -44,8 +46,71 @@ export async function entregarDesdeApp(viajeId: string, d: DatosEntrega): Promis
     return { aviso: repetido ? mensajeRepetido(repetido) : null };
   };
   const r = await registrarEntrega((fn, args) => supabase.rpc(fn, args), "registrar_constancia", { p_viaje_id: viajeId }, d, identificar);
-  if (r.ok) revalidatePath(`/viajes/${viajeId}`);
-  return r;
+  if (!r.ok) return r;
+  revalidatePath(`/viajes/${viajeId}`);
+  // Para mandársela al cliente desde el ✅ sin esperar nada más: la constancia y el contacto del
+  // cliente (solo acá, en la app; el link del chofer nunca recibe esto). Si falla, el ✅ sale igual.
+  const { data: co } = await supabase
+    .from("constancias")
+    .select("id, token_vence, cliente_id, clientes(nombre, whatsapp, email)")
+    .eq("token", r.token)
+    .maybeSingle();
+  const cliente = (Array.isArray(co?.clientes) ? co.clientes[0] : co?.clientes) as { nombre: string; whatsapp: string | null; email: string | null } | null | undefined;
+  if (!co || !cliente) return r;
+  return {
+    ...r,
+    envio: {
+      constanciaId: String(co.id),
+      link: `${await urlBase()}/constancia/${r.token}`,
+      vence: String(co.token_vence),
+      cliente: { id: String(co.cliente_id), nombre: cliente.nombre, whatsapp: cliente.whatsapp, email: cliente.email },
+    },
+  };
+}
+
+/**
+ * Anota que se mandó la constancia (se llama en paralelo con abrir WhatsApp o el mail, sin
+ * esperar). Solo con el link vigente: si venció, la base no anota y pide generar uno nuevo.
+ */
+export async function anotarEnvioConstancia(viajeId: string, id: string, canal: CanalEnvio, conDestinatario: boolean): Promise<{ error: string | null }> {
+  await exigirAppAccion();
+  if (!z.guid().safeParse(id).success || !z.guid().safeParse(viajeId).success) return { error: "No se encontró la constancia." };
+  if (canal !== "whatsapp" && canal !== "mail") return { error: "Elegí cómo mandarla: WhatsApp o mail." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("registrar_envio_constancia", { p_id: id, p_canal: canal, p_con_destinatario: conDestinatario === true });
+  if (error) return { error: mensajeDeBase(error) };
+  revalidatePath(`/viajes/${viajeId}`);
+  revalidatePath("/");
+  return { error: null };
+}
+
+export type ResultadoContacto = { error: string } | { error: null; whatsapp: string | null; email: string | null };
+
+/**
+ * «Cargar WhatsApp o mail del cliente» desde la constancia: guarda solo los datos que cambiaron
+ * (guardar_contacto_cliente no pisa el resto de la ficha). Devuelve cómo quedaron.
+ */
+export async function guardarContactoCliente(
+  viajeId: string,
+  clienteId: string,
+  datos: { whatsapp: string; email: string; whatsappAntes: string | null; emailAntes: string | null },
+): Promise<ResultadoContacto> {
+  await exigirAppAccion();
+  if (!z.guid().safeParse(clienteId).success || !z.guid().safeParse(viajeId).success) return { error: "No se encontró el cliente." };
+  const d = validarContacto({ whatsapp: String(datos?.whatsapp ?? "").slice(0, 40), email: String(datos?.email ?? "").slice(0, 254) });
+  if ("error" in d) return d;
+  // Lo que no cambió no se manda: si otro lo cambió mientras tanto, no se pisa.
+  const whatsapp = d.whatsapp && d.whatsapp !== datos.whatsappAntes ? d.whatsapp : null;
+  const email = d.email && d.email !== datos.emailAntes ? d.email : null;
+  if (whatsapp || email) {
+    const supabase = await crearClienteServidor();
+    const { error } = await supabase.rpc("guardar_contacto_cliente", { p_cliente_id: clienteId, p_whatsapp: whatsapp, p_email: email });
+    // El mail viejo mal cargado frena el CHECK aunque solo cambie el WhatsApp: que lo corrija.
+    if (error) return { error: error.code === "23514" ? "Revisá el mail: tiene que ser como nombre@empresa.com." : mensajeDeBase(error) };
+    revalidatePath(`/viajes/${viajeId}`);
+    revalidatePath(`/clientes/${clienteId}`);
+  }
+  return { error: null, whatsapp: d.whatsapp ?? datos.whatsappAntes ?? null, email: d.email ?? datos.emailAntes ?? null };
 }
 
 export type EstadoLink = { error: string | null; link?: string; whatsapp?: string };
