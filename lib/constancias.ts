@@ -2,7 +2,7 @@
 // Sin servicios pagos: el PDF se arma con pdf-lib en el servidor.
 
 import { degrees, PDFDocument, type PDFFont, rgb, StandardFonts } from "pdf-lib";
-import { formatearFecha, ZONA_HORARIA } from "./formato";
+import { codigoViaje, formatearFecha, ZONA_HORARIA } from "./formato";
 import { textoIdentificacionConstancia } from "./identificacion-auto";
 
 export type AutoAEntregar = {
@@ -91,7 +91,7 @@ export function textoSalida(fechaSalida: string, hoy: string): string {
 
 export function mensajeChofer(d: { chofer: string | null; numero: number; origen: string; destino: string; link: string }): string {
   const saludo = d.chofer ? `Hola ${d.chofer.split(" ")[0]}` : "Hola";
-  return `${saludo}, este es el link para las entregas del viaje #${d.numero} (${d.origen} → ${d.destino}). Al cargar cada auto tocá Retirar y sacale las fotos. En cada entrega, sacale las fotos de nuevo, cargá nombre y DNI de quien recibe y que firme en la pantalla. Ahí mismo cargá los gastos (combustible, peajes, viáticos) con la foto del ticket:\n${d.link}`;
+  return `${saludo}, este es el link para las entregas del viaje ${codigoViaje(d.numero)} (${d.origen} → ${d.destino}). Al cargar cada auto tocá Retirar y sacale las fotos. En cada entrega, sacale las fotos de nuevo, cargá nombre y DNI de quien recibe y que firme en la pantalla. Ahí mismo cargá los gastos (combustible, peajes, viáticos) con la foto del ticket:\n${d.link}`;
 }
 
 /** Mensaje para mandarle la constancia al cliente. */
@@ -212,7 +212,7 @@ export async function generarPDF(d: DatosConstancia, archivos?: Map<string, Uint
   linea(`Constancia de entrega N° ${d.numero}`, { tam: 15, fuente: negrita, color: azul });
   linea(`${formatearFecha(d.fecha)} a las ${horaConstancia(d.entregado_en)} hs`, { color: gris });
   y -= 6;
-  linea(`Viaje #${d.viaje}: ${d.origen} → ${d.destino}`);
+  linea(`Viaje ${codigoViaje(d.viaje)}: ${d.origen} → ${d.destino}`);
   linea(`Unidad: ${d.unidad ?? "-"} · Chofer: ${d.chofer ?? "-"}`, { color: gris });
   linea(`Cliente: ${d.cliente}`);
   y -= 8;

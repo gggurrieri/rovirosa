@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contenidoRecibo, type DatosRecibo, enLetras, generarPDFRecibo, mensajeRecibo, montoEnLetras, nombreSinAclaracion, numeroRecibo, textoMedio } from "./recibos";
+import { contenidoRecibo, type DatosRecibo, enLetras, generarPDFRecibo, mensajeRecibo, montoEnLetras, nombreSinAclaracion, numeroRecibo, textoMedio, textoViajeRecibo } from "./recibos";
 
 describe("enLetras", () => {
   it.each([
@@ -135,5 +135,14 @@ describe("contenidoRecibo", () => {
   it("sin recorrido: solo el viaje y el auto", () => {
     const c = contenidoRecibo({ ...base, aplicaciones: [{ viaje: 9, origen: null, destino: null, vehiculo: "Ferrari 488", monto_centavos: 100 }] });
     expect(c.aplicaciones[0].texto).toBe("Viaje #9 · Ferrari 488");
+  });
+  it("recibo nuevo: el viaje con su código (V-0012)", () => {
+    const c = contenidoRecibo({ ...base, aplicaciones: [{ viaje: 12, viaje_codigo: "V-0012", origen: "Buenos Aires", destino: "Rosario", vehiculo: null, monto_centavos: 100 }] });
+    expect(c.aplicaciones[0].texto).toBe("Viaje V-0012 (Buenos Aires - Rosario)");
+  });
+  it("recibo emitido antes de la numeración por empresa: «Viaje #187» tal cual (nunca V-0187, que sería otro viaje)", () => {
+    expect(textoViajeRecibo({ viaje: 187 })).toBe("Viaje #187");
+    expect(textoViajeRecibo({ viaje: 187, viaje_codigo: null })).toBe("Viaje #187");
+    expect(textoViajeRecibo({ viaje: 12, viaje_codigo: "V-0012" })).toBe("Viaje V-0012");
   });
 });

@@ -53,7 +53,7 @@ const chicos = (page) =>
         'vehiculo', jsonb_build_object('marca', 'Fiat', 'modelo', '600', 'chasis', upper(left(md5(random()::text), 17))), 'precio_centavos', 100000)))`);
 
   // Pantallas de Rodrigo en el celular: nada tocable de menos de 44 px
-  const V12 = c.sql("select id from public.viajes where numero = 12");
+  const V12 = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12");
   const cel = await c.nuevaPagina(navegador);
   await c.entrar(cel, "dueno@demo.com");
   for (const ruta of ["/", `/viajes/${V12}`, `/viajes/${V12}/entregar`, "/cobros", "/mas", "/clientes", "/clientes/nuevo"]) {

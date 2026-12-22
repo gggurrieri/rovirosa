@@ -23,7 +23,7 @@ insert into public.viajes (id, empresa_id, fecha_salida, origen, destino)
 values ('dddddddd-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '2026-11-24', 'Rosario', 'Salta');
 
 create temp table r as
-select (select id from public.viajes where numero = 12) as v12,
+select (select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12) as v12,
        'dddddddd-0000-4000-8000-000000000001'::uuid as votra,
        -- JPEG mínimo de verdad (empieza con FF D8 FF)
        'data:image/jpeg;base64,/9j/4AAQSkZJRg' || repeat('A', 600) as foto,

@@ -10,7 +10,7 @@ export function normalizarRecibo(d: DatosRecibo): DatosRecibo {
     numero: Number(d.numero),
     monto_centavos: Number(d.monto_centavos),
     a_favor_centavos: Number(d.a_favor_centavos),
-    aplicaciones: (d.aplicaciones ?? []).map((a) => ({ ...a, viaje: Number(a.viaje), monto_centavos: Number(a.monto_centavos) })),
+    aplicaciones: (d.aplicaciones ?? []).map((a) => ({ ...a, viaje: Number(a.viaje), viaje_codigo: a.viaje_codigo ?? null, monto_centavos: Number(a.monto_centavos) })),
   };
 }
 

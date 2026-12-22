@@ -8,7 +8,7 @@ import { Boton, EstadoVacio, estiloCampo } from "@/components/ui";
 import { ChipEstado } from "@/components/ChipEstado";
 import { Montos } from "@/components/Montos";
 import { buscarViajes, opcionesFiltros } from "@/lib/datos-grilla";
-import { formatearFecha, formatearPlata } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata } from "@/lib/formato";
 import { type FilaGrilla, type FiltrosViajes as Filtros, filtrosAURL, filtrosDesdeURL, NOMBRE_COBRO, type Orden } from "@/lib/grilla";
 import { textoSinIdentificar } from "@/lib/identificacion-auto";
 import type { Montos as TipoMontos } from "@/lib/tablero";
@@ -73,13 +73,13 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
         </div>
       </div>
 
-      {/* Celular: buscar un auto por patente o chasis sin salir de Viajes (en la compu está en el menú lateral). */}
+      {/* Celular: buscar un auto por patente o chasis, o un viaje por código, sin salir de Viajes (en la compu está en el menú lateral). */}
       <form action="/buscar" method="get" role="search" className="flex gap-2 lg:hidden">
         <input
           name="q"
           type="search"
-          aria-label="Buscar por patente o chasis"
-          placeholder="Buscar por patente o chasis"
+          aria-label="Buscar por patente, chasis o código de viaje"
+          placeholder="Patente, chasis o código"
           maxLength={60}
           autoCapitalize="characters"
           autoCorrect="off"
@@ -151,7 +151,7 @@ function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
             <Link href={`/viajes/${v.id}`} className="block rounded-2xl bg-superficie p-4 shadow-sm active:bg-fondo">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm text-tinta-3">
-                  <span className="font-semibold text-tinta-2">#{v.numero}</span> · {formatearFecha(v.fecha_salida)}
+                  <span className="font-semibold text-tinta-2">{codigoViaje(v.numero)}</span> · {formatearFecha(v.fecha_salida)}
                 </p>
                 <ChipEstado estado={v.estado} />
               </div>
@@ -180,7 +180,7 @@ function Tarjetas({ filas }: { filas: FilaGrilla[] }) {
 }
 
 const COLUMNAS: { orden: Orden | null; texto: string; clases?: string; numerica?: boolean }[] = [
-  { orden: "numero", texto: "#", numerica: true },
+  { orden: "numero", texto: "Código", numerica: true },
   { orden: "fecha_salida", texto: "Salida" },
   { orden: "ruta", texto: "Ruta" },
   { orden: "unidad", texto: "Unidad" },
@@ -225,14 +225,14 @@ function Tabla({ filas, filtros, cliente }: { filas: FilaGrilla[]; filtros: Filt
         <tbody>
           {filas.map((v) => (
             <tr key={v.id} className="relative border-b border-borde last:border-0 hover:bg-primario-suave">
-              <td className="px-3 py-3 text-right font-semibold tabular-nums">
+              <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">
                 {/* El link se estira sobre toda la fila: un clic en cualquier parte abre el viaje. */}
-                <Link href={`/viajes/${v.id}`} className="after:absolute after:inset-0" aria-label={`Viaje ${v.numero}`}>
-                  {v.numero}
+                <Link href={`/viajes/${v.id}`} className="after:absolute after:inset-0" aria-label={`Viaje ${codigoViaje(v.numero)}`}>
+                  {codigoViaje(v.numero)}
                 </Link>
               </td>
               <td className="px-3 py-3 whitespace-nowrap tabular-nums">{formatearFecha(v.fecha_salida)}</td>
-              <td className="min-w-52 px-3 py-3">
+              <td className="min-w-44 px-3 py-3">
                 {v.origen} → {v.destino}
                 {/* Los clientes van debajo de la ruta: como columna aparte la tabla no entra en la pantalla */}
                 {v.clientes && <span className="block w-0 min-w-full truncate text-sm text-tinta-3" title={v.clientes}>{v.clientes}</span>}

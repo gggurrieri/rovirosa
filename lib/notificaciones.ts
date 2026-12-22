@@ -7,7 +7,7 @@
  * mantenimiento.
  */
 import { z } from "zod";
-import { formatearPlata, type Moneda } from "./formato";
+import { codigoViaje, formatearPlata, type Moneda } from "./formato";
 
 export type TipoNotificacion = "resumen_cobros" | "proximo_viaje" | "prueba" | "pago_recibido" | "auto_entregado" | "viaje_agregado" | "mantenimiento";
 
@@ -61,15 +61,15 @@ export function textoResumenCobros(datos: unknown): { titulo: string; cuerpo: st
   return { titulo: "💸 Cobros pendientes", cuerpo };
 }
 
-const ruta = (v: { numero: number; origen: string; destino: string }) => `#${v.numero} ${v.origen} → ${v.destino}`;
+const ruta = (v: { numero: number; origen: string; destino: string }) => `${codigoViaje(v.numero)} ${v.origen} → ${v.destino}`;
 
-/** Uno: «🚛 Mañana sale el viaje #12» / «Buenos Aires → Rosario · Mosquito 1 · 3 autos». Varios: uno solo con la lista. */
+/** Uno: «🚛 Mañana sale el viaje V-0012» / «Buenos Aires → Rosario · Mosquito 1 · 3 autos». Varios: uno solo con la lista. */
 export function textoProximoViaje(datos: unknown): { titulo: string; cuerpo: string } {
   const { viajes } = datosViajes.parse(datos);
   if (viajes.length === 1) {
     const v = viajes[0];
     return {
-      titulo: `🚛 Mañana sale el viaje #${v.numero}`,
+      titulo: `🚛 Mañana sale el viaje ${codigoViaje(v.numero)}`,
       cuerpo: `${v.origen} → ${v.destino} · ${v.unidad || "Sin unidad asignada"} · ${plural(v.autos, "auto", "autos")}`,
     };
   }
@@ -119,7 +119,7 @@ const datosEntregas = z.object({
 const nombreAuto = (a: z.infer<typeof auto>) => [a.marca, a.modelo].filter(Boolean).join(" ").trim();
 const etiquetaAuto = (a: z.infer<typeof auto>) => corto(a.dominio?.trim() || nombreAuto(a) || "Auto", 30);
 
-/** «✅ Viaje #12: auto entregado» / «AB123CD · Ford Focus». Varios autos o viajes: uno solo con la lista. */
+/** «✅ Viaje V-0012: auto entregado» / «AB123CD · Ford Focus». Varios autos o viajes: uno solo con la lista. */
 export function textoEntregas(datos: unknown): { titulo: string; cuerpo: string } {
   const { entregas } = datosEntregas.parse(datos);
   const autos = entregas.flatMap((e) => e.autos);
@@ -128,11 +128,11 @@ export function textoEntregas(datos: unknown): { titulo: string; cuerpo: string 
     if (autos.length === 1) {
       const a = autos[0];
       const cuerpo = a.dominio?.trim() && nombreAuto(a) ? `${corto(a.dominio.trim(), 30)} · ${corto(nombreAuto(a), 30)}` : etiquetaAuto(a);
-      return { titulo: `✅ Viaje #${viaje}: auto entregado`, cuerpo };
+      return { titulo: `✅ Viaje ${codigoViaje(viaje)}: auto entregado`, cuerpo };
     }
-    return { titulo: `✅ Viaje #${viaje}: ${autos.length} autos entregados`, cuerpo: lista(autos.map(etiquetaAuto)) };
+    return { titulo: `✅ Viaje ${codigoViaje(viaje)}: ${autos.length} autos entregados`, cuerpo: lista(autos.map(etiquetaAuto)) };
   }
-  return { titulo: `✅ ${plural(autos.length, "auto entregado", "autos entregados")}`, cuerpo: `Viajes ${lista(entregas.map((e) => `#${e.viaje}`))}` };
+  return { titulo: `✅ ${plural(autos.length, "auto entregado", "autos entregados")}`, cuerpo: `Viajes ${lista(entregas.map((e) => codigoViaje(e.viaje)))}` };
 }
 
 /** Un viaje para mañana que apareció después del aviso de las 19. */

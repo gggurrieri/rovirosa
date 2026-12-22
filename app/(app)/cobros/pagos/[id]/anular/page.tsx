@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { obtenerPago } from "@/lib/datos-cobros";
-import { formatearFecha, formatearPlata } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata } from "@/lib/formato";
 import { FormularioAnular } from "./FormularioAnular";
 
 export const metadata: Metadata = { title: "Anular pago · TrakRoad" };
@@ -29,7 +29,7 @@ export default async function AnularPago({ params }: PageProps<"/cobros/pagos/[i
           <ul className="mt-3 flex flex-col gap-1 text-base text-slate-700">
             {pago.aplicaciones.map((a) => (
               <li key={a.viaje_numero}>
-                Viaje #{a.viaje_numero}: {formatearPlata(a.monto_centavos, pago.moneda)}
+                Viaje {codigoViaje(a.viaje_numero)}: {formatearPlata(a.monto_centavos, pago.moneda)}
               </li>
             ))}
           </ul>

@@ -4,7 +4,7 @@ import { ColaFotos } from "@/components/entrega/fotos/ColaFotos";
 import { RetiroAutos } from "@/components/entrega/fotos/RetiroAutos";
 import { type GastoChofer, GastosChofer } from "@/components/gastos/GastosChofer";
 import { type AutoAEntregar, textoSalida } from "@/lib/constancias";
-import { hoyEnArgentina } from "@/lib/formato";
+import { codigoViaje, hoyEnArgentina } from "@/lib/formato";
 import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
 import { fotosHabilitadas } from "@/lib/supabase/servicio";
 import { anularGastoConLink, entregarConLink, fotoConLink, gastoConLink, retirarConLink } from "./actions";
@@ -79,7 +79,7 @@ export default async function EntregaChofer({ params }: PageProps<"/entrega/[tok
       <header>
         <p className="text-sm font-medium text-tinta-3">{viaje.empresa} · TrakRoad</p>
         <h1 className="mt-1 text-2xl font-bold break-words">
-          Viaje #{viaje.numero}: {viaje.origen} → {viaje.destino}
+          Viaje {codigoViaje(viaje.numero)}: {viaje.origen} → {viaje.destino}
         </h1>
         <p className="mt-1 text-base text-tinta-3">
           {textoSalida(viaje.fecha_salida, hoyEnArgentina())}

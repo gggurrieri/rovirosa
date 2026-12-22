@@ -16,6 +16,10 @@
   --color-primario: #0369a1;
   --color-primario-fuerte: #075985;
   --color-primario-suave: #e0f2fe;
+  /* Fondo apenas azul (opción elegida), borde de foco y texto sobre fondos azules claros */
+  --color-primario-tenue: #f0f9ff;
+  --color-primario-claro: #bae6fd;
+  --color-primario-tinta: #0c4a6e;
   /* Acento: el punto naranja del ícono. Solo decorativo; para texto, acento-texto (5,2:1) */
   --color-acento: #f47230;
   --color-acento-texto: #c2410c;
@@ -23,12 +27,16 @@
   --color-exito: #047857;
   --color-exito-fuerte: #065f46;
   --color-exito-suave: #ecfdf5;
+  --color-exito-tinta: #064e3b;
   --color-peligro: #b91c1c;
   --color-peligro-fuerte: #991b1b;
   --color-peligro-suave: #fef2f2;
+  --color-peligro-tinta: #7f1d1d;
   --color-advertencia: #b45309;
   --color-advertencia-fuerte: #92400e;
   --color-advertencia-suave: #fffbeb;
+  /* -tinta: texto largo sobre el fondo -suave del mismo estado (más oscuro que -fuerte) */
+  --color-advertencia-tinta: #78350f;
   /* Neutros: tinta-3 es el gris más claro permitido para texto (7:1 sobre el fondo) */
   --color-tinta: #0f172a;
   --color-tinta-2: #334155;
@@ -37,6 +45,10 @@
   --color-borde-campo: #64748b;
   --color-superficie: #ffffff;
   --color-fondo: #f1f5f9;
+  /* Gris casi blanco (filas, al tocar), separadores claros dentro de una tarjeta y fondo apagado */
+  --color-superficie-2: #f8fafc;
+  --color-borde-suave: #f1f5f9;
+  --color-apagado: #e2e8f0;
   /* Texto sobre un color lleno (botón primario, éxito o peligro): no cambia con el modo oscuro */
   --color-sobre-color: #ffffff;
   /* Chat del asistente: globo de lo que escribe la persona */

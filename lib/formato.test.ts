@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parsearPlata } from "./cobros";
 import {
+  codigoViaje,
   cursorDespuesDeFormatear,
   formatearFecha,
   formatearMontoEscrito,
@@ -156,5 +157,17 @@ describe("cursorDespuesDeFormatear", () => {
 
   it("al borrar un punto de miles, el cursor no salta", () => {
     expect(cursorDespuesDeFormatear("1250", 1, "1.250")).toBe(1);
+  });
+});
+
+describe("codigoViaje", () => {
+  it("muestra el número del viaje con 4 cifras: V-0012", () => {
+    expect(codigoViaje(1)).toBe("V-0001");
+    expect(codigoViaje(12)).toBe("V-0012");
+    expect(codigoViaje(9999)).toBe("V-9999");
+  });
+  it("con más de 4 cifras no corta (igual que codigo_viaje() en la base)", () => {
+    expect(codigoViaje(10000)).toBe("V-10000");
+    expect(codigoViaje(123456)).toBe("V-123456");
   });
 });

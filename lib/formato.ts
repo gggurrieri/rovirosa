@@ -116,3 +116,12 @@ export function cursorDespuesDeFormatear(crudo: string, cursor: number, formatea
   }
   return formateado.length;
 }
+
+/**
+ * Código del viaje para mostrar en toda la app, PDFs y mensajes: 12 → "V-0012"; con más de
+ * 4 cifras no corta (10000 → "V-10000"). El número es propio de cada empresa (viajes.numero);
+ * la base arma el mismo texto con codigo_viaje().
+ */
+export function codigoViaje(numero: number): string {
+  return `V-${String(numero).padStart(4, "0")}`;
+}

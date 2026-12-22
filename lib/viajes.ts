@@ -3,7 +3,7 @@
 
 import { celularNuevo, MENSAJE_CELULAR } from "./cliente-nuevo";
 import { parsearPlata, type ResultadoParseo } from "./cobros";
-import { formatearFecha, type Moneda } from "./formato";
+import { codigoViaje, formatearFecha, type Moneda } from "./formato";
 import { mensajeFaltaIdentificacion, validarIdentificacion } from "./identificacion-auto";
 
 export type EstadoViaje =
@@ -341,7 +341,7 @@ export function avisosDisponibilidad(
   for (const v of viajes) {
     if (v.estado === "cancelado") continue;
     if (!seSuperponen(desde, hasta, v.fecha_salida, v.fecha_llegada_estimada ?? v.fecha_salida)) continue;
-    const cuando = `#${v.numero} (${formatearFecha(v.fecha_salida)})`;
+    const cuando = `${codigoViaje(v.numero)} (${formatearFecha(v.fecha_salida)})`;
     if (consulta.unidad_id && v.unidad_id === consulta.unidad_id) {
       avisos.push(`${consulta.unidad_nombre} ya tiene el viaje ${cuando}.`);
     }
@@ -358,6 +358,22 @@ export function avisosDisponibilidad(
   }
 
   return avisos;
+}
+
+const CODIGO_VIAJE = /^\s*(?:viaje\s*)?(v\s*-?\s*|#\s*)?0*(\d{1,9})\s*$/i;
+
+/**
+ * Lo que escribe la persona en Buscar, leído como código de viaje: "V-12", "v12", "V-0012",
+ * "#12", "12" o "Viaje #12" → 12 (null si no parece un código). Con "V" (soloActual) se busca
+ * solo el número actual; con "#" o solo el número, también el número de antes de la numeración
+ * por empresa (numero_anterior), para reconocer documentos viejos («#187»).
+ */
+export function numeroDeCodigo(texto: string): { numero: number; soloActual: boolean } | null {
+  const m = CODIGO_VIAJE.exec(texto);
+  if (!m) return null;
+  const numero = Number(m[2]);
+  if (numero <= 0) return null;
+  return { numero, soloActual: (m[1] ?? "").trim().toLowerCase().startsWith("v") };
 }
 
 /** Para no crear dos veces el mismo cliente: "¿Es Juan Pérez (ficticio)?" */

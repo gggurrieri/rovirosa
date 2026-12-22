@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { armarAplicaciones, ordenarPorAntiguedad, parsearPlata, validarAplicaciones } from "@/lib/cobros";
 import type { ItemPendienteDetalle } from "@/lib/datos-cobros";
-import { formatearFecha, formatearPlata, type Moneda } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata, type Moneda } from "@/lib/formato";
 import { ZonaComprobante } from "@/components/ZonaComprobante";
 import { type EstadoFormulario, registrarPago } from "../actions";
 import { CampoPlata } from "@/components/CampoPlata";
@@ -105,9 +105,9 @@ export function FormularioPago({
 
       {/* 1. Cliente */}
       <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold text-slate-700">¿Quién pagó?</h2>
+        <h2 className="text-base font-semibold text-tinta-2">¿Quién pagó?</h2>
         {cliente ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-superficie p-4 shadow-sm">
             <p className="text-lg font-semibold">{cliente.nombre}</p>
             <button type="button" onClick={() => elegirCliente(null)} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
               Cambiar
@@ -121,24 +121,24 @@ export function FormularioPago({
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscá por nombre"
               aria-label="Buscar cliente"
-              className="h-14 rounded-xl border border-borde-campo bg-white px-4 text-lg outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+              className="h-14 rounded-xl border border-borde-campo bg-superficie px-4 text-lg outline-none focus:border-primario focus:ring-2 focus:ring-primario-claro"
             />
-            <ul className="flex flex-col overflow-hidden rounded-xl bg-white shadow-sm">
+            <ul className="flex flex-col overflow-hidden rounded-xl bg-superficie shadow-sm">
               {opciones.map((c) => (
-                <li key={c.id} className="border-b border-slate-100 last:border-0">
+                <li key={c.id} className="border-b border-borde-suave last:border-0">
                   <button
                     type="button"
                     onClick={() => elegirCliente(c.id)}
-                    className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-slate-50"
+                    className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-superficie-2"
                   >
                     <span className="text-base font-medium">{c.nombre}</span>
                     {c.deuda > 0 && (
-                      <span className="shrink-0 text-sm text-red-700 tabular-nums">debe {formatearPlata(c.deuda)}</span>
+                      <span className="shrink-0 text-sm text-peligro tabular-nums">debe {formatearPlata(c.deuda)}</span>
                     )}
                   </button>
                 </li>
               ))}
-              {opciones.length === 0 && <li className="px-4 py-3 text-base text-slate-600">No hay clientes con ese nombre.</li>}
+              {opciones.length === 0 && <li className="px-4 py-3 text-base text-tinta-3">No hay clientes con ese nombre.</li>}
             </ul>
           </>
         )}
@@ -146,7 +146,7 @@ export function FormularioPago({
 
       {/* 2. Monto */}
       <section className="flex flex-col gap-2">
-        <label htmlFor="monto" className="text-base font-semibold text-slate-700">
+        <label htmlFor="monto" className="text-base font-semibold text-tinta-2">
           ¿Cuánto pagó?
         </label>
         <div className="flex gap-2">
@@ -159,9 +159,9 @@ export function FormularioPago({
               setMontoTexto(texto);
               setManualesTexto({});
             }}
-            className="h-14 min-w-0 flex-1 rounded-xl border border-borde-campo bg-white px-4 text-2xl font-semibold tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+            className="h-14 min-w-0 flex-1 rounded-xl border border-borde-campo bg-superficie px-4 text-2xl font-semibold tabular-nums outline-none focus:border-primario focus:ring-2 focus:ring-primario-claro"
           />
-          <div className="flex shrink-0 overflow-hidden rounded-xl border border-borde-campo bg-white" role="radiogroup" aria-label="Moneda">
+          <div className="flex shrink-0 overflow-hidden rounded-xl border border-borde-campo bg-superficie" role="radiogroup" aria-label="Moneda">
             {(["ARS", "USD"] as const).map((m) => (
               <button
                 key={m}
@@ -169,14 +169,14 @@ export function FormularioPago({
                 role="radio"
                 aria-checked={moneda === m}
                 onClick={() => cambiarMoneda(m)}
-                className={`w-14 text-base font-semibold ${moneda === m ? "bg-sky-700 text-white" : "text-slate-600"}`}
+                className={`w-14 text-base font-semibold ${moneda === m ? "bg-primario text-sobre-color" : "text-tinta-3"}`}
               >
                 {m === "ARS" ? "$" : "US$"}
               </button>
             ))}
           </div>
         </div>
-        {monto && !monto.ok && <p className="text-base text-red-700">{monto.error}</p>}
+        {monto && !monto.ok && <p className="text-base text-peligro">{monto.error}</p>}
         {cliente && deuda > 0 && (
           <button
             type="button"
@@ -185,7 +185,7 @@ export function FormularioPago({
               setExcluidos([]);
               setManualesTexto({});
             }}
-            className="self-start rounded-full bg-sky-50 px-4 py-2 text-base font-medium text-sky-800 active:bg-sky-100"
+            className="self-start rounded-full bg-primario-tenue px-4 py-2 text-base font-medium text-primario-fuerte active:bg-primario-suave"
           >
             Pagó todo: {formatearPlata(deuda, moneda)}
           </button>
@@ -195,9 +195,9 @@ export function FormularioPago({
       {/* 3. Sugerencia */}
       {cliente && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold text-slate-700">Se aplica a</h2>
+          <h2 className="text-base font-semibold text-tinta-2">Se aplica a</h2>
           {items.length === 0 ? (
-            <p className="rounded-xl bg-white p-4 text-base text-slate-600 shadow-sm">
+            <p className="rounded-xl bg-superficie p-4 text-base text-tinta-3 shadow-sm">
               No debe nada en {moneda === "ARS" ? "pesos" : "dólares"}: todo el pago queda a favor.
             </p>
           ) : (
@@ -206,33 +206,33 @@ export function FormularioPago({
                 const incluido = !excluidos.includes(item.item_id);
                 const aplicado = aplicadoPorItem.get(item.item_id) ?? 0;
                 return (
-                  <li key={item.item_id} className={`rounded-xl bg-white p-4 shadow-sm ${incluido ? "" : "opacity-60"}`}>
+                  <li key={item.item_id} className={`rounded-xl bg-superficie p-4 shadow-sm ${incluido ? "" : "opacity-60"}`}>
                     <label className="flex items-start gap-3">
                       <input
                         type="checkbox"
                         checked={incluido}
                         onChange={() => alternarItem(item.item_id)}
-                        className="mt-1 h-6 w-6 shrink-0 accent-sky-700"
+                        className="mt-1 h-6 w-6 shrink-0 accent-primario"
                       />
                       <span className="flex min-w-0 flex-col">
                         <span className="text-base font-semibold">
-                          Viaje #{item.viaje_numero} · {item.origen} → {item.destino}
+                          Viaje {codigoViaje(item.viaje_numero)} · {item.origen} → {item.destino}
                         </span>
-                        <span className="text-sm text-slate-600">
+                        <span className="text-sm text-tinta-3">
                           {item.vehiculo ? `${item.vehiculo} · ` : ""}
                           {item.fecha_entrega ? `entregado ${formatearFecha(item.fecha_entrega)}` : "sin entregar"}
                         </span>
-                        <span className="text-sm text-slate-700">Debe {formatearPlata(item.saldo_centavos, moneda)}</span>
+                        <span className="text-sm text-tinta-2">Debe {formatearPlata(item.saldo_centavos, moneda)}</span>
                       </span>
                     </label>
                     {incluido && centavos > 0 && (
                       <div className="mt-3 flex items-center justify-between gap-3 pl-9">
-                        <span className="text-sm text-slate-600">Aplicar</span>
+                        <span className="text-sm text-tinta-3">Aplicar</span>
                         <CampoPlata
-                          aria-label={`Monto para el viaje ${item.viaje_numero}`}
+                          aria-label={`Monto para el viaje ${codigoViaje(item.viaje_numero)}`}
                           value={manualesTexto[item.item_id] ?? sinSimbolo(aplicado, moneda)}
                           onCambiar={(texto) => setManualesTexto((actual) => ({ ...actual, [item.item_id]: texto }))}
-                          className="h-12 w-36 rounded-lg border border-borde-campo px-3 text-right text-lg tabular-nums outline-none focus:border-sky-600 focus:ring-2 focus:ring-sky-200"
+                          className="h-12 w-36 rounded-lg border border-borde-campo px-3 text-right text-lg tabular-nums outline-none focus:border-primario focus:ring-2 focus:ring-primario-claro"
                         />
                       </div>
                     )}
@@ -243,20 +243,20 @@ export function FormularioPago({
           )}
 
           {centavos > 0 && (
-            <div className="rounded-xl bg-slate-200/60 p-4 text-base">
+            <div className="rounded-xl bg-apagado/60 p-4 text-base">
               <p className="flex justify-between gap-3">
                 <span>Se aplica</span>
                 <strong className="tabular-nums">{formatearPlata(sugerencia.aplicado, moneda)}</strong>
               </p>
               {sugerencia.saldoAFavor > 0 && (
-                <p className="mt-1 flex justify-between gap-3 text-amber-800">
+                <p className="mt-1 flex justify-between gap-3 text-advertencia-fuerte">
                   <span>Queda a favor del cliente</span>
                   <strong className="tabular-nums">{formatearPlata(sugerencia.saldoAFavor, moneda)}</strong>
                 </p>
               )}
             </div>
           )}
-          {errorAplicacion && <p role="alert" className="text-base text-red-700">{errorAplicacion}</p>}
+          {errorAplicacion && <p role="alert" className="text-base text-peligro">{errorAplicacion}</p>}
         </section>
       )}
 
@@ -269,10 +269,10 @@ export function FormularioPago({
       {/* 5. Detalles (con valores por defecto) */}
       <section className="flex flex-col gap-3">
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-base font-semibold text-slate-700">Medio</legend>
+          <legend className="mb-2 text-base font-semibold text-tinta-2">Medio</legend>
           <div className="grid grid-cols-2 gap-2">
             {MEDIOS.map((m) => (
-              <label key={m.valor} className="has-[:checked]:border-sky-700 has-[:checked]:bg-sky-50 flex h-12 items-center justify-center rounded-xl border border-borde-campo bg-white text-base font-medium">
+              <label key={m.valor} className="has-[:checked]:border-primario has-[:checked]:bg-primario-tenue flex h-12 items-center justify-center rounded-xl border border-borde-campo bg-superficie text-base font-medium">
                 <input type="radio" name="medio" value={m.valor} defaultChecked={m.valor === "transferencia"} className="sr-only" />
                 {m.texto}
               </label>
@@ -280,25 +280,25 @@ export function FormularioPago({
           </div>
         </fieldset>
         <label className="flex flex-col gap-2">
-          <span className="text-base font-semibold text-slate-700">Fecha</span>
+          <span className="text-base font-semibold text-tinta-2">Fecha</span>
           <input
             type="date"
             name="fecha"
             defaultValue={hoy}
             max={hoy}
             required
-            className="h-14 rounded-xl border border-borde-campo bg-white px-4 text-lg"
+            className="h-14 rounded-xl border border-borde-campo bg-superficie px-4 text-lg"
           />
         </label>
-        <details className="rounded-xl bg-white p-4 shadow-sm">
-          <summary className="text-base font-medium text-slate-700">Más datos (opcional)</summary>
+        <details className="rounded-xl bg-superficie p-4 shadow-sm">
+          <summary className="text-base font-medium text-tinta-2">Más datos (opcional)</summary>
           <div className="mt-3 flex flex-col gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-sm text-slate-600">Titular de la cuenta</span>
+              <span className="text-sm text-tinta-3">Titular de la cuenta</span>
               <input name="titular" maxLength={120} className="h-12 rounded-lg border border-borde-campo px-3 text-base" />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-sm text-slate-600">Notas</span>
+              <span className="text-sm text-tinta-3">Notas</span>
               <textarea name="notas" maxLength={500} rows={2} className="rounded-lg border border-borde-campo px-3 py-2 text-base" />
             </label>
           </div>
@@ -306,7 +306,7 @@ export function FormularioPago({
       </section>
 
       {estado.error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800">
+        <p role="alert" className="rounded-xl bg-peligro-suave px-4 py-3 text-base text-peligro-fuerte">
           {estado.error}
         </p>
       )}
@@ -315,11 +315,11 @@ export function FormularioPago({
         <button
           type="submit"
           disabled={!puedeGuardar}
-          className="h-14 rounded-xl bg-sky-700 text-lg font-semibold text-white active:bg-sky-800 disabled:bg-slate-300 disabled:text-slate-600"
+          className="h-14 rounded-xl bg-primario text-lg font-semibold text-sobre-color active:bg-primario-fuerte disabled:bg-borde disabled:text-tinta-3"
         >
           {enviando ? "Guardando…" : centavos > 0 ? `Registrar pago de ${formatearPlata(centavos, moneda)}` : "Registrar pago"}
         </button>
-        <Link href="/cobros" className="inline-flex min-h-toque items-center justify-center text-base font-medium text-slate-600">
+        <Link href="/cobros" className="inline-flex min-h-toque items-center justify-center text-base font-medium text-tinta-3">
           Cancelar
         </Link>
       </div>

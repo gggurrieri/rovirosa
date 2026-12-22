@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { armarFila, COLOR_MOTIVO, estadoDelDia, type MotivoBloqueo, NOMBRE_MOTIVO, rangoCalendario, rayadoMotivo, type Vista } from "@/lib/calendario";
 import { obtenerAgenda } from "@/lib/datos-calendario";
-import { formatearFecha, hoyEnArgentina, sumarDias } from "@/lib/formato";
+import { codigoViaje, formatearFecha, hoyEnArgentina, sumarDias } from "@/lib/formato";
 import { Grilla } from "./Grilla";
 import { Tour } from "@/components/tour/Tour";
 
@@ -28,7 +28,7 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
     armarFila(u.id, rango.dias, agenda.viajes, agenda.bloqueos).choques.map((c) => ({ unidad: u.nombre, ...c })),
   );
   const enlace = (cambios: Record<string, string>) => `/calendario?${new URLSearchParams({ vista, desde: rango.desde, ...cambios })}`;
-  const choquesBloqueo = typeof sp.choques === "string" ? sp.choques.split(",").filter(Boolean) : [];
+  const choquesBloqueo = typeof sp.choques === "string" ? sp.choques.split(",").filter((n) => /^\d{1,9}$/.test(n)).map(Number) : [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -41,14 +41,14 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
       </div>
       {soporte && <PedidosAsistente compacto />}
       {sp.bloqueo && (
-        <p role="status" className={`rounded-xl px-4 py-3 text-base font-medium ${choquesBloqueo.length ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-900"}`}>
+        <p role="status" className={`rounded-xl px-4 py-3 text-base font-medium ${choquesBloqueo.length ? "bg-advertencia-suave text-advertencia-tinta" : "bg-exito-suave text-exito-tinta"}`}>
           {choquesBloqueo.length
-            ? `⚠️ Bloqueo guardado, pero choca con ${choquesBloqueo.length === 1 ? "el viaje" : "los viajes"} ${choquesBloqueo.map((n) => `#${n}`).join(", ")}: reasignalos si hace falta.`
+            ? `⚠️ Bloqueo guardado, pero choca con ${choquesBloqueo.length === 1 ? "el viaje" : "los viajes"} ${choquesBloqueo.map((n) => codigoViaje(n)).join(", ")}: reasignalos si hace falta.`
             : "✅ Bloqueo guardado."}
         </p>
       )}
       {sp.anulado && (
-        <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-base font-medium text-emerald-900">
+        <p role="status" className="rounded-xl bg-exito-suave px-4 py-3 text-base font-medium text-exito-tinta">
           ✅ Bloqueo anulado.
         </p>
       )}
@@ -64,37 +64,37 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
               key={d}
               href={`/calendario?dia=${d}`}
               aria-current={dia === d ? "page" : undefined}
-              className={`flex h-11 items-center rounded-full border px-4 text-base font-medium ${dia === d ? "border-sky-700 bg-sky-50 text-sky-900" : "border-borde-campo bg-white"}`}
+              className={`flex h-11 items-center rounded-full border px-4 text-base font-medium ${dia === d ? "border-primario bg-primario-tenue text-primario-tinta" : "border-borde-campo bg-superficie"}`}
             >
               {t}
             </Link>
           ))}
           <form action="/calendario" className="flex w-full items-center gap-2">
-            <input key={dia} type="date" name="dia" defaultValue={dia} aria-label="Elegir día" className="h-11 min-w-0 flex-1 rounded-lg border border-borde-campo bg-white px-2 text-base" />
-            <button type="submit" className="h-11 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-white">
+            <input key={dia} type="date" name="dia" defaultValue={dia} aria-label="Elegir día" className="h-11 min-w-0 flex-1 rounded-lg border border-borde-campo bg-superficie px-2 text-base" />
+            <button type="submit" className="h-11 rounded-lg bg-tinta px-3 text-sm font-semibold text-sobre-color">
               Ver
             </button>
           </form>
         </nav>
-        <p className="text-base text-slate-600">{dia === hoy ? "Hoy" : formatearFecha(dia)}</p>
+        <p className="text-base text-tinta-3">{dia === hoy ? "Hoy" : formatearFecha(dia)}</p>
         <ul data-tour="calendario" className="flex flex-col gap-2">
           {delDia.unidades.map((u) => {
             const e = estadoDelDia(u.id, dia, delDia.viajes, delDia.bloqueos);
             const tono =
               e.tipo === "bloqueo" && e.bloqueo
                 ? COLOR_MOTIVO[e.bloqueo.motivo].borde
-                : { libre: "border-emerald-600", viaje: "border-sky-600", bloqueo: "border-slate-400", choque: "border-red-600" }[e.tipo];
+                : { libre: "border-exito", viaje: "border-primario", bloqueo: "border-borde-campo", choque: "border-peligro" }[e.tipo];
             return (
-              <li key={u.id} className={`rounded-2xl border-l-4 bg-white p-4 shadow-sm ${tono}`}>
+              <li key={u.id} className={`rounded-2xl border-l-4 bg-superficie p-4 shadow-sm ${tono}`}>
                 <p className="text-base font-semibold">{u.nombre}</p>
-                <p className={`text-base ${e.tipo === "libre" ? "font-medium text-emerald-800" : e.tipo === "choque" ? "font-medium text-red-700" : "text-slate-700"}`}>{e.texto}</p>
+                <p className={`text-base ${e.tipo === "libre" ? "font-medium text-exito-fuerte" : e.tipo === "choque" ? "font-medium text-peligro" : "text-tinta-2"}`}>{e.texto}</p>
                 {e.tipo === "libre" ? (
-                  <Link href={`/viajes/nuevo?unidad=${u.id}&fecha=${dia}`} className="mt-2 flex h-12 items-center justify-center rounded-xl bg-sky-700 text-base font-semibold text-white active:bg-sky-800">
+                  <Link href={`/viajes/nuevo?unidad=${u.id}&fecha=${dia}`} className="mt-2 flex h-12 items-center justify-center rounded-xl bg-primario text-base font-semibold text-sobre-color active:bg-primario-fuerte">
                     Cargar viaje
                   </Link>
                 ) : e.viaje ? (
-                  <Link href={`/viajes/${e.viaje.id}`} className="mt-1 inline-block py-1 text-sm font-medium text-sky-700">
-                    Ver viaje #{e.viaje.numero} →
+                  <Link href={`/viajes/${e.viaje.id}`} className="mt-1 inline-block py-1 text-sm font-medium text-primario">
+                    Ver viaje {codigoViaje(e.viaje.numero)} →
                   </Link>
                 ) : null}
               </li>
@@ -110,21 +110,21 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
       <section aria-label="Calendario por unidad" className="hidden flex-col gap-4 lg:flex">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Link href={enlace({ desde: rango.anterior })} aria-label="Anterior" className="flex h-10 w-10 items-center justify-center rounded-lg border border-borde-campo bg-white text-lg">
+            <Link href={enlace({ desde: rango.anterior })} aria-label="Anterior" className="flex h-10 w-10 items-center justify-center rounded-lg border border-borde-campo bg-superficie text-lg">
               ‹
             </Link>
             <p className="min-w-56 text-center text-base font-semibold">
               {corta(rango.desde)} al {formatearFecha(rango.hasta)}
             </p>
-            <Link href={enlace({ desde: rango.siguiente })} aria-label="Siguiente" className="flex h-10 w-10 items-center justify-center rounded-lg border border-borde-campo bg-white text-lg">
+            <Link href={enlace({ desde: rango.siguiente })} aria-label="Siguiente" className="flex h-10 w-10 items-center justify-center rounded-lg border border-borde-campo bg-superficie text-lg">
               ›
             </Link>
-            <Link href={enlace({ desde: hoy })} className="ml-2 flex h-10 items-center rounded-lg border border-borde-campo bg-white px-3 text-sm font-medium">
+            <Link href={enlace({ desde: hoy })} className="ml-2 flex h-10 items-center rounded-lg border border-borde-campo bg-superficie px-3 text-sm font-medium">
               Hoy
             </Link>
           </div>
           <div className="flex items-center gap-2">
-            <nav aria-label="Vista" className="flex rounded-lg border border-borde-campo bg-white p-1">
+            <nav aria-label="Vista" className="flex rounded-lg border border-borde-campo bg-superficie p-1">
               {[
                 ["2s", "2 semanas"],
                 ["mes", "Mes completo"],
@@ -133,20 +133,20 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
                   key={v}
                   href={`/calendario?${new URLSearchParams({ vista: v, desde: v === "2s" && hoy >= rango.desde && hoy <= rango.hasta ? hoy : rango.desde })}`}
                   aria-current={vista === v ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium ${vista === v ? "bg-sky-700 text-white" : "text-slate-700"}`}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium ${vista === v ? "bg-primario text-sobre-color" : "text-tinta-2"}`}
                 >
                   {t}
                 </Link>
               ))}
             </nav>
-            <Link href={`/calendario/bloquear?desde=${rango.desde < hoy ? hoy : rango.desde}`} className="flex h-10 items-center rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white">
+            <Link href={`/calendario/bloquear?desde=${rango.desde < hoy ? hoy : rango.desde}`} className="flex h-10 items-center rounded-lg bg-tinta px-4 text-sm font-semibold text-sobre-color">
               Bloquear
             </Link>
           </div>
         </div>
 
         {choques.length > 0 && (
-          <section aria-label="Choques" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-900">
+          <section aria-label="Choques" className="rounded-xl bg-peligro-suave px-4 py-3 text-base text-peligro-tinta">
             <p className="font-semibold">⚠️ {choques.length === 1 ? "Hay un choque" : `Hay ${choques.length} choques`} en estos días:</p>
             <ul className="list-disc pl-5">
               {choques.map((c) => (
@@ -161,11 +161,11 @@ export default async function Calendario({ searchParams }: PageProps<"/calendari
         <div data-tour="calendario">
         <Grilla dias={rango.dias} hoy={hoy} unidades={agenda.unidades} viajes={agenda.viajes} bloqueos={agenda.bloqueos} />
         </div>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-tinta-3">
           Tocá un día libre para cargar un viaje en esa unidad. ⚠ = viaje sin llegada estimada (ocupa solo el día de salida). Los bloqueos van
           rayados, con un color por motivo:
         </p>
-        <ul aria-label="Colores de los bloqueos" className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-700">
+        <ul aria-label="Colores de los bloqueos" className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-tinta-2">
           {(Object.keys(NOMBRE_MOTIVO) as MotivoBloqueo[]).map((m) => (
             <li key={m} className="flex items-center gap-1.5">
               <span aria-hidden="true" className={`h-3.5 w-6 rounded-sm border ${COLOR_MOTIVO[m].borde}`} style={rayadoMotivo(m)} />

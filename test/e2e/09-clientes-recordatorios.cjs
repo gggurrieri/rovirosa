@@ -9,8 +9,8 @@ c.sql("update public.empresas set recordatorio_2_dias = 300, aviso_dueno_dias = 
 // Un auto del viaje #12 (en viaje) ya entregado, para la grilla
 // Sin patente ni chasis no se entrega (entrega 1b): se le carga un chasis al auto del viaje #12
 c.sql(`update public.vehiculos set vin = upper(left(md5(id::text), 17)) where dominio is null and vin is null
-  and id in (select vehiculo_id from public.items_viaje where viaje_id = (select id from public.viajes where numero = 12))`);
-c.sql(`update public.items_viaje set fecha_entrega = public.hoy_ar() where id = (select id from public.items_viaje where viaje_id = (select id from public.viajes where numero = 12) order by id limit 1)`);
+  and id in (select vehiculo_id from public.items_viaje where viaje_id = (select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12))`);
+c.sql(`update public.items_viaje set fecha_entrega = public.hoy_ar() where id = (select id from public.items_viaje where viaje_id = (select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12) order by id limit 1)`);
 
 /** Intercepta el link de WhatsApp: no sale a internet, se guarda la dirección para revisarla. */
 async function capturarWhatsApp(page) {

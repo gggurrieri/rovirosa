@@ -1,7 +1,7 @@
 // Calendario por unidad: rango de días, barras (viajes y bloqueos) en carriles,
 // choques y el estado de cada unidad en un día. Funciones puras.
 
-import { formatearFecha, sumarDias } from "./formato";
+import { codigoViaje, formatearFecha, sumarDias } from "./formato";
 import type { EstadoViaje } from "./viajes";
 
 export type Vista = "2s" | "mes";
@@ -95,7 +95,7 @@ export function armarFila(unidadId: string, dias: string[], viajes: ViajeCal[], 
       .map((v) => ({
         tipo: "viaje" as const,
         id: v.id,
-        etiqueta: `#${v.numero}`,
+        etiqueta: codigoViaje(v.numero),
         detalle: `${v.origen} → ${v.destino}`,
         desde: v.fecha_salida,
         hasta: v.fecha_llegada ?? v.fecha_salida,
@@ -150,12 +150,12 @@ export function estadoDelDia(unidadId: string, dia: string, viajes: ViajeCal[], 
   const b = bloqueos.filter((x) => x.unidad_id === unidadId && x.desde <= dia && x.hasta >= dia);
   if (v.length + b.length === 0) return { tipo: "libre" as const, texto: "Libre" };
   if (v.length + b.length > 1) {
-    return { tipo: "choque" as const, texto: `Choque: ${unirY([...v.map((x) => `#${x.numero}`), ...b.map((x) => NOMBRE_MOTIVO[x.motivo])])}`, viaje: v[0] };
+    return { tipo: "choque" as const, texto: `Choque: ${unirY([...v.map((x) => codigoViaje(x.numero)), ...b.map((x) => NOMBRE_MOTIVO[x.motivo])])}`, viaje: v[0] };
   }
   if (v.length === 1) {
     const x = v[0];
     const vuelve = x.fecha_llegada ? ` (vuelve el ${corta(x.fecha_llegada)})` : "";
-    return { tipo: "viaje" as const, texto: `En viaje #${x.numero} · ${x.origen} → ${x.destino}${vuelve}`, viaje: x };
+    return { tipo: "viaje" as const, texto: `En viaje ${codigoViaje(x.numero)} · ${x.origen} → ${x.destino}${vuelve}`, viaje: x };
   }
   return { tipo: "bloqueo" as const, texto: `${NOMBRE_MOTIVO[b[0].motivo]} hasta el ${corta(b[0].hasta)}`, bloqueo: b[0] };
 }

@@ -2,7 +2,7 @@
 // comparte (no se abre suelto: en el iPhone no habría forma de volver a la app).
 const c = require("./comun.cjs");
 
-const V12 = c.sql("select id from public.viajes where numero = 12");
+const V12 = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12");
 // Los autos del viaje #12 no tienen patente ni chasis en la base de prueba: sin eso no se entregan
 // (entrega 1b, se prueba en 58-identificacion). Acá se les carga un chasis.
 c.sql(`update public.vehiculos set vin = upper(left(md5(id::text), 17)) where dominio is null and vin is null
@@ -47,7 +47,7 @@ async function firmar(page, grupo) {
   // 2. "Ver la constancia" queda dentro de la app, con forma de volver
   await Promise.all([cel.waitForURL(/\/viajes\/[0-9a-f-]{36}\/constancias\/\d+$/), hecho.locator("a:has-text('Ver la constancia')").click()]);
   const t = await c.texto(cel);
-  c.ok(t.includes("Volver al viaje #12") && t.includes("Constancia de entrega N°") && t.includes("Juan Pérez · DNI 30.123.456"), "La constancia se ve en una pantalla de la app, con \"Volver al viaje\"");
+  c.ok(t.includes("Volver al viaje V-0012") && t.includes("Constancia de entrega N°") && t.includes("Juan Pérez · DNI 30.123.456"), "La constancia se ve en una pantalla de la app, con \"Volver al viaje\"");
   c.ok((await cel.locator("img[alt='Firma de Juan Pérez']").evaluate((i) => i.complete && i.naturalWidth > 0)), "Se ve la firma");
   c.ok(!/\$|precio|saldo/i.test(await cel.locator("article").innerText()), "La constancia no muestra precios");
   c.ok(await c.sinScrollHorizontal(cel), "Sin scroll horizontal a 375 px");

@@ -25,7 +25,7 @@ const pedir = (url) => fetch(url, { redirect: "manual" }); // sin cookies, como 
   const ics = await r.text();
   const n = c.sql("select numero from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and estado <> 'cancelado' and coalesce(fecha_llegada_estimada, fecha_salida) >= public.hoy_ar() - 31 order by fecha_salida desc limit 1");
   c.ok(r.status === 200 && r.headers.get("content-type").startsWith("text/calendar") && ics.startsWith("BEGIN:VCALENDAR"), "El link devuelve un calendario sin iniciar sesión");
-  c.ok(ics.includes(`SUMMARY:#${n} `), `Trae el viaje #${n}`);
+  c.ok(ics.includes(`SUMMARY:${c.codigo(n)} `), `Trae el viaje ${c.codigo(n)}`);
   const clientes = c.sql("select string_agg(nombre, '|') from public.clientes").split("|");
   const plano = ics.replace(/\r\n /g, "");
   c.ok(!clientes.some((x) => plano.includes(x)) && !/\$|precio|saldo/i.test(plano), "Sin nombres de clientes ni montos");
@@ -38,7 +38,7 @@ const pedir = (url) => fetch(url, { redirect: "manual" }); // sin cookies, como 
   c.ok(nuevo !== link && (await pedir(link)).status === 404 && (await pedir(nuevo)).status === 200, "Generar un link nuevo corta el anterior");
 
   // Botón en el detalle del viaje
-  const id = c.sql(`select id from public.viajes where numero = ${n}`);
+  const id = c.sql(`select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = ${n}`);
   await page.goto(`${c.APP}/viajes/${id}`);
   const href = await page.locator("a:has-text('Agregar a Google Calendar')").getAttribute("href");
   const salida = c.sql(`select to_char(fecha_salida, 'YYYYMMDD') from public.viajes where id = '${id}'`);

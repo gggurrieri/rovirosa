@@ -6,7 +6,7 @@
 // En el celular (375 px) y en la computadora (1280 px), sin scroll horizontal. Nunca dice «VIN».
 const c = require("./comun.cjs");
 
-const V12 = c.sql("select id from public.viajes where numero = 12");
+const V12 = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12");
 // Dos autos del viaje #12 (en viaje), sin patente: al primero se le carga y tiene constancia
 const [ITEM, NOMBRE, VEHICULO] = c.sql(`select id || '|' || vehiculo || '|' || (select vehiculo_id from items_viaje where id = s.id) from v_items_saldo s
   where viaje_id = '${V12}' and not exists (select 1 from items_viaje i join vehiculos v on v.id = i.vehiculo_id where i.id = s.id and v.dominio is not null)
@@ -90,12 +90,12 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   // 3. Celular: buscar desde Viajes por patente parcial
   await cel.goto(`${c.APP}/viajes`);
   await c.texto(cel);
-  await cel.fill("input[aria-label='Buscar por patente o chasis']", "987");
-  await Promise.all([cel.waitForURL(/\/buscar\?q=987/), cel.press("input[aria-label='Buscar por patente o chasis']", "Enter")]);
+  await cel.fill("input[aria-label='Buscar por patente, chasis o código de viaje']", "987");
+  await Promise.all([cel.waitForURL(/\/buscar\?q=987/), cel.press("input[aria-label='Buscar por patente, chasis o código de viaje']", "Enter")]);
   t = await c.texto(cel);
   c.ok(t.includes("Audi A4 · AB 987 CD") && t.includes("N.º de chasis WAUZZZ8K9BA123456"), "Por patente parcial encuentra el auto, con la patente con espacios");
   c.ok(/Juan Pérez/.test(t) && (await cel.locator("main a[href^='/clientes/']").count()) >= 1, "Muestra el cliente con link a su ficha");
-  c.ok(/#\d+ · \d\d\/\d\d\/\d{4}/.test(t) && t.includes("Buenos Aires → Rosario") && t.includes("Programado"), "Cada viaje con número, fecha, origen → destino y estado");
+  c.ok(/V-\d{4} · \d\d\/\d\d\/\d{4}/.test(t) && t.includes("Buenos Aires → Rosario") && t.includes("Programado"), "Cada viaje con número, fecha, origen → destino y estado");
   c.ok(!/\bVIN\b/.test(t), "La búsqueda no dice VIN");
   c.ok(await c.sinScrollHorizontal(cel), "Resultados sin scroll horizontal a 375 px");
   await cel.screenshot({ path: `${c.CAPTURAS}/buscar-3-resultados-cel.png`, fullPage: true });
@@ -105,7 +105,7 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   // 4. Por los últimos 6 del chasis: el auto del viaje #12 con su constancia
   await cel.goto(`${c.APP}/buscar?q=004352`);
   t = await c.texto(cel);
-  c.ok(t.includes("AC 111 BB") && t.includes("#12") && t.includes("Ver constancia"), "Por los últimos 6 del chasis encuentra el auto del viaje #12, con su constancia");
+  c.ok(t.includes("AC 111 BB") && t.includes("V-0012") && t.includes("Ver constancia"), "Por los últimos 6 del chasis encuentra el auto del viaje V-0012, con su constancia");
   await Promise.all([
     cel.waitForURL(new RegExp(`/viajes/${V12}/constancias/${CONSTANCIA}$`)),
     cel.click("main a:has-text('Ver constancia')"),
@@ -157,8 +157,8 @@ const CONSTANCIA = c.sql(`select numero from constancias where token = repeat('c
   await c.entrar(pc, "dueno@demo.com");
   await pc.goto(`${c.APP}/viajes`);
   await c.texto(pc);
-  c.ok(!(await pc.locator("input[aria-label='Buscar por patente o chasis']").isVisible()), "En la compu el campo de Viajes no se repite (está en el menú)");
-  await Promise.all([pc.waitForURL(/\/buscar$/), pc.click("[data-menu-lateral] a:has-text('Buscar auto')")]);
+  c.ok(!(await pc.locator("input[aria-label='Buscar por patente, chasis o código de viaje']").isVisible()), "En la compu el campo de Viajes no se repite (está en el menú)");
+  await Promise.all([pc.waitForURL(/\/buscar$/), pc.click("[data-menu-lateral] a:has-text('Buscar')")]);
   await pc.fill("#buscar-auto", "ab987");
   await Promise.all([pc.waitForURL(/\/buscar\?q=ab987/), pc.click("main button:has-text('Buscar')")]);
   t = await c.texto(pc);

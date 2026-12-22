@@ -78,7 +78,7 @@ function viajeConCarga(dias, estado, litros) {
   await cel.goto(`${c.APP}/`);
   const aviso = cel.locator("section[aria-label='Avisos de combustible']");
   const tAviso = await aviso.innerText();
-  c.ok(tAviso.includes("Mosquito 1 · Chofer A") && tAviso.includes(`#${v2.numero} (+28%)`) && tAviso.includes(`#${v1.numero} (+28%)`), "Inicio: \"Combustible de más\" con la unidad, el chofer y los 2 viajes");
+  c.ok(tAviso.includes("Mosquito 1 · Chofer A") && tAviso.includes(`${c.codigo(v2.numero)} (+28%)`) && tAviso.includes(`${c.codigo(v1.numero)} (+28%)`), "Inicio: \"Combustible de más\" con la unidad, el chofer y los 2 viajes");
   c.ok(await c.sinScrollHorizontal(cel), "Inicio con el aviso, sin scroll horizontal a 375 px");
   await aviso.waitFor();
   await cel.waitForTimeout(300);

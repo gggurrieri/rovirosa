@@ -60,4 +60,19 @@ select estado_cobro as tras_anular from v_items_saldo where id = (select id from
 
 \echo '--- 9. La auditoría registró los cambios'
 select tabla, accion, count(*) from auditoria where tabla = 'pagos' group by 1, 2 order by 1, 2;
+
+\echo '--- 10. Código de viaje por empresa (20270119): cada empresa numera desde 1 y no ve la cuenta de las otras'
+reset role;
+insert into unidades (id, empresa_id, nombre, tipo, capacidad_autos) values ('cccccccc-0000-4000-8000-0000000000a9', '00000000-0000-4000-8000-000000000002', 'Mosquito ajeno', 'mosquito', 8);
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+insert into viajes (id, fecha_salida, origen, destino, unidad_id, numero) values ('cccccccc-0000-4000-8000-000000000001', '2026-12-20', 'Rosario', 'Salta', 'cccccccc-0000-4000-8000-0000000000a9', 999) returning numero as primer_viaje_otra_empresa_debe_ser_1;
+select count(*) as viajes_de_rovirosa_que_ve_la_otra from viajes where empresa_id = '00000000-0000-4000-8000-000000000001';
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+select count(*) as ve_el_viaje_ajeno_por_id_debe_ser_0 from viajes where id = 'cccccccc-0000-4000-8000-000000000001';
+select count(*) as viajes_numero_1_debe_ser_1 from viajes where numero = 1;
+\echo '    (lo siguiente debe fallar: el número no se cambia)'
+update viajes set numero = 100 where numero = 1;
+\echo '    (lo siguiente debe fallar con 42501: cargar en otra empresa)'
+insert into viajes (empresa_id, fecha_salida, origen, destino) values ('00000000-0000-4000-8000-000000000002', '2026-12-20', 'X', 'Y');
 reset role;

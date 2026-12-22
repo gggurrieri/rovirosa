@@ -14,7 +14,7 @@ c.sql(`select set_config('request.jwt.claim.sub', '${DUENO}', false);
     p_aplicaciones => jsonb_build_array(jsonb_build_object('item_id',
       (select i.id from public.items_viaje i join public.vehiculos v on v.id = i.vehiculo_id where i.viaje_id = '${VIAJE}' and v.marca = 'Audi'), 'monto_centavos', 60000000)));`);
 const numero = c.sql(`select numero from public.viajes where id = '${VIAJE}'`);
-const entregado = c.sql("select id from public.viajes where numero = 2"); // entregado, un solo auto
+const entregado = c.sql("select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 2"); // entregado, un solo auto
 const fecha = (iso) => iso.split("-").reverse().join("/");
 
 (async () => {
@@ -36,7 +36,7 @@ const fecha = (iso) => iso.split("-").reverse().join("/");
   await page.screenshot({ path: `${c.CAPTURAS}/f1-editar.png`, fullPage: true });
   await Promise.all([page.waitForURL(/editado=1/), guardar().click()]);
   const t2 = await c.texto(page);
-  c.ok(t2.includes(`Viaje #${numero} actualizado (1 cambio)`) && t2.includes(fecha(c.dias(7))), "Se guarda la fecha nueva y avisa");
+  c.ok(t2.includes(`Viaje ${c.codigo(numero)} actualizado (1 cambio)`) && t2.includes(fecha(c.dias(7))), "Se guarda la fecha nueva y avisa");
   await page.goto(`${c.APP}/viajes?q=${numero}`);
   c.ok((await c.texto(page)).includes(fecha(c.dias(7))), "La grilla muestra la fecha nueva");
 

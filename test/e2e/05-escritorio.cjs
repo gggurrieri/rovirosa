@@ -80,8 +80,8 @@ const c = require("./comun.cjs");
   await aplicar(/cliente=/);
   await c.texto(page);
   const t3 = await totales();
-  c.ok((await numeros()).join(",") === "4,3,1" && t3.includes("Facturado $ 3.650.000") && t3.includes("autos de Concesionaria Norte"),
-    `Concesionaria Norte: viajes #4, #3 y #1 y $ 3.650.000 de sus autos (${(await numeros()).join(",")})`);
+  c.ok((await numeros()).join(",") === "V-0004,V-0003,V-0001" && t3.includes("Facturado $ 3.650.000") && t3.includes("autos de Concesionaria Norte"),
+    `Concesionaria Norte: viajes V-0004, V-0003 y V-0001 y $ 3.650.000 de sus autos (${(await numeros()).join(",")})`);
 
   // Criterio 4: cobro con saldo
   await page.goto(`${c.APP}/viajes`);
@@ -93,16 +93,16 @@ const c = require("./comun.cjs");
   // Criterio 7: orden por saldo
   await Promise.all([page.waitForURL(/orden=saldo/), page.click("th a:has-text('Saldo')")]);
   await c.texto(page);
-  c.ok((await numeros())[0] === "7" && (await page.locator("th[aria-sort=descending]").innerText()).includes("Saldo"), "Orden por saldo: primero el #7");
+  c.ok((await numeros())[0] === "V-0007" && (await page.locator("th[aria-sort=descending]").innerText()).includes("Saldo"), "Orden por saldo: primero el V-0007");
 
   // Criterio 8: abrir un viaje y volver conserva filtros y orden
   const conFiltros = page.url();
   await Promise.all([page.waitForURL(/\/viajes\/[0-9a-f-]{36}$/), filas().first().click()]);
-  c.ok((await c.texto(page)).includes("#7"), "Clic en la fila abre el viaje #7");
+  c.ok((await c.texto(page)).includes("Viaje V-0007"), "Clic en la fila abre el viaje V-0007");
   await page.goBack();
   await page.waitForURL(conFiltros);
   await c.texto(page);
-  c.ok((await filas().count()) === 6 && (await numeros())[0] === "7", "\"Atrás\" vuelve con los filtros y el orden");
+  c.ok((await filas().count()) === 6 && (await numeros())[0] === "V-0007", "\"Atrás\" vuelve con los filtros y el orden");
   const otraPestana = await c.nuevaPagina(navegador, { ancho: 1280 });
   await c.entrar(otraPestana, "dueno@demo.com");
   await otraPestana.goto(conFiltros);
@@ -120,7 +120,7 @@ const c = require("./comun.cjs");
   c.ok(archivo.headers()["content-type"].startsWith("text/csv") && /attachment; filename="viajes-\d{4}-\d{2}-\d{2}\.csv"/.test(archivo.headers()["content-disposition"]),
     "Se descarga como archivo viajes-AAAA-MM-DD.csv");
   c.ok(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf, "El CSV empieza con la marca UTF-8 (acentos bien en Excel)");
-  c.ok(lineas.length === 7 && lineas[1].startsWith("7;") && lineas[1].includes(";3200000;"), "CSV: encabezado + 6 viajes, primero el #7 con 3200000 (número que Excel suma)");
+  c.ok(lineas.length === 7 && lineas[1].startsWith("V-0007;") && lineas[1].includes(";3200000;"), "CSV: encabezado + 6 viajes, primero el V-0007 con 3200000 (número que Excel suma)");
   c.ok(csv.includes("Córdoba"), "CSV con tildes");
 
   // Criterio 5 y 6: texto y fechas (invertidas)

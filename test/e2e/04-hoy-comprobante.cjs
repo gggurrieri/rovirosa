@@ -106,19 +106,19 @@ const cobradoDelMes = () =>
   const numeroAtrasado = crearViaje(c.dias(-1), "Pinamar");
   await page.goto(`${c.APP}/`);
   t = await c.texto(page);
-  c.ok(t.includes("Viajes que no salieron (1)") && t.includes(`#${numeroAtrasado}`) && t.includes("debía salir el"), `Atrasados: #${numeroAtrasado} debía salir ayer`);
+  c.ok(t.includes("Viajes que no salieron (1)") && t.includes(c.codigo(numeroAtrasado)) && t.includes("debía salir el"), `Atrasados: ${c.codigo(numeroAtrasado)} debía salir ayer`);
   await page.screenshot({ path: `${c.CAPTURAS}/h3-hoy.png`, fullPage: true });
-  const tarjeta = () => page.locator("li", { hasText: `#${numeroHoy} · hoy` });
+  const tarjeta = () => page.locator("li", { hasText: `${c.codigo(numeroHoy)} · hoy` });
   await Promise.all([page.waitForURL(/hecho=/), tarjeta().getByRole("button", { name: "Empezó" }).click()]);
   t = await c.texto(page);
-  c.ok(t.includes(`Viaje #${numeroHoy}: en viaje.`) && c.sql(`select estado from viajes where numero = ${numeroHoy}`) === "en_viaje", "Empezó el viaje: pasa a En viaje con aviso");
+  c.ok(t.includes(`Viaje ${c.codigo(numeroHoy)}: en viaje.`) && c.sql(`select estado from viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = ${numeroHoy}`) === "en_viaje", "Empezó el viaje: pasa a En viaje con aviso");
   await Promise.all([page.waitForURL(/hacia=programado/), page.getByRole("button", { name: "Deshacer" }).click()]);
-  c.ok(c.sql(`select estado from viajes where numero = ${numeroHoy}`) === "programado", "Deshacer lo devuelve a Programado");
+  c.ok(c.sql(`select estado from viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = ${numeroHoy}`) === "programado", "Deshacer lo devuelve a Programado");
   await c.texto(page);
   await Promise.all([page.waitForURL(/hacia=en_viaje/), tarjeta().getByRole("button", { name: "Empezó" }).click()]);
   await c.texto(page);
   // Terminar = entregar con firma (deja constancia): lleva a la pantalla de firma
-  const enViaje = page.locator("section#en-curso li", { hasText: `#${numeroHoy}` });
+  const enViaje = page.locator("section#en-curso li", { hasText: c.codigo(numeroHoy) });
   await Promise.all([page.waitForURL(/\/entregar$/), enViaje.getByRole("link", { name: "Entregar" }).click()]);
   await page.locator("canvas[aria-label='Recuadro para firmar']").waitFor({ timeout: 10000 }).catch(() => {});
   c.ok((await page.locator("canvas[aria-label='Recuadro para firmar']").count()) === 1, "En viaje: \"Entregar\" abre la firma directo (un solo cliente)");

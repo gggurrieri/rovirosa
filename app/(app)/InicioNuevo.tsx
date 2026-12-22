@@ -9,7 +9,7 @@ import { ChipEtapa } from "@/components/Cobranza";
 import { Boton } from "@/components/ui";
 import type { Alerta } from "@/lib/combustible";
 import { type FilaCobranza, linkLlamada } from "@/lib/cobranza";
-import { formatearFecha } from "@/lib/formato";
+import { codigoViaje, formatearFecha } from "@/lib/formato";
 import { type Mes, puedeEmpezar, type ViajeHoy } from "@/lib/hoy";
 import { type Bloque, fechaLarga, horaEnArgentina, nombreDePila, ordenarBloques, saludo } from "@/lib/inicio";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
@@ -242,7 +242,7 @@ function ParaHoy() {
 }
 
 const CLASE_ACCION =
-  "flex min-h-toque items-center rounded-control bg-primario px-4 text-base font-semibold text-white active:bg-primario-fuerte disabled:opacity-60";
+  "flex min-h-toque items-center rounded-control bg-primario px-4 text-base font-semibold text-sobre-color active:bg-primario-fuerte disabled:opacity-60";
 
 function Numero({ href, valor, texto }: { href: string; valor: number; texto: string }) {
   return (
@@ -259,7 +259,7 @@ function Numero({ href, valor, texto }: { href: string; valor: number; texto: st
  */
 function Plata({ clase, porCobrar, vencido }: { clase: string; porCobrar: TipoMontos; vencido: TipoMontos }) {
   return (
-    <section aria-label="Plata" className={`${clase} divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta`}>
+    <section aria-label="Plata" className={`${clase} divide-y divide-borde-suave rounded-tarjeta bg-superficie shadow-tarjeta`}>
       <Link href="/cobros?ver=todos" className="@container flex min-w-0 flex-col px-4 pt-4 pb-3 active:bg-fondo">
         <span className="text-base font-medium text-tinta-2">Por cobrar</span>
         <span data-monto className="block text-[clamp(1.25rem,12cqi,2rem)] leading-tight font-bold wrap-anywhere tabular-nums">
@@ -289,7 +289,7 @@ function FilaPlata({ href, titulo, montos, color = "" }: { href: string; titulo:
 }
 
 const CLASE_WHATSAPP =
-  "flex min-h-toque items-center rounded-control bg-emerald-700 px-4 text-base font-semibold text-white active:bg-emerald-800 disabled:opacity-60";
+  "flex min-h-toque items-center rounded-control bg-exito px-4 text-base font-semibold text-sobre-color active:bg-exito-fuerte disabled:opacity-60";
 
 /** Un cliente que debe: nombre, cuánto y desde cuándo, y a la derecha su acción. */
 function FilaCobro({ f, children }: { f: FilaCobranza; children: React.ReactNode }) {
@@ -344,7 +344,7 @@ function Filas({
       {cantidad === 0 ? (
         <p className="rounded-tarjeta bg-superficie px-4 py-3 text-base text-tinta-3 shadow-tarjeta">{vacio}</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-tarjeta bg-superficie shadow-tarjeta">{children}</ul>
+        <ul className="divide-y divide-borde-suave rounded-tarjeta bg-superficie shadow-tarjeta">{children}</ul>
       )}
       {mas && (
         <Link href="/cobros" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
@@ -364,7 +364,7 @@ function FilaViaje({ v, hoy, detalle, alerta = false, children }: { v: ViajeHoy;
           {v.origen} → {v.destino}
         </p>
         <p className={`text-sm ${alerta ? "font-medium text-advertencia-fuerte" : "text-tinta-3"}`}>
-          #{v.numero} · {alerta ? detalle : `${v.fecha_salida === hoy ? "hoy" : formatearFecha(v.fecha_salida)} · ${detalle}`}
+          {codigoViaje(v.numero)} · {alerta ? detalle : `${v.fecha_salida === hoy ? "hoy" : formatearFecha(v.fecha_salida)} · ${detalle}`}
         </p>
       </Link>
       {children && <div className="flex shrink-0 items-center gap-1 empty:hidden">{children}</div>}

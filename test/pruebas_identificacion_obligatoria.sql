@@ -33,8 +33,8 @@ create temp table r as
 select '77777777-1b00-4000-8000-000000000001'::uuid as v1,   -- programado: Audi R8 «lo completo después»
        '77777777-1b00-4000-8000-000000000002'::uuid as v2,   -- programado: 3 autos de un cliente (patente, chasis, nada)
        '77777777-1b00-4000-8000-000000000003'::uuid as v3,   -- se cancela con un auto sin datos
-       (select id from public.viajes where numero = 12) as v12,
-       (select id from public.viajes where numero = 11) as v11,
+       (select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 12) as v12,
+       (select id from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and numero = 11) as v11,
        (select i.id from public.items_viaje i join public.vehiculos ve on ve.id = i.vehiculo_id
          where ve.modelo = '911 Carrera' and i.fecha_entrega is null) as porsche_item,
        (select i.id from public.items_viaje i join public.vehiculos ve on ve.id = i.vehiculo_id

@@ -16,7 +16,7 @@ const datos: DatosExportacion = {
   clientes: [{ id: "c1", nombre: "=Concesionaria Norte", whatsapp: "+5491100000000" }],
   unidades: [{ id: "un1", nombre: "Mosquito 1" }],
   choferes: [{ id: "ch1", nombre: "Carlos" }],
-  viajes: [{ id: "v1", numero: 12, fecha_salida: "2026-11-21", origen: "Buenos Aires", destino: "Mar del Plata", unidad_id: "un1", chofer_id: "ch1", estado: "en_viaje", creado_por: "u1", creado_en: "2026-11-20T03:30:00Z" }],
+  viajes: [{ id: "v1", numero: 12, numero_anterior: 187, fecha_salida: "2026-11-21", origen: "Buenos Aires", destino: "Mar del Plata", unidad_id: "un1", chofer_id: "ch1", estado: "en_viaje", creado_por: "u1", creado_en: "2026-11-20T03:30:00Z" }],
   items: [{ id: "i1", viaje_id: "v1", cliente_id: "c1", moneda: "ARS", precio_centavos: 60000000, fecha_entrega: null }],
   saldos: [{ id: "i1", viaje_numero: 12, vehiculo: "Porsche 911", cobrado_centavos: 10000050, saldo_centavos: 49999950, estado_cobro: "parcial", vencido: false }],
   pagos: [{ id: "p1", cliente_id: "c1", fecha: "2026-11-22", moneda: "ARS", monto_centavos: 10000050, comprobante_path: "x/y.pdf", creado_por: "u1" }],
@@ -52,10 +52,11 @@ describe("archivosExportacion", () => {
   });
 
   it("cambia ids por nombres y formatea fechas, horas y montos argentinos", () => {
-    expect(csv("viajes.csv")[1]).toBe("12;21/11/2026;;Buenos Aires;Mar del Plata;;Mosquito 1;Carlos;En viaje;;;;;Rodrigo;20/11/2026 00:30");
+    expect(csv("viajes.csv")[0].startsWith("Código;Número anterior;Salida")).toBe(true);
+    expect(csv("viajes.csv")[1]).toBe("V-0012;187;21/11/2026;;Buenos Aires;Mar del Plata;;Mosquito 1;Carlos;En viaje;;;;;Rodrigo;20/11/2026 00:30");
     const auto = csv("autos.csv")[1].split(";");
-    expect(auto.slice(0, 11)).toEqual(["#12", "", "", "", "'=Concesionaria Norte", "", "$", "600000", "100000,50", "499999,50", "Parcial"]);
-    expect(csv("aplicaciones_pago.csv")[1]).toContain("Porsche 911 (viaje #12)");
+    expect(auto.slice(0, 11)).toEqual(["V-0012", "", "", "", "'=Concesionaria Norte", "", "$", "600000", "100000,50", "499999,50", "Parcial"]);
+    expect(csv("aplicaciones_pago.csv")[1]).toContain("Porsche 911 (viaje V-0012)");
     expect(csv("pagos.csv")[1]).toContain(";Sí;"); // tiene comprobante, sin la ruta interna
     expect(csv("pagos.csv").join()).not.toContain("x/y.pdf");
     expect(csv("tarifas_consumo.csv")[1]).toBe("(no disponible);Mosquito 1;123,5");
@@ -73,8 +74,8 @@ describe("archivosExportacion", () => {
 
   it("constancias con quién recibió y su DNI, sin firma ni link", () => {
     expect(csv("constancias.csv")[0]).not.toMatch(/firma|token|link/i);
-    expect(csv("constancias.csv")[1]).toBe("7;#12;Concesionaria Norte;Ana Gómez;27888999;;;22/11/2026 23:10;Chofer (link);;;");
-    expect(csv("constancias_autos.csv")[1]).toBe("7;Porsche 911 (viaje #12);No;i1");
+    expect(csv("constancias.csv")[1]).toBe("7;V-0012;Concesionaria Norte;Ana Gómez;27888999;;;22/11/2026 23:10;Chofer (link);;;");
+    expect(csv("constancias_autos.csv")[1]).toBe("7;Porsche 911 (viaje V-0012);No;i1");
   });
 
   it("usuarios sin email y el historial con el cambio en texto", () => {

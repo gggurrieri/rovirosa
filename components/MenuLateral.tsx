@@ -58,7 +58,7 @@ export function MenuLateral({
   return (
     <aside
       data-menu-lateral
-      className="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col bg-primario-fuerte text-white transition-[width] duration-150 motion-reduce:transition-none lg:flex menu-cerrado:w-16"
+      className="fixed inset-y-0 left-0 z-10 hidden w-60 flex-col bg-primario-fuerte text-sobre-color transition-[width] duration-150 motion-reduce:transition-none lg:flex menu-cerrado:w-16"
     >
       <div className="flex items-start gap-1 px-3 py-4 menu-cerrado:justify-center">
         <p className="min-w-0 flex-1 px-3 py-2 text-lg font-semibold leading-tight menu-cerrado:sr-only">
@@ -72,7 +72,7 @@ export function MenuLateral({
           aria-controls="menu-secciones"
           aria-label={cerrado ? "Abrir menú" : "Achicar menú"}
           title={cerrado ? "Abrir menú" : "Achicar menú"}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-primario-suave hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-primario-suave hover:bg-sobre-color/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sobre-color"
         >
           {/* Abierto: «« (achicar). Achicado: ☰ (abrir). Lo decide el CSS (menu-cerrado:), así no parpadea al cargar. */}
           <svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6 menu-cerrado:hidden" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
@@ -83,24 +83,24 @@ export function MenuLateral({
           </svg>
         </button>
       </div>
-      {/* Buscar un auto por patente o chasis: a la vista, arriba de las secciones (no es una sección más). */}
+      {/* Buscar un auto por patente o chasis, o un viaje por su código: a la vista, arriba de las secciones (no es una sección más). */}
       <div className="px-3 pb-4 menu-cerrado:px-2">
         <Link
           href="/buscar"
           aria-current={ruta.startsWith("/buscar") ? "page" : undefined}
-          className={`group relative flex h-11 items-center gap-3 rounded-lg border border-white/30 px-3 text-base font-medium menu-cerrado:justify-center menu-cerrado:px-0 ${
-            ruta.startsWith("/buscar") ? "bg-white/15 text-white" : "text-primario-suave hover:bg-white/10"
+          className={`group relative flex h-11 items-center gap-3 rounded-lg border border-sobre-color/30 px-3 text-base font-medium menu-cerrado:justify-center menu-cerrado:px-0 ${
+            ruta.startsWith("/buscar") ? "bg-sobre-color/15 text-sobre-color" : "text-primario-suave hover:bg-sobre-color/10"
           }`}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
             <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4.5 4.5" />
           </svg>
-          <span className="min-w-0 flex-1 truncate menu-cerrado:sr-only">Buscar auto</span>
+          <span className="min-w-0 flex-1 truncate menu-cerrado:sr-only">Buscar</span>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-md bg-tinta px-2.5 py-1.5 text-sm font-medium text-white shadow-lg menu-cerrado:group-hover:block menu-cerrado:group-focus-visible:block"
+            className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-md bg-tinta px-2.5 py-1.5 text-sm font-medium text-sobre-color shadow-lg menu-cerrado:group-hover:block menu-cerrado:group-focus-visible:block"
           >
-            Buscar auto por patente o chasis
+            Buscar por patente, chasis o código de viaje
           </span>
         </Link>
       </div>
@@ -110,7 +110,7 @@ export function MenuLateral({
             (s) => grupo.rutas.includes(s.href) && (esDueno || !s.soloDueno) && (!s.funcion || funciones.includes(s.funcion)),
           );
           return (
-            <div key={grupo.titulo} className={i > 0 ? "menu-cerrado:border-t menu-cerrado:border-white/20 menu-cerrado:pt-4" : ""}>
+            <div key={grupo.titulo} className={i > 0 ? "menu-cerrado:border-t menu-cerrado:border-sobre-color/20 menu-cerrado:pt-4" : ""}>
               <p id={`grupo-menu-${i}`} className="px-6 pb-1 text-xs font-semibold tracking-wide text-primario-suave uppercase menu-cerrado:sr-only">
                 {grupo.titulo}
               </p>
@@ -124,7 +124,7 @@ export function MenuLateral({
                         href={href}
                         aria-current={activa ? "page" : undefined}
                         className={`group relative flex h-11 items-center gap-3 rounded-lg px-3 text-base font-medium menu-cerrado:justify-center menu-cerrado:px-0 ${
-                          activa ? "bg-white/15 text-white" : "text-primario-suave hover:bg-white/10"
+                          activa ? "bg-sobre-color/15 text-sobre-color" : "text-primario-suave hover:bg-sobre-color/10"
                         }`}
                       >
                         <span className="relative shrink-0">
@@ -139,7 +139,7 @@ export function MenuLateral({
                         {/* …y se muestra al lado al pasar el mouse o llegar con el teclado */}
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-md bg-tinta px-2.5 py-1.5 text-sm font-medium text-white shadow-lg menu-cerrado:group-hover:block menu-cerrado:group-focus-visible:block"
+                          className="pointer-events-none absolute left-full z-20 ml-3 hidden whitespace-nowrap rounded-md bg-tinta px-2.5 py-1.5 text-sm font-medium text-sobre-color shadow-lg menu-cerrado:group-hover:block menu-cerrado:group-focus-visible:block"
                         >
                           {texto}
                           {nueva && " ✨ Nuevo"}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type AutoBorrador,
+  numeroDeCodigo,
   armarViaje,
   avisosFechaPedida,
   avisosDisponibilidad,
@@ -225,8 +226,8 @@ describe("avisosDisponibilidad", () => {
 
   it("avisa si la unidad o el chofer ya tienen un viaje que se superpone", () => {
     expect(avisosDisponibilidad(consulta, viajes, bloqueos)).toEqual([
-      "Mosquito 1 ya tiene el viaje #5 (26/11/2026).",
-      "Chofer A ya maneja el viaje #5 (26/11/2026).",
+      "Mosquito 1 ya tiene el viaje V-0005 (26/11/2026).",
+      "Chofer A ya maneja el viaje V-0005 (26/11/2026).",
     ]);
   });
 
@@ -372,5 +373,27 @@ describe("Patente o chasis obligatorios (entrega 1b)", () => {
   it("auto existente que ya tiene patente o chasis: no pide nada", () => {
     const r = armarViaje(borrador({ autos: [auto({ ...sinNada, vehiculo_id: "v1", ya_identificado: true })] }));
     expect(r.ok).toBe(true);
+  });
+});
+
+describe("numeroDeCodigo", () => {
+  it("lee el código nuevo: busca solo por el número actual", () => {
+    for (const t of ["V-12", "v12", "V-0012", "v 12", " V - 0012 ", "Viaje V-0012"]) {
+      expect(numeroDeCodigo(t)).toEqual({ numero: 12, soloActual: true });
+    }
+  });
+  it("con # o solo el número también busca por el número de antes", () => {
+    for (const t of ["#12", "# 12", "12", "0012", "Viaje #12", "viaje 12"]) {
+      expect(numeroDeCodigo(t)).toEqual({ numero: 12, soloActual: false });
+    }
+    expect(numeroDeCodigo("#187")).toEqual({ numero: 187, soloActual: false });
+  });
+  it("lo que no es un código da null", () => {
+    for (const t of ["V-", "abc", "1.2", "1234567890", "", "   ", "V-0", "#0", "AB 123 CD", "12a"]) {
+      expect(numeroDeCodigo(t)).toBeNull();
+    }
+  });
+  it("hasta 9 cifras", () => {
+    expect(numeroDeCodigo("123456789")).toEqual({ numero: 123456789, soloActual: false });
   });
 });

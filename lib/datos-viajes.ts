@@ -123,6 +123,8 @@ export type AutoDelViaje = {
 export type DetalleViaje = {
   id: string;
   numero: number;
+  /** Número global de antes de la numeración por empresa (20270119): solo en pantallas internas. */
+  numero_anterior: number | null;
   fecha_salida: string;
   fecha_llegada_estimada: string | null;
   origen: string;
@@ -145,7 +147,7 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
   const [viaje, autos, entregas] = await Promise.all([
     supabase
       .from("viajes")
-      .select("id, numero, fecha_salida, fecha_llegada_estimada, origen, destino, estado, notas, unidad_id, chofer_id, cancelado_tipo, cancelado_motivo, cancelado_en, unidades(nombre), choferes(nombre)")
+      .select("id, numero, numero_anterior, fecha_salida, fecha_llegada_estimada, origen, destino, estado, notas, unidad_id, chofer_id, cancelado_tipo, cancelado_motivo, cancelado_en, unidades(nombre), choferes(nombre)")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -176,6 +178,7 @@ export async function obtenerViaje(id: string): Promise<DetalleViaje | null> {
   return {
     id: v.id,
     numero: Number(v.numero),
+    numero_anterior: v.numero_anterior === null || v.numero_anterior === undefined ? null : Number(v.numero_anterior),
     fecha_salida: v.fecha_salida,
     fecha_llegada_estimada: v.fecha_llegada_estimada,
     origen: v.origen,

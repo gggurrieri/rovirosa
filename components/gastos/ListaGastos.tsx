@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { anularGasto, corregirCotizacionGasto, revisarGasto } from "@/app/(app)/gastos/actions";
 import { Chip, estiloCampo, type TonoChip } from "@/components/ui";
 import type { FilaGasto } from "@/lib/datos-gastos";
-import { formatearFecha, formatearPlata } from "@/lib/formato";
+import { codigoViaje, formatearFecha, formatearPlata } from "@/lib/formato";
 import { emojiTipo, formatearKm, formatearLitros, NOMBRE_REVISION, nombreTipo, type Revision } from "@/lib/gastos";
 import { formatearEnMoneda } from "@/lib/monedas";
 
@@ -167,7 +167,7 @@ export function ListaGastos({ gastos, conViaje = true }: { gastos: FilaGasto[]; 
                 {conViaje && (
                   <td className="px-3 py-3">
                     <Link href={`/viajes/${g.viaje_id}`} className="font-medium text-primario">
-                      #{g.viaje_numero}
+                      {codigoViaje(g.viaje_numero)}
                     </Link>
                     <span className="block text-tinta-3">
                       {g.origen} → {g.destino}
@@ -215,7 +215,7 @@ export function ListaGastos({ gastos, conViaje = true }: { gastos: FilaGasto[]; 
                 </p>
                 <p className="text-sm text-tinta-3">
                   {formatearFecha(g.fecha)}
-                  {conViaje && ` · Viaje #${g.viaje_numero}`}
+                  {conViaje && ` · Viaje ${codigoViaje(g.viaje_numero)}`}
                   {g.chofer && ` · ${g.chofer}`}
                 </p>
                 {enMoneda(g) && <p className="text-sm text-tinta-3">{enMoneda(g)}</p>}

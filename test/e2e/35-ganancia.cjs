@@ -96,7 +96,7 @@ c.sql(`insert into public.mantenimientos (id, empresa_id, unidad_id, fecha, mont
     await sec.waitFor();
     const s = await sec.innerText();
     c.ok(s.includes("Mantenimiento") && s.includes("$ 50.000") && s.includes("Ganancia por mes"), `Métricas muestra la ganancia del mes y el mantenimiento (${ancho} px)`);
-    c.ok((await sec.locator(`a[href='/viajes/${V}']`).count()) === 1 && s.includes(`#${NUMERO} · Pilar → Rosario`), `El viaje aparece entre los que menos dejaron (${ancho} px)`);
+    c.ok((await sec.locator(`a[href='/viajes/${V}']`).count()) === 1 && s.includes(`${c.codigo(NUMERO)} · Pilar → Rosario`), `El viaje aparece entre los que menos dejaron (${ancho} px)`);
     await p.screenshot({ path: `${c.CAPTURAS}/ganancia-3-metricas-${ancho}.png`, fullPage: true });
     c.ok(await c.sinScrollHorizontal(p), `Sin scroll horizontal en Métricas a ${ancho} px`);
     c.ok(p.errores.length === 0, `Sin errores de JavaScript (${ancho} px) (${p.errores.join(" | ")})`);

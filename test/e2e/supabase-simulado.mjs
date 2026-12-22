@@ -51,6 +51,17 @@ function traducir(tabla, params) {
   const where = [], valores = [];
   for (const [k, v] of params) {
     if (["select", "order", "limit", "offset"].includes(k)) continue;
+    // or=(col.op.valor,col.op.valor): solo comparaciones simples (como Buscar por código de viaje)
+    if (k === "or") {
+      const partes = v.replace(/^\(|\)$/g, "").split(",").map((p) => {
+        const [col, op, ...r] = p.split(".");
+        if (!/^[a-z_]+$/.test(col) || !OPS[op]) throw new Error(`or no simulado: ${p}`);
+        valores.push(r.join("."));
+        return `t.${col} ${OPS[op]} $${valores.length}`;
+      });
+      where.push(`(${partes.join(" or ")})`);
+      continue;
+    }
     const [op, ...resto] = v.split(".");
     const valor = resto.join(".");
     if (op === "is") { where.push(`t.${k} is ${valor === "null" ? "null" : "not null"}`); continue; }

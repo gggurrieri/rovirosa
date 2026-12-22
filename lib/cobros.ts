@@ -2,7 +2,7 @@
 // un pago (los más viejos primero) y validar antes de mandarlo a la base.
 // Funciones puras: no tocan la base. La base vuelve a validar todo con triggers.
 
-import { formatearPlata, type Moneda } from "./formato";
+import { codigoViaje, formatearPlata, type Moneda } from "./formato";
 import type { ItemSaldo, Montos } from "./tablero";
 
 export type ItemPendiente = {
@@ -125,10 +125,10 @@ export function validarAplicaciones(
       return "Los montos aplicados tienen que ser mayores a cero.";
     }
     if (item.moneda !== moneda) {
-      return `El viaje #${item.viaje_numero} está en ${item.moneda} y el pago en ${moneda}.`;
+      return `El viaje ${codigoViaje(item.viaje_numero)} está en ${item.moneda} y el pago en ${moneda}.`;
     }
     if (aplicacion.monto_centavos > item.saldo_centavos) {
-      return `Al viaje #${item.viaje_numero} le aplicaste ${formatearPlata(aplicacion.monto_centavos, moneda)}, pero debe ${formatearPlata(item.saldo_centavos, moneda)}.`;
+      return `Al viaje ${codigoViaje(item.viaje_numero)} le aplicaste ${formatearPlata(aplicacion.monto_centavos, moneda)}, pero debe ${formatearPlata(item.saldo_centavos, moneda)}.`;
     }
     total += aplicacion.monto_centavos;
   }

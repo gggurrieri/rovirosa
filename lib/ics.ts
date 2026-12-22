@@ -2,7 +2,7 @@
 // "Agregar a Google Calendar" de un viaje. Sin precios ni datos de clientes.
 
 import { NOMBRE_MOTIVO, type MotivoBloqueo } from "./calendario";
-import { sumarDias } from "./formato";
+import { codigoViaje, sumarDias } from "./formato";
 import { NOMBRE_ESTADO, type EstadoViaje } from "./viajes";
 
 export type ViajeICS = {
@@ -45,7 +45,7 @@ export function plegar(linea: string): string {
 const fechaICS = (iso: string) => iso.replace(/-/g, "");
 const sello = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-export const tituloViaje = (v: ViajeICS) => `#${v.numero} ${v.origen} → ${v.destino}${v.unidad ? ` · ${v.unidad}` : ""}`;
+export const tituloViaje = (v: ViajeICS) => `${codigoViaje(v.numero)} ${v.origen} → ${v.destino}${v.unidad ? ` · ${v.unidad}` : ""}`;
 
 function detalleViaje(v: ViajeICS, url: string) {
   return [

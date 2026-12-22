@@ -2,7 +2,7 @@
 // Funciones puras: la lectura (paginada, con la sesión del dueño) está en lib/datos-exportacion.ts.
 
 import { armarCSV, decimal, monto, type Valor } from "./csv";
-import { formatearFecha, ZONA_HORARIA } from "./formato";
+import { codigoViaje, formatearFecha, ZONA_HORARIA } from "./formato";
 import { NOMBRE_MOTIVO, type MotivoBloqueo } from "./calendario";
 import { NOMBRE_COBRO } from "./grilla";
 import { NOMBRE_ROL } from "./usuarios";
@@ -72,7 +72,7 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
   const clientes = indice(d.clientes, "id", (c) => String(c.nombre));
   const unidades = indice(d.unidades, "id", (u) => String(u.nombre));
   const choferes = indice(d.choferes, "id", (c) => String(c.nombre));
-  const viajes = indice(d.viajes, "id", (v) => `#${v.numero}`);
+  const viajes = indice(d.viajes, "id", (v) => codigoViaje(Number(v.numero)));
   const tarifas = indice(d.tarifas, "id", (t) => `${t.origen} → ${t.destino}`);
   const vehiculos = indice(d.vehiculos, "id", (v) => [v.marca, v.modelo, v.anio].filter(Boolean).join(" ") + (v.dominio ? ` (${v.dominio})` : ""));
   const saldos = new Map(d.saldos.map((s) => [String(s.id), s]));
@@ -80,7 +80,7 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
   const constancias = new Map(d.constancias.map((c) => [String(c.id), c]));
   const autoDe = (itemId: unknown) => {
     const s = saldos.get(String(itemId));
-    return s ? `${s.vehiculo ?? "Auto"} (viaje #${s.viaje_numero})` : "(no disponible)";
+    return s ? `${s.vehiculo ?? "Auto"} (viaje ${codigoViaje(Number(s.viaje_numero))})` : "(no disponible)";
   };
 
   const e = d.empresa;
@@ -92,15 +92,15 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
     },
     {
       nombre: "viajes.csv",
-      encabezado: ["Número", "Salida", "Llegada estimada", "Origen", "Destino", "Ruta (tarifa)", "Unidad", "Chofer", "Estado", "Km salida", "Km regreso", "Vuelve vacío", "Notas", "Cargado por", "Alta"],
-      filas: d.viajes.map((v) => [texto(v.numero), fecha(v.fecha_salida), fecha(v.fecha_llegada_estimada), texto(v.origen), texto(v.destino), buscar(tarifas, v.tarifa_id), buscar(unidades, v.unidad_id), buscar(choferes, v.chofer_id), NOMBRE_ESTADO[v.estado as EstadoViaje] ?? texto(v.estado), texto(v.km_salida), texto(v.km_regreso), texto(v.vuelve_vacio), texto(v.notas), buscar(usuarios, v.creado_por), fechaHora(v.creado_en)]),
+      encabezado: ["Código", "Número anterior", "Salida", "Llegada estimada", "Origen", "Destino", "Ruta (tarifa)", "Unidad", "Chofer", "Estado", "Km salida", "Km regreso", "Vuelve vacío", "Notas", "Cargado por", "Alta"],
+      filas: d.viajes.map((v) => [codigoViaje(Number(v.numero)), texto(v.numero_anterior), fecha(v.fecha_salida), fecha(v.fecha_llegada_estimada), texto(v.origen), texto(v.destino), buscar(tarifas, v.tarifa_id), buscar(unidades, v.unidad_id), buscar(choferes, v.chofer_id), NOMBRE_ESTADO[v.estado as EstadoViaje] ?? texto(v.estado), texto(v.km_salida), texto(v.km_regreso), texto(v.vuelve_vacio), texto(v.notas), buscar(usuarios, v.creado_por), fechaHora(v.creado_en)]),
     },
     {
       nombre: "autos.csv",
       encabezado: ["Viaje", "Salida", "Origen", "Destino", "Cliente", "Auto", "Moneda", "Precio", "Cobrado", "Saldo", "Estado de cobro", "Vencido", "Entregado el", "Cancelado", "Retiro: dirección", "Retiro: contacto", "Se entrega en", "Entrega: contacto", "Fecha que pidió el cliente", "Margen (días)", "Notas", "Id del auto en el viaje"],
       filas: d.items.map((i) => {
         const s = saldos.get(String(i.id)) ?? {};
-        return [texto(s.viaje_numero ? `#${s.viaje_numero}` : buscar(viajes, i.viaje_id)), fecha(s.fecha_salida), texto(s.origen), texto(s.destino), buscar(clientes, i.cliente_id), buscar(vehiculos, i.vehiculo_id), moneda(i.moneda), plata(i.precio_centavos), plata(s.cobrado_centavos), i.cancelado ? null : plata(s.saldo_centavos), NOMBRE_COBRO[s.estado_cobro as keyof typeof NOMBRE_COBRO] ?? texto(s.estado_cobro), texto(s.vencido), fecha(i.fecha_entrega), texto(i.cancelado), texto(i.retiro_direccion), texto(i.retiro_contacto), texto(i.entrega_direccion), texto(i.entrega_contacto), fecha(i.fecha_deseada), i.fecha_deseada ? texto(i.flexibilidad_dias) : null, texto(i.notas), texto(i.id)];
+        return [texto(s.viaje_numero ? codigoViaje(Number(s.viaje_numero)) : buscar(viajes, i.viaje_id)), fecha(s.fecha_salida), texto(s.origen), texto(s.destino), buscar(clientes, i.cliente_id), buscar(vehiculos, i.vehiculo_id), moneda(i.moneda), plata(i.precio_centavos), plata(s.cobrado_centavos), i.cancelado ? null : plata(s.saldo_centavos), NOMBRE_COBRO[s.estado_cobro as keyof typeof NOMBRE_COBRO] ?? texto(s.estado_cobro), texto(s.vencido), fecha(i.fecha_entrega), texto(i.cancelado), texto(i.retiro_direccion), texto(i.retiro_contacto), texto(i.entrega_direccion), texto(i.entrega_contacto), fecha(i.fecha_deseada), i.fecha_deseada ? texto(i.flexibilidad_dias) : null, texto(i.notas), texto(i.id)];
       }),
     },
     {
@@ -134,7 +134,7 @@ export function archivosExportacion(d: DatosExportacion, generadoEn: Date): Arch
     {
       nombre: "constancias.csv",
       encabezado: ["Número", "Viaje", "Cliente", "Recibió", "DNI", "Observaciones", "Fecha", "Entregado a las", "Cargada por", "Anulada el", "Motivo de anulación", "Anulada por"],
-      filas: d.constancias.map((c) => [texto(c.numero), texto(c.viaje_numero ? `#${c.viaje_numero}` : null), texto(c.cliente), texto(c.receptor_nombre), texto(c.receptor_dni), texto(c.observaciones), fecha(c.fecha), fechaHora(c.entregado_en), texto(c.cargada_por), fechaHora(c.anulada_en), texto(c.anulada_motivo), texto(c.anulada_por)]),
+      filas: d.constancias.map((c) => [texto(c.numero), texto(c.viaje_numero ? codigoViaje(Number(c.viaje_numero)) : null), texto(c.cliente), texto(c.receptor_nombre), texto(c.receptor_dni), texto(c.observaciones), fecha(c.fecha), fechaHora(c.entregado_en), texto(c.cargada_por), fechaHora(c.anulada_en), texto(c.anulada_motivo), texto(c.anulada_por)]),
     },
     {
       nombre: "constancias_autos.csv",
