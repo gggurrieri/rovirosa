@@ -100,3 +100,26 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
 select registrar_envio_constancia('cccccccc-0000-4000-8000-0000000000e1', 'mail', true, repeat('a', 64));
 reset role;
 select count(*) as envios_de_la_constancia_debe_ser_1 from constancia_envios where constancia_id = 'cccccccc-0000-4000-8000-0000000000e1';
+
+\echo '--- 12. Link de seguimiento (20270121): otra empresa no crea, no anula ni ve links de Rovirosa con ids reales'
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+select length(link_seguimiento('3341aa03-7be5-5a2d-81c7-cf14cd71e52a') ->> 'token') as dueno_crea_link_debe_ser_64;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+select estado_seguimiento('3341aa03-7be5-5a2d-81c7-cf14cd71e52a') is null as estado_ajeno_debe_ser_true;
+\echo '    (lo siguiente debe fallar con «No se encontró el cliente»: cliente real de Rovirosa)'
+select link_seguimiento('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', true);
+\echo '    (lo siguiente debe fallar con «No se encontró el cliente»)'
+select anular_link_seguimiento('3341aa03-7be5-5a2d-81c7-cf14cd71e52a');
+\echo '    (lo siguiente debe fallar: nadie lee la tabla directo, ni el token)'
+select token from seguimiento_links;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+\echo '    (lo siguiente debe fallar con 42501: el chofer no manda seguimiento)'
+select link_seguimiento('3341aa03-7be5-5a2d-81c7-cf14cd71e52a');
+reset role;
+select count(*) filter (where anulado_en is null) as links_vigentes_debe_ser_1, count(*) as links_debe_ser_1 from seguimiento_links;
+select token as token_seguimiento from seguimiento_links where anulado_en is null \gset
+set role anon;
+select seguimiento_publico(:'token_seguimiento') ->> 'empresa' as anon_abre_la_pagina_debe_ser_rovirosa_demo;
+select seguimiento_publico(repeat('a', 64)) is null as token_inexistente_debe_ser_true;
+reset role;

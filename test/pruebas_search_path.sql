@@ -25,3 +25,17 @@ do $$ begin
   if public.plata_ar(125000000, 'ARS') not like '%1.250.000%' then raise exception 'FALLA 2: plata_ar %', public.plata_ar(125000000, 'ARS'); end if;
   raise notice 'OK 2: token_nuevo, normalizar_texto y plata_ar siguen andando';
 end $$;
+
+-- Las funciones del seguimiento (20270121, search_path vacío y nombres calificados) andan
+do $$ begin
+  if public.seguimiento_publico(repeat('a', 64)) is not null or public.seguimiento_publico('x') is not null then
+    raise exception 'FALLA 3: seguimiento_publico';
+  end if;
+  if exists (select 1 from pg_proc p where p.oid in ('public.seguimiento_publico(text)'::regprocedure, 'public.link_seguimiento(uuid, boolean)'::regprocedure,
+               'public.anular_link_seguimiento(uuid)'::regprocedure, 'public.estado_seguimiento(uuid)'::regprocedure,
+               'public.blindar_seguimiento_link()'::regprocedure, 'public.auditar_seguimiento_link()'::regprocedure)
+             and not ('search_path=""' = any (p.proconfig))) then
+    raise exception 'FALLA 3: alguna función del seguimiento no tiene search_path vacío';
+  end if;
+  raise notice 'OK 3: las funciones del seguimiento fijan search_path vacío y andan';
+end $$;
