@@ -78,9 +78,15 @@ export async function obtenerChoferesConfig(): Promise<ChoferConfig[]> {
   }));
 }
 
-export async function obtenerEmpresaConfig(): Promise<{ nombre: string; cuit: string | null; dias_vencimiento: number; fotos_obligatorias: boolean }> {
+export async function obtenerEmpresaConfig(): Promise<{ nombre: string; cuit: string | null; dias_vencimiento: number; fotos_obligatorias: boolean; whatsapp_contacto: string | null }> {
   const supabase = await crearClienteServidor();
-  const { data, error } = await supabase.from("empresas").select("nombre, cuit, dias_vencimiento, fotos_obligatorias").maybeSingle();
+  const { data, error } = await supabase.from("empresas").select("nombre, cuit, dias_vencimiento, fotos_obligatorias, whatsapp_contacto").maybeSingle();
   if (error) fallo("los datos de la empresa", error);
-  return { nombre: data?.nombre ?? "", cuit: data?.cuit ?? null, dias_vencimiento: data?.dias_vencimiento ?? 7, fotos_obligatorias: data?.fotos_obligatorias ?? true };
+  return {
+    nombre: data?.nombre ?? "",
+    cuit: data?.cuit ?? null,
+    dias_vencimiento: data?.dias_vencimiento ?? 7,
+    fotos_obligatorias: data?.fotos_obligatorias ?? true,
+    whatsapp_contacto: data?.whatsapp_contacto ?? null,
+  };
 }

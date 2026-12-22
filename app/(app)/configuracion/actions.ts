@@ -11,6 +11,7 @@ import { calcularDistancia, type Conocidos, coordenadasValidas, type ResultadoDi
 import { configORS } from "@/lib/ors";
 import { esModoChofer, parsearPorcentaje, validarCostoChofer } from "@/lib/ganancia";
 import { mensajeDeBase } from "@/lib/errores";
+import { normalizarWhatsApp } from "@/lib/recordatorio";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
 export type Estado = { error: string | null };
@@ -114,11 +115,14 @@ export async function guardarEmpresa(_anterior: Estado, formData: FormData): Pro
   await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const v = z
-    .object({ nombre: texto(120), cuit: texto(20), dias: z.coerce.number().int() })
-    .safeParse({ nombre: String(formData.get("nombre") ?? ""), cuit: String(formData.get("cuit") ?? ""), dias: formData.get("dias") });
+    .object({ nombre: texto(120), cuit: texto(20), dias: z.coerce.number().int(), whatsapp: texto(30) })
+    .safeParse({ nombre: String(formData.get("nombre") ?? ""), cuit: String(formData.get("cuit") ?? ""), dias: formData.get("dias"), whatsapp: String(formData.get("whatsapp") ?? "") });
   if (!v.success) return { error: "Revisá los datos de la empresa." };
+  // WhatsApp para que los clientes escriban desde el seguimiento: vacío = se borra.
+  const whatsapp = v.data.whatsapp === "" ? "" : normalizarWhatsApp(v.data.whatsapp);
+  if (whatsapp === null) return { error: "Revisá el WhatsApp: con característica, por ejemplo 11 5555 1234." };
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.rpc("guardar_empresa", { p_nombre: v.data.nombre, p_cuit: v.data.cuit, p_dias_vencimiento: v.data.dias });
+  const { error } = await supabase.rpc("guardar_empresa", { p_nombre: v.data.nombre, p_cuit: v.data.cuit, p_dias_vencimiento: v.data.dias, p_whatsapp: whatsapp });
   if (error) return { error: mensajeDeBase(error) };
   redirect("/configuracion/empresa?guardada=1");
 }
