@@ -61,7 +61,7 @@ const NOMBRE_TABLA: Record<string, string> = {
   unidades: "Unidad", choferes: "Chofer", empresas: "Empresa", perfiles: "Usuario", invitaciones: "Invitación",
   recordatorios: "Recordatorio", bloqueos_disponibilidad: "Bloqueo", calendario_tokens: "Calendario en Google",
   links_entrega: "Link del chofer", constancias: "Constancia", gastos: "Gasto", exportacion: "Exportación de datos",
-  controles_mantenimiento: "Plan de mantenimiento", mantenimientos: "Mantenimiento",
+  controles_mantenimiento: "Plan de mantenimiento", mantenimientos: "Mantenimiento", seguimiento_links: "Link de seguimiento",
 };
 const NOMBRE_ACCION: Record<string, string> = { INSERT: "Alta", UPDATE: "Cambio", DELETE: "Baja", EXPORTAR: "Exportación" };
 
