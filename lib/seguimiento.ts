@@ -1,0 +1,152 @@
+// Link de seguimiento del cliente (entrega 3): un link por cliente con sus autos en camino y los
+// entregados de los últimos días. La base (seguimiento_publico) decide QUÉ sale; acá solo se arman
+// los textos. Funciones puras: sirven en el servidor y en las pruebas.
+
+import type { TonoChip } from "@/components/ui/Chip";
+import { ZONA_HORARIA } from "./formato";
+import { formatearPatente } from "./identificacion-auto";
+import { linkWhatsAppA, normalizarWhatsApp } from "./recordatorio";
+
+export type EstadoSeguimiento = "programado" | "reprogramado" | "retirando" | "en_viaje" | "entregado";
+
+/** Un auto tal como lo devuelve seguimiento_publico (sin precios, chofer, número de viaje ni direcciones). */
+export type AutoSeguimiento = {
+  vehiculo: string | null;
+  patente: string | null;
+  /** Ya enmascarado por la base: «…392124» (solo si no hay patente). */
+  chasis: string | null;
+  estado: EstadoSeguimiento;
+  salida: string;
+  llegada: string | null;
+  entregado: string | null;
+  origen: string;
+  destino: string;
+  /** Token del link de la constancia, solo si está vigente y es de este cliente. */
+  constancia: string | null;
+};
+
+export type Seguimiento = {
+  empresa: string;
+  whatsapp: string | null;
+  /** Cuántos días se ven los entregados (dato de la empresa). */
+  dias: number;
+  mas: boolean;
+  autos: AutoSeguimiento[];
+};
+
+/** Cuántos entregados se ven antes de «Ver N entregados más». */
+export const ENTREGADOS_VISIBLES = 5;
+export const MENSAJE_CONTACTO = "Hola, te escribo por mis autos.";
+export const LINK_NO_DISPONIBLE = "Este link ya no está disponible.";
+export const PEDI_UNO_NUEVO = "Pedile uno nuevo a la transportista que te lo mandó.";
+
+const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** «23/12» si es del año de hoy (en Argentina); si no, «28/12/2026». */
+export function fechaCorta(iso: string, hoy: string): string {
+  const p = SOLO_FECHA.exec(iso);
+  if (!p) return iso;
+  return p[1] === hoy.slice(0, 4) ? `${p[3]}/${p[2]}` : `${p[3]}/${p[2]}/${p[1]}`;
+}
+
+export type TarjetaAuto = {
+  titulo: string;
+  identificacion: string | null;
+  chip: { texto: string; tono: TonoChip };
+  recorrido: string;
+  /** Línea de fecha debajo del recorrido (null en los entregados). */
+  fecha: string | null;
+  /** Mostrar «Es estimada: si cambia, te avisamos.» (solo con una llegada estimada por venir). */
+  aclaracion: boolean;
+  acento: "ninguno" | "exito" | "advertencia";
+};
+
+/** Lo que muestra la tarjeta de un auto, según su estado y la fecha de hoy ("AAAA-MM-DD"). */
+export function tarjetaAuto(a: AutoSeguimiento, hoy: string, empresa: string): TarjetaAuto {
+  const comun = {
+    titulo: a.vehiculo?.trim() || "Tu auto",
+    identificacion: a.patente ? `Patente ${formatearPatente(a.patente)}` : a.chasis ? `Chasis ${a.chasis}` : null,
+    recorrido: `${a.origen} → ${a.destino}`,
+  };
+  const f = (d: string) => fechaCorta(d, hoy);
+  if (a.estado === "entregado" || a.entregado) {
+    return { ...comun, chip: { texto: a.entregado ? `Entregado el ${f(a.entregado)}` : "Entregado", tono: "exito" }, fecha: null, aclaracion: false, acento: "exito" };
+  }
+  if (a.llegada && a.llegada < hoy) {
+    return {
+      ...comun,
+      chip: { texto: "Demorado", tono: "advertencia" },
+      fecha: `Estaba estimada para el ${f(a.llegada)} y todavía no llegó. Para saber más, escribile a ${empresa}.`,
+      aclaracion: false,
+      acento: "advertencia",
+    };
+  }
+  const llegada = `Llegada estimada: ${a.llegada ? f(a.llegada) : "a confirmar"}`;
+  const aclaracion = a.llegada !== null;
+  switch (a.estado) {
+    case "programado":
+      return { ...comun, chip: { texto: "Programado", tono: "neutro" }, fecha: `Sale el ${f(a.salida)} · ${llegada}`, aclaracion, acento: "ninguno" };
+    case "reprogramado":
+      return { ...comun, chip: { texto: "Nueva fecha", tono: "advertencia" }, fecha: `Nueva salida: ${f(a.salida)} · ${llegada}`, aclaracion, acento: "advertencia" };
+    case "retirando":
+      return { ...comun, chip: { texto: "Lo estamos retirando", tono: "info" }, fecha: llegada, aclaracion, acento: "ninguno" };
+    default:
+      return { ...comun, chip: { texto: "En viaje", tono: "info" }, fecha: llegada, aclaracion, acento: "ninguno" };
+  }
+}
+
+/**
+ * En camino ordenados por llegada estimada (los sin fecha al final, por salida) y entregados del
+ * más nuevo al más viejo. La base ya los manda así; se ordena igual por si acaso.
+ */
+export function separarAutos(autos: AutoSeguimiento[]): { enCamino: AutoSeguimiento[]; entregados: AutoSeguimiento[] } {
+  const entregado = (a: AutoSeguimiento) => a.estado === "entregado" || a.entregado !== null;
+  const enCamino = autos
+    .filter((a) => !entregado(a))
+    .sort((x, y) => (x.llegada ?? "9999").localeCompare(y.llegada ?? "9999") || x.salida.localeCompare(y.salida));
+  const entregados = autos.filter(entregado).sort((x, y) => (y.entregado ?? "").localeCompare(x.entregado ?? ""));
+  return { enCamino, entregados };
+}
+
+const diaHora = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** «Actualizado el 22/12 a las 14:32» (hora de Buenos Aires). */
+export function textoActualizado(ahora: Date): string {
+  const p = Object.fromEntries(diaHora.formatToParts(ahora).map((x) => [x.type, x.value]));
+  return `Actualizado el ${p.day}/${p.month} a las ${p.hour}:${p.minute}`;
+}
+
+export const textoEnCamino = (n: number) => `En camino (${n})`;
+
+/** Botón «Escribirle a {empresa}» con el WhatsApp de la empresa; sin número que sirva, no hay botón. */
+export function botonContacto(empresa: string, whatsapp: string | null): { texto: string; href: string } | null {
+  const numero = whatsapp ? normalizarWhatsApp(whatsapp) : null;
+  if (!numero || !/^\+?\d{8,19}$/.test(whatsapp ?? "")) return null;
+  return { texto: `Escribirle a ${empresa}`, href: linkWhatsAppA(numero, MENSAJE_CONTACTO) };
+}
+
+export const textoSinContacto = (empresa: string) => `Si tenés dudas, comunicate con ${empresa}.`;
+
+export const linkSeguimiento = (base: string, token: string) => `${base}/seguimiento/${token}`;
+
+/** "Concesionaria Norte (ficticia)" → "Concesionaria Norte": las aclaraciones no van en el saludo. */
+const nombreSaludo = (cliente: string) => cliente.replace(/\s*\([^)]*\)\s*$/, "").trim();
+
+/** «tu Porsche 911», «Porsche 911 y Ferrari F40», «A, B y C»; con más de 3 o alguno sin nombre, «tus 4 autos». */
+export function listaAutos(autos: (string | null)[]): string {
+  if (autos.length === 0) return "tus autos";
+  const nombres = autos.map((a) => a?.trim()).filter((a): a is string => Boolean(a));
+  if (nombres.length !== autos.length || nombres.length > 3) return autos.length === 1 ? "tu auto" : `tus ${autos.length} autos`;
+  if (nombres.length === 1) return `tu ${nombres[0]}`;
+  return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+}
+
+/** Mensaje de «📍 Mandar seguimiento» desde la ficha del cliente. */
+export function mensajeSeguimientoFicha(d: { cliente: string; empresa: string; link: string }): string {
+  return `Hola ${nombreSaludo(d.cliente)}, te paso el link para seguir tus autos con ${d.empresa}:\n${d.link}\n\nAhí ves en qué anda cada uno y la fecha estimada de entrega. Es el mismo link para todos tus viajes: guardalo.`;
+}
+
+/** Mensaje de «📍 Mandar seguimiento» desde el viaje (con los autos de ese cliente en el viaje). */
+export function mensajeSeguimientoViaje(d: { cliente: string; empresa: string; autos: (string | null)[]; link: string }): string {
+  return `Hola ${nombreSaludo(d.cliente)}, podés seguir ${listaAutos(d.autos)} en este link:\n${d.link}\n\nEs el mismo para todos tus viajes con ${d.empresa}: guardalo.`;
+}
