@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aCSV, aParametrosBusqueda, FILTROS_VACIOS, filtrarSinIdentificar, filtrosAURL, filtrosDesdeURL, type FilaGrilla, MAXIMO_SIN_IDENTIFICAR } from "./grilla";
+import { aCSV, aParametrosBusqueda, FILTROS_VACIOS, filtrarConstanciasSinMandar, filtrarSinIdentificar, filtrosAURL, filtrosDesdeURL, type FilaGrilla, MAXIMO_SIN_IDENTIFICAR } from "./grilla";
 
 describe("filtrosDesdeURL", () => {
   it("sin parámetros da los filtros por defecto", () => {
@@ -164,5 +164,31 @@ describe("Falta patente o chasis (entrega 1b)", () => {
 
   it("sin autos pendientes no queda ninguno", () => {
     expect(filtrarSinIdentificar([fila()], new Map(), 1, 50)).toMatchObject({ total: 0, filas: [] });
+  });
+});
+
+describe("Constancia sin mandar (entrega 2, aviso de Inicio)", () => {
+  it("se lee de la URL y vuelve a ella", () => {
+    expect(filtrosDesdeURL({ falta: "constancia" }).falta).toBe("constancia");
+    expect(filtrosAURL({ ...FILTROS_VACIOS, falta: "constancia" })).toBe("falta=constancia");
+  });
+
+  it("pide todos los viajes sin paginar y sin limitar el estado (las constancias son de viajes entregados o cerrados)", () => {
+    const p = aParametrosBusqueda({ ...FILTROS_VACIOS, falta: "constancia", pagina: 2 }, 50);
+    expect(p).toMatchObject({ estados: [], pagina: 1, por_pagina: MAXIMO_SIN_IDENTIFICAR });
+    expect(aParametrosBusqueda({ ...FILTROS_VACIOS, falta: "constancia", estados: ["cerrado"] }, 50).estados).toEqual(["cerrado"]);
+  });
+
+  it("deja solo los viajes con constancias sin mandar, con sus totales en centavos, y conserva la marca de patente", () => {
+    const filas = [
+      fila({ id: "a", facturado_ars: 100_00, saldo_ars: 50_00, sin_identificar: 1 }),
+      fila({ id: "b", facturado_ars: 999_00, saldo_ars: 999_00 }),
+      fila({ id: "c", facturado_ars: 200_00, saldo_ars: 0 }),
+    ];
+    const r = filtrarConstanciasSinMandar(filas, new Map([["a", 1], ["c", 3]]), 1, 50);
+    expect(r.total).toBe(2);
+    expect(r.filas.map((f) => [f.id, f.sin_identificar])).toEqual([["a", 1], ["c", 0]]);
+    expect(r.totales).toEqual({ facturado_ars: 300_00, saldo_ars: 50_00, facturado_usd: 0, saldo_usd: 0 });
+    expect(filtrarConstanciasSinMandar(filas, new Map(), 1, 50)).toMatchObject({ total: 0, filas: [] });
   });
 });

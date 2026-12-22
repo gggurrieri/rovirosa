@@ -69,3 +69,12 @@ export function textoEnvio(e: EnvioConstancia): string {
   const cuando = `${p.day}/${p.month} ${p.hour}:${p.minute}`;
   return [`Mandada por ${NOMBRE_CANAL[e.canal]}`, cuando, e.nombre?.trim() || null].filter(Boolean).join(" · ");
 }
+
+export type ViajeSinMandar = { viaje_id: string; numero: number; constancias: number };
+export type SinMandar = { total: number; viajes: ViajeSinMandar[] };
+
+/** A dónde lleva el aviso de Inicio: todas de un viaje → sus constancias; si no, Viajes filtrado. */
+export const destinoSinMandar = (s: SinMandar) => (s.viajes.length === 1 ? `/viajes/${s.viajes[0].viaje_id}#constancias` : "/viajes?falta=constancia");
+
+/** «1 constancia sin mandar» / «3 constancias sin mandar». */
+export const textoSinMandar = (n: number) => `${n} ${n === 1 ? "constancia" : "constancias"} sin mandar`;

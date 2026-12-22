@@ -2,7 +2,8 @@
 
 import { aCentavos, fallo } from "./datos";
 import { autosSinIdentificar } from "./datos-identificacion";
-import { aParametrosBusqueda, type FilaGrilla, filtrarSinIdentificar, type FiltrosViajes } from "./grilla";
+import { constanciasSinMandar } from "./datos-constancias";
+import { aParametrosBusqueda, type FilaGrilla, filtrarConstanciasSinMandar, filtrarSinIdentificar, type FiltrosViajes } from "./grilla";
 import { crearClienteServidor } from "./supabase/server";
 
 export type ResultadoGrilla = {
@@ -13,18 +14,25 @@ export type ResultadoGrilla = {
 
 /**
  * Viajes de la grilla. Cada fila trae cuántos autos le faltan patente o chasis (solo para quien
- * puede editar; si no, 0). Con «Falta patente o chasis», la base trae todos y se filtra acá.
+ * puede editar; si no, 0). Con «Falta patente o chasis» o «Constancia sin mandar», la base trae
+ * todos y se filtra acá.
  */
 export async function buscarViajes(filtros: FiltrosViajes, porPagina: number): Promise<ResultadoGrilla> {
   const supabase = await crearClienteServidor();
-  const [{ data, error }, pendientes] = await Promise.all([
+  const [{ data, error }, pendientes, sinMandar] = await Promise.all([
     supabase.rpc("buscar_viajes", { p_filtros: aParametrosBusqueda(filtros, porPagina) }),
     // Con el filtro hace falta sí o sí; sin el filtro es solo la marca de cada fila (si falla, sin marca).
-    filtros.falta ? autosSinIdentificar(200) : autosSinIdentificar(200).catch(() => null),
+    filtros.falta === "identificacion" ? autosSinIdentificar(200) : autosSinIdentificar(200).catch(() => null),
+    // «Constancia sin mandar» (el aviso de Inicio trae acá con varios viajes)
+    filtros.falta === "constancia" ? constanciasSinMandar() : Promise.resolve(null),
   ]);
   if (error) fallo("los viajes", error);
   const sinIdentificar = new Map((pendientes?.viajes ?? []).map((v) => [v.viaje_id, v.autos]));
   const resultado = leerResultado(data, sinIdentificar);
+  if (filtros.falta === "constancia") {
+    const conConstancias = new Map((sinMandar?.viajes ?? []).map((v) => [v.viaje_id, v.constancias]));
+    return filtrarConstanciasSinMandar(resultado.filas, conConstancias, filtros.pagina, porPagina);
+  }
   return filtros.falta ? filtrarSinIdentificar(resultado.filas, sinIdentificar, filtros.pagina, porPagina) : resultado;
 }
 

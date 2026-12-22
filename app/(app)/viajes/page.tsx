@@ -38,7 +38,7 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
   const hayFiltros = filtrosAURL(filtros, { orden: "fecha_salida", dir: "desc", pagina: 1 }) !== "";
   const cliente = filtros.cliente ? opciones.clientes.find((c) => c.id === filtros.cliente)?.nombre : null;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
-  // Solo «Falta patente o chasis» (más, a lo sumo, el orden): si no hay ninguno, es una buena noticia.
+  // Solo «Falta patente o chasis» o «Constancia sin mandar» (más, a lo sumo, el orden): si no hay ninguno, es una buena noticia.
   const soloFalta = filtros.falta !== null && filtrosAURL(filtros, { orden: "fecha_salida", dir: "desc", pagina: 1, falta: null }) === "";
 
   return (
@@ -108,7 +108,7 @@ export default async function Viajes({ searchParams }: PageProps<"/viajes">) {
         soloFalta ? (
           <EstadoVacio
             icono="✅"
-            texto="Todos los autos tienen patente o chasis."
+            texto={filtros.falta === "constancia" ? "No quedan constancias sin mandar." : "Todos los autos tienen patente o chasis."}
             accion={
               <Boton href="/viajes" variante="secundario">
                 Ver todos los viajes

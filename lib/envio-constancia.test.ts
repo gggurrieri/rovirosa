@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailValido, linkMail, linkWhatsAppCliente, textoEnvio, textoParaCopiar, ultimosPorCanal, validarContacto } from "./envio-constancia";
+import { destinoSinMandar, emailValido, linkMail, linkWhatsAppCliente, textoEnvio, textoParaCopiar, textoSinMandar, ultimosPorCanal, validarContacto } from "./envio-constancia";
 
 describe("emailValido (la misma regla que el CHECK de clientes.email)", () => {
   it("acepta mails comunes, con + y apóstrofo, y dominios .com.ar", () => {
@@ -87,5 +87,17 @@ describe("estado de los envíos", () => {
   it("«Mandada por WhatsApp · 22/12 14:05 · Rodrigo» en hora argentina; sin nombre, sin «· nombre»", () => {
     expect(textoEnvio(envios[0])).toBe("Mandada por WhatsApp · 22/12 14:05 · Rodrigo");
     expect(textoEnvio(envios[2])).toBe("Mandada por mail · 22/12 10:30");
+  });
+});
+
+describe("aviso de constancias sin mandar", () => {
+  const v = (id: string) => ({ viaje_id: id, numero: 12, constancias: 1 });
+  it("todas del mismo viaje: lleva a sus constancias; varios viajes: a Viajes filtrado", () => {
+    expect(destinoSinMandar({ total: 2, viajes: [{ ...v("abc"), constancias: 2 }] })).toBe("/viajes/abc#constancias");
+    expect(destinoSinMandar({ total: 2, viajes: [v("abc"), v("def")] })).toBe("/viajes?falta=constancia");
+  });
+  it("singular y plural", () => {
+    expect(textoSinMandar(1)).toBe("1 constancia sin mandar");
+    expect(textoSinMandar(3)).toBe("3 constancias sin mandar");
   });
 });

@@ -7,6 +7,8 @@ import { misPrimerosPasos } from "@/lib/datos-primeros-pasos";
 import { modoAsistente } from "@/lib/datos-plataforma";
 import { combustibleDeViajes, umbralesCombustible } from "@/lib/datos-combustible";
 import { autosSinIdentificar } from "@/lib/datos-identificacion";
+import { constanciasSinMandar } from "@/lib/datos-constancias";
+import type { SinMandar } from "@/lib/envio-constancia";
 import { avisosDeMantenimiento } from "@/lib/datos-mantenimiento";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
 import { agruparPendientes } from "@/lib/cobranza";
@@ -26,7 +28,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const [{ perfil }, modo, funciones] = await Promise.all([obtenerSesion(), modoAsistente(), misFunciones()]);
   const esDueno = perfil?.rol === "dueno";
-  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant, primerosPasos, sinIdentificar] = await Promise.all([
+  const ningunaSinMandar: SinMandar = { total: 0, viajes: [] };
+  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant, primerosPasos, sinIdentificar, sinMandar] = await Promise.all([
     obtenerResultados(mes),
     obtenerItemsSaldo(),
     obtenerViajesHoy(hoy),
@@ -41,6 +44,9 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     funciones.has("primeros_pasos") ? misPrimerosPasos() : Promise.resolve(null),
     // Autos sin patente ni chasis por entregar: dueño y administración (solo hace falta el total)
     puedeVerOperacion(perfil) ? autosSinIdentificar(1).then((r) => r.total) : Promise.resolve(0),
+    // Constancias firmadas sin mandarle al cliente: dueño y administración, con la entrega con firma
+    // prendida. Es un aviso: si falla, Inicio sale igual sin él.
+    puedeVerOperacion(perfil) && funciones.has("constancia") ? constanciasSinMandar().catch(() => ningunaSinMandar) : Promise.resolve(ningunaSinMandar),
   ]);
   // Cobranza escalonada: los recordatorios que tocan hoy (los 3 más atrasados) y las llamadas del dueño.
   // Con los recordatorios apagados para la empresa, Inicio no los pide.
@@ -66,6 +72,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       alertasCombustible={alertasCombustible}
       avisosMant={avisosMant}
       sinIdentificar={sinIdentificar}
+      sinMandar={sinMandar}
       // Igual que el ícono flotante del layout: prototipo (soporte) o beta (dueño con la beta prendida).
       asistente={puedeVerOperacion(perfil) ? modo : null}
       rol={perfil?.rol}
