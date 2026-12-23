@@ -21,6 +21,15 @@ const ev = (e: Partial<EventoAuditoria>): EventoAuditoria => ({
 });
 
 describe("armarHistorial", () => {
+  it("«Mostrar en próximas salidas»: dice si se prendió o apagó, y nada con versiones viejas sin el campo", () => {
+    const apagar = armarHistorial([ev({ antes: { ...viaje, publicar_salida: true }, despues: { ...viaje, publicar_salida: false } })], ctx);
+    expect(apagar[0]?.cambios).toEqual(["Dejó de mostrarse en próximas salidas"]);
+    const prender = armarHistorial([ev({ antes: { ...viaje, publicar_salida: false }, despues: { ...viaje, publicar_salida: true } })], ctx);
+    expect(prender[0]?.cambios).toEqual(["Se muestra en próximas salidas"]);
+    const vieja = armarHistorial([ev({ antes: viaje, despues: { ...viaje, publicar_salida: true, notas: "x" } })], ctx);
+    expect(vieja[0]?.cambios).toEqual(["Cambió las notas"]);
+  });
+
   it("al crear el viaje muestra una sola línea (sin una por cada auto)", () => {
     const r = armarHistorial(
       [

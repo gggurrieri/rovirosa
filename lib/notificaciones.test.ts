@@ -10,6 +10,8 @@ import {
   textoEntregas,
   textoMantenimiento,
   textoPagos,
+  textoPedidosLugar,
+  PREFERENCIAS_POR_DEFECTO,
   textoProximoViaje,
   textoResumenCobros,
   textoViajeAgregado,
@@ -254,5 +256,36 @@ describe("ejemplos de los avisos nuevos", () => {
     expect(ejemplos(false).pago.cuerpo).toContain("$");
     expect(ejemplos(false).entrega.titulo).toContain("entregado");
     expect(ejemplos(false).mantenimiento.titulo).toContain("Mantenimiento");
+  });
+});
+
+describe("pedidos de lugar (próximas salidas)", () => {
+  it("uno: cliente, autos, ciudad y día", () => {
+    expect(textoPedidosLugar({ pedidos: [{ cliente: "Concesionaria Norte", lugares: 2, destino: "Córdoba", salida: "2027-01-14" }] })).toEqual({
+      titulo: "🙋 Pedido de lugar",
+      cuerpo: "Concesionaria Norte · 2 autos · Córdoba, jue 14/01",
+    });
+    expect(textoPedidosLugar({ pedidos: [{ cliente: "Juan Pérez", lugares: 1, destino: null, salida: "2027-01-16" }] }).cuerpo).toBe("Juan Pérez · 1 auto · sáb 16/01");
+  });
+  it("varios: uno solo con la lista", () => {
+    const t = textoPedidosLugar({
+      pedidos: [
+        { cliente: "Concesionaria Norte", lugares: 2, destino: "Córdoba", salida: "2027-01-14" },
+        { cliente: "Juan Pérez", lugares: 1, destino: "Rosario", salida: "2027-01-15" },
+        { cliente: "Rally Team", lugares: 1, destino: "Salta", salida: "2027-01-16" },
+      ],
+    });
+    expect(t).toEqual({ titulo: "🙋 3 pedidos de lugar", cuerpo: "Concesionaria Norte, Juan Pérez y 1 más" });
+  });
+  it("cada aviso tiene su etiqueta, lleva al pedido y nunca plata ni campos de más", () => {
+    const a = contenidoPush({ id: "n1", tipo: "pedido_lugar", datos: { pedidos: [{ cliente: "A", lugares: 1, destino: "Córdoba", salida: "2027-01-14" }] }, url: "/pedidos/x" });
+    expect(a).toMatchObject({ tag: "pedido_lugar-n1", url: "/pedidos/x" });
+    expect(`${a?.titulo} ${a?.cuerpo}`).not.toMatch(/\$|USD/);
+    expect(contenidoPush({ id: "n2", tipo: "pedido_lugar", datos: { pedidos: [] }, url: "/pedidos" })).toBeNull();
+    expect(contenidoPush({ id: "n3", tipo: "pedido_lugar", datos: { pedidos: [{ cliente: "A", lugares: 0, salida: "2027-01-14" }] }, url: "/pedidos" })).toBeNull();
+  });
+  it("viene apagado por defecto (el dueño lo prende en la página) y tiene ejemplo", () => {
+    expect(PREFERENCIAS_POR_DEFECTO.pedidos).toBe(false);
+    expect(ejemplos(true).pedido.titulo).toBe("🙋 Pedido de lugar");
   });
 });

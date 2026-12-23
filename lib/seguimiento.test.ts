@@ -223,6 +223,9 @@ describe("mensajes de WhatsApp", () => {
     expect(mensajeSeguimientoFicha({ cliente: "Concesionaria Norte (ficticia)", empresa: "Rovirosa", link })).toBe(
       `Hola Concesionaria Norte, te paso el link para seguir tus autos con Rovirosa:\n${link}\n\nAhí ves en qué anda cada uno y la fecha estimada de entrega. Es el mismo link para todos tus viajes: guardalo.`,
     );
+    expect(mensajeSeguimientoFicha({ cliente: "Juan Pérez", empresa: "Rovirosa", link, conSalidas: true })).toContain(
+      "la fecha estimada de entrega, y las próximas salidas con lugar. Es el mismo link",
+    );
   });
   it("desde el viaje, con los autos de ese cliente en el viaje", () => {
     expect(mensajeSeguimientoViaje({ cliente: "Juan Pérez", empresa: "Rovirosa", autos: ["Porsche 911", "Ferrari F40"], link })).toBe(
