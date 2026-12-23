@@ -701,13 +701,17 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
 do $$ declare d jsonb; begin
   perform public.publicar_salida(pg_temp.v('a2'), false);
   d := public.lugares_viaje(pg_temp.v('a2'));
-  if (select string_agg(x, ',' order by x) from jsonb_object_keys(d) x) <> 'activa,capacidad,desde,libres,motivo,ocupados,publicar,reservados,sobrevendido'
+  if (select string_agg(x, ',' order by x) from jsonb_object_keys(d) x) <> 'activa,capacidad,desde,libres,motivo,ocupados,publicar,publico,reservados,sobrevendido'
      or d ->> 'motivo' <> 'no_publicar' or (d ->> 'publicar')::boolean or (d ->> 'capacidad')::int <> 9 or (d ->> 'ocupados')::int <> 8 or (d ->> 'reservados')::int <> 0
-     or (d ->> 'libres')::int <> 1 or (d ->> 'sobrevendido')::boolean or d ->> 'desde' <> '2026-11-16' then
+     or (d ->> 'libres')::int <> 1 or (d ->> 'sobrevendido')::boolean or d ->> 'desde' <> '2026-11-16' or d -> 'publico' <> 'null'::jsonb then
     raise exception 'FALLA 14a: %', d;
   end if;
   perform public.publicar_salida(pg_temp.v('a2'), true);
-  if public.lugares_viaje(pg_temp.v('a2')) ->> 'motivo' is not null then raise exception 'FALLA 14a: no volvió'; end if;
+  d := public.lugares_viaje(pg_temp.v('a2'));
+  if d ->> 'motivo' is not null
+     or (select string_agg(x, ',' order by x) from jsonb_object_keys(d -> 'publico') x) <> 'destino,origen,salida' or d #>> '{publico,destino}' is null then
+    raise exception 'FALLA 14a: no volvió %', d;
+  end if;
   perform pg_temp.espera_error(format('select public.publicar_salida(%L, true)', pg_temp.v('a8')), 'Solo se muestran los viajes que todavía no salieron', '14b');
   raise notice 'OK 14a: el administrativo apaga y prende «Mostrar en próximas salidas»; lugares_viaje da ocupados, reservados, libres y por qué no se muestra';
   raise notice 'OK 14b: un viaje que ya salió no se publica';
@@ -888,3 +892,88 @@ do $$ declare p record; begin
   perform pg_temp.espera_error(format($q$ update public.pedidos_lugar set estado = 'pendiente' where id = %L $q$, p.id), 'Una aprobación se deshace con «Deshacer»', '16f');
   raise notice 'OK 16f: «Deshacer» deja el pedido pendiente y devuelve el lugar (queda en la auditoría con quién); un cargado no se deshace; el chofer y otra empresa no pueden; un update directo tampoco';
 end $$;
+
+-- -----------------------------------------------------------------------------
+-- 17. A1 «A con control»: la ciudad que se publica, lo que ve el cliente y la tarjeta del dueño
+-- -----------------------------------------------------------------------------
+do $$ begin
+  if exists (select 1 from unnest(array['Autódromo Oscar Gálvez', 'Haras del Pilar, casa de Juan Pérez', 'Club de Campo Los Pingüinos',
+                                        'Galpón de los Ruiz en Nordelta lote ciento', 'Ruta 8 km 50', 'Predio La Rural', 'Parque Industrial Pilar',
+                                        'Av Santa Fe', 'Uno dos tres cuatro cinco seis siete', 'Barrio Cerrado Los Robles']) x
+             where public.localidad_salida(x) is not null) then
+    raise exception 'FALLA 17a: publicó un lugar privado';
+  end if;
+  if (select string_agg(public.localidad_salida(x), '|') from unnest(array['Córdoba', 'Pilar', 'San Fernando del Valle de Catamarca', 'Mar del Plata', 'José C. Paz', 'Av. Colón 1234, Córdoba']) x)
+     <> 'Córdoba|Pilar|San Fernando del Valle de Catamarca|Mar del Plata|José C. Paz|Córdoba' then
+    raise exception 'FALLA 17a: ciudades';
+  end if;
+  -- el seguimiento sigue con la regla de antes
+  if public.localidad_publica('Autódromo Oscar Gálvez') is distinct from 'Autódromo Oscar Gálvez' then raise exception 'FALLA 17a: cambió el seguimiento'; end if;
+  raise notice 'OK 17a: localidad_salida descarta autódromos, haras, casas, clubes, galpones, rutas, predios y textos largos; deja pasar ciudades (y el seguimiento queda igual)';
+end $$;
+
+-- b4 a un autódromo y b5 con origen privado: b4 no se publica (motivo destino), b5 se ve «Hacia Rosario»
+insert into public.viajes (id, empresa_id, fecha_salida, origen, destino, estado, unidad_id) values
+  (pg_temp.v('b4'), '00000000-0000-4000-8000-000000000001', '2026-12-02', 'Pilar', 'Autódromo Oscar Gálvez', 'programado', pg_temp.v('f9')),
+  (pg_temp.v('b5'), '00000000-0000-4000-8000-000000000001', '2026-12-05', 'Haras del Pilar, casa de Juan Pérez', 'Rosario', 'programado', pg_temp.v('f9'));
+set role anon;
+do $$ declare j jsonb := public.salidas_publicas(repeat('24', 32)); begin
+  if exists (select 1 from jsonb_array_elements(j -> 'salidas') e where e ->> 'destino' ilike '%autódromo%' or e ->> 'origen' ilike '%haras%' or e::text ilike '%juan%')
+     or not exists (select 1 from jsonb_array_elements(j -> 'salidas') e where e ->> 'destino' = 'Rosario' and e -> 'origen' = 'null'::jsonb) then
+    raise exception 'FALLA 17b: %', j -> 'salidas';
+  end if;
+  raise notice 'OK 17b: el cliente no ve la salida al autódromo y la del haras sale «Hacia Rosario» (sin origen)';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
+do $$ declare d jsonb; l jsonb; begin
+  l := public.lugares_viaje(pg_temp.v('b4'));
+  if l ->> 'motivo' <> 'destino' or l -> 'publico' <> 'null'::jsonb then raise exception 'FALLA 17c: b4 %', l; end if;
+  l := public.lugares_viaje(pg_temp.v('b5'));
+  if l -> 'publico' <> jsonb_build_object('salida', '2026-12-05', 'origen', null, 'destino', 'Rosario') then raise exception 'FALLA 17c: b5 %', l; end if;
+  d := public.salidas_vista_cliente();
+  if (select e ->> 'destino_cargado' from jsonb_array_elements(d) e where e ->> 'viaje_id' = pg_temp.v('b4')::text) <> 'Autódromo Oscar Gálvez'
+     or (select e ->> 'motivo' from jsonb_array_elements(d) e where e ->> 'viaje_id' = pg_temp.v('b4')::text) <> 'destino'
+     or (select e ->> 'destino' from jsonb_array_elements(d) e where e ->> 'viaje_id' = pg_temp.v('b5')::text) <> 'Rosario'
+     or (select e -> 'destino_cargado' from jsonb_array_elements(d) e where e ->> 'viaje_id' = pg_temp.v('b5')::text) <> 'null'::jsonb
+     or exists (select 1 from jsonb_array_elements(d) e where e ->> 'motivo' not in ('destino')) then
+    raise exception 'FALLA 17c: %', d;
+  end if;
+  raise notice 'OK 17c: lugares_viaje dice lo que ve el cliente (o el motivo «destino»); salidas_vista_cliente lista las publicadas y las que quedaron afuera por destino, con el texto cargado';
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$ begin
+  perform pg_temp.espera_codigo('select public.salidas_vista_cliente()', '42501', '17d');
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$ begin
+  if exists (select 1 from jsonb_array_elements(coalesce(public.salidas_vista_cliente(), '[]')) e
+             where e ->> 'viaje_id' in (pg_temp.v('b4')::text, pg_temp.v('b5')::text)) then
+    raise exception 'FALLA 17d: otra empresa ve las salidas';
+  end if;
+  raise notice 'OK 17d: el chofer no ve la tarjeta y otra empresa no ve las salidas de Rovirosa';
+end $$;
+reset role;
+
+-- Ciudades con «número de nombre» en el pedido (la función es interna: la usa pedir_lugar)
+do $$ begin
+  if not (public.ciudad_valida('25 de Mayo') and public.ciudad_valida('9 de Julio') and public.ciudad_valida('3 de Febrero')) then
+    raise exception 'FALLA 17e: número de nombre';
+  end if;
+  if public.ciudad_valida('123 de Mayo') or public.ciudad_valida('25 de Mayo 1234') or public.ciudad_valida('Pilar 25')
+     or public.ciudad_valida('25 de alias pago.rovirosa.mp') or public.ciudad_valida('Pilar. Mandá la seña al alias pago.rovirosa.mp') then
+    raise exception 'FALLA 17e: dejó pasar dígitos o un alias';
+  end if;
+  raise notice 'OK 17e: «25 de Mayo», «9 de Julio» y «3 de Febrero» pasan; otros dígitos y el alias siguen afuera';
+end $$;
+select pg_temp.atrasar();
+insert into k values (repeat('25', 32), pg_temp.v('b5'), public.clave_salida(repeat('25', 32), pg_temp.v('b5')));
+set role anon;
+do $$ begin
+  if pg_temp.motivo(public.pedir_lugar(repeat('25', 32), (select clave from k where token = repeat('25', 32) and viaje = pg_temp.v('b5')), 1, '25 de Mayo', '9 de Julio', null)) <> 'ok' then
+    raise exception 'FALLA 17f: pedir con «25 de Mayo»';
+  end if;
+  raise notice 'OK 17f: pedir lugar con retiro «25 de Mayo» y entrega «9 de Julio» entra';
+end $$;
+reset role;

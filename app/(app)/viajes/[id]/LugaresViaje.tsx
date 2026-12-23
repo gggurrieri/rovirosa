@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FilaPedidoLugar } from "@/components/pedidos/FilaPedidoLugar";
 import { Aviso } from "@/components/ui";
 import { lugaresDeViaje, pedidosDeLugar } from "@/lib/datos-pedidos";
-import { resumenLugares, textoMotivoNoPublicada } from "@/lib/salidas";
+import { resumenLugares, textoElClienteVe, textoMotivoNoPublicada } from "@/lib/salidas";
 import { InterruptorPublicar } from "./InterruptorPublicar";
 
 /**
@@ -30,6 +30,7 @@ export async function LugaresViaje({ viajeId, estado, hoy }: { viajeId: string; 
         )}
         {abierto && <InterruptorPublicar viajeId={viajeId} inicial={lugares.publicar} />}
         {abierto && motivo && <p className="text-sm font-medium text-advertencia-fuerte">{motivo}</p>}
+        {abierto && lugares.publicar && lugares.publico && <p className="text-sm break-words text-tinta-2">{textoElClienteVe(lugares.publico, hoy)}</p>}
       </div>
       {pendientes.length > 0 && (
         <div className="flex flex-col gap-2">

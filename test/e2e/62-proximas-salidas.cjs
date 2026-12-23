@@ -125,8 +125,8 @@ const PROHIBIDOS_HTML = ["Libertador", "15.000", "Colón", "1234", "Mosquito", "
   c.ok((await cliente.locator("section[data-salida] [role=alert]").first().innerText()).includes("Revisá cuántos autos son y escribí la ciudad de retiro: solo el nombre, sin números ni links.") &&
     c.sql("select count(*) from public.pedidos_lugar") === pedidosAntes, "Ciudad con un alias de pago: «solo el nombre, sin números ni links» y no se guarda nada");
   c.ok((await tarjeta(cliente, "San Isidro").innerText()).includes("Solo marca y modelo, sin patentes ni datos personales."), "«¿Qué autos son?» con su ayuda (sin patentes ni datos personales)");
-  const grande = await cliente.request.post(`${c.APP}/seguimiento/${TOKEN_NORTE}`, { data: "x".repeat(50_000), headers: { "content-type": "text/plain" } });
-  c.ok(grande.status() === 413, `El link de seguimiento corta los envíos grandes antes de procesarlos (${grande.status()})`);
+  const grande = await cliente.request.post(`${c.APP}/seguimiento/${TOKEN_NORTE}`, { data: "x".repeat(50_000), headers: { "content-type": "text/plain", "next-action": "x" } });
+  c.ok(grande.status() === 413, `El link de seguimiento corta los envíos grandes del formulario antes de procesarlos (${grande.status()})`);
 
   // Otro pedido dentro del minuto: el límite lo frena y lo escrito queda
   await cliente.goto(`${c.APP}/seguimiento/${TOKEN_NORTE}`);
@@ -278,6 +278,7 @@ const PROHIBIDOS_HTML = ["Libertador", "15.000", "Colón", "1234", "Mosquito", "
   await pc.goto(`${c.APP}/viajes/${V("a3")}`);
   const lugares = pc.locator("section#lugares");
   c.ok((await lugares.innerText()).includes("0 de 1 ocupados · 1 libre"), "Viaje: «Lugares» con ocupados y libres");
+  c.ok((await lugares.innerText()).includes(`El cliente ve: Tigre → Rosario · ${diaLargo(c.dias(5))}`), "Viaje: «El cliente ve: Tigre → Rosario · día» (lo arma la base)");
   const interruptor = lugares.locator("button[role=switch]");
   c.ok((await interruptor.getAttribute("aria-checked")) === "true", "«Mostrar en próximas salidas» prendido de entrada");
   await interruptor.click();
@@ -300,9 +301,22 @@ const PROHIBIDOS_HTML = ["Libertador", "15.000", "Colón", "1234", "Mosquito", "
   c.ok(ancho <= 448 && (await c.sinScrollHorizontal(pcCliente)) && (await pcCliente.locator("section[data-salida]").count()) === 1, `Link del cliente a 1280 px: la misma columna de 448 px (${ancho}) con la salida que queda`);
   await pcCliente.screenshot({ path: `${c.CAPTURAS}/62-salidas-cliente-1280.png`, fullPage: true });
 
-  // Configuración → Empresa: el horizonte (solo con la función prendida)
+  // Un destino que no parece una ciudad no se publica: el viaje dice por qué
+  c.sql(`insert into public.viajes (id, empresa_id, fecha_salida, origen, destino, estado, unidad_id) values
+    ('${V("a6")}', '${EMPRESA}', '${c.dias(7)}', 'Pilar', 'Autódromo Oscar Gálvez', 'programado', '${V("f9")}')`);
+  await pc.goto(`${c.APP}/viajes/${V("a6")}`);
+  c.ok((await pc.locator("section#lugares").innerText()).includes("No se muestra: el destino no parece una ciudad. Editá el destino y dejá solo la ciudad (por ejemplo «Córdoba»)."),
+    "Destino «Autódromo Oscar Gálvez»: no se muestra y dice cómo corregirlo");
+
+  // Configuración → Empresa: el horizonte y «Salidas que ven tus clientes» (solo con la función prendida)
   await cel.goto(`${c.APP}/configuracion/empresa`);
   c.ok((await cel.locator("input[name=horizonte]").inputValue()) === "14", "Configuración → Empresa: «próximos 14 días»");
+  const tarjetaVen = await cel.locator("section[aria-labelledby=titulo-salidas-ven]").innerText();
+  c.ok(tarjetaVen.includes("Salidas que ven tus clientes") && tarjetaVen.includes(`El cliente ve: Tigre → Rosario · ${diaLargo(c.dias(5))}`) &&
+    tarjetaVen.includes("Quedaron afuera por el destino (1)") && tarjetaVen.includes("Destino cargado: «Autódromo Oscar Gálvez»"),
+    "«Salidas que ven tus clientes»: la publicada con lo que ve el cliente y la que quedó afuera por el destino");
+  c.ok(await c.sinScrollHorizontal(cel), "Configuración → Empresa sin scroll horizontal a 375 px");
+  await cel.screenshot({ path: `${c.CAPTURAS}/62-salidas-que-ven-375.png`, fullPage: true });
 
   for (const p of [cliente, cel, perez, pc, pcCliente]) c.ok(p.errores.length === 0, `Sin errores de JavaScript ${p.errores.join(" | ")}`);
   await navegador.close();

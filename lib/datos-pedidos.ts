@@ -1,7 +1,7 @@
 // Pedidos de lugar y lugares de cada viaje (próximas salidas, entrega 4). La base filtra por
 // empresa y rol (dueño y administrativo); acá solo se piden y se tipan.
 import "server-only";
-import type { FiltroPedidos, LugaresViaje, PedidoOficina } from "./salidas";
+import type { FiltroPedidos, LugaresViaje, PedidoOficina, SalidaVistaCliente } from "./salidas";
 import { crearClienteServidor } from "./supabase/server";
 
 /** Pedidos de la bandeja; null si la consulta falló (la pantalla muestra el error). */
@@ -31,4 +31,15 @@ export async function lugaresDeViaje(viaje: string): Promise<LugaresViaje | null
     return null;
   }
   return (data as LugaresViaje | null) ?? null;
+}
+
+/** «Salidas que ven tus clientes»: las publicadas y las que quedaron afuera por el destino (null: función apagada o error). */
+export async function salidasVistaCliente(): Promise<SalidaVistaCliente[] | null> {
+  const supabase = await crearClienteServidor();
+  const { data, error } = await supabase.rpc("salidas_vista_cliente");
+  if (error) {
+    console.error("[salidas que ven los clientes]", error.message);
+    return null;
+  }
+  return (data as SalidaVistaCliente[] | null) ?? null;
 }

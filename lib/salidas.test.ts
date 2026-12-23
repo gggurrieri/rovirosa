@@ -7,6 +7,7 @@ import {
   NO_CARGAR_EN_RETIRO,
   puedeCargarAutos,
   textoYaResuelto,
+  textoElClienteVe,
   diaCorto,
   diaLargo,
   diaTitulo,
@@ -177,7 +178,7 @@ describe("oficina", () => {
   it("motivos de una salida prendida que no se muestra", () => {
     expect(textoMotivoNoPublicada("sin_unidad", null, HOY)).toBe("No se muestra: falta asignar unidad.");
     expect(textoMotivoNoPublicada("sin_lugar", null, HOY)).toBe("No se muestra: no queda lugar.");
-    expect(textoMotivoNoPublicada("destino", null, HOY)).toBe("No se muestra: el destino no tiene una ciudad clara. Editá el destino.");
+    expect(textoMotivoNoPublicada("destino", null, HOY)).toContain("el destino no parece una ciudad");
     expect(textoMotivoNoPublicada("hoy", null, HOY)).toBe("No se muestra: sale hoy o ya salió.");
     expect(textoMotivoNoPublicada("lejos", "2027-01-24", HOY)).toBe("Se va a mostrar desde el 24/01.");
     expect(textoMotivoNoPublicada("service", null, HOY)).toBe("No se muestra: la unidad está en service ese día.");
@@ -198,14 +199,24 @@ describe("oficina", () => {
   });
 });
 
+describe("lo que ve el cliente (oficina)", () => {
+  it("arma la línea con los mismos textos que su link", () => {
+    expect(textoElClienteVe({ salida: "2027-01-14", origen: "Pilar", destino: "Córdoba" }, HOY)).toBe("El cliente ve: Pilar → Córdoba · jueves 14/01");
+    expect(textoElClienteVe({ salida: "2027-01-14", origen: null, destino: "Rosario" }, HOY)).toBe("El cliente ve: Hacia Rosario · jueves 14/01");
+    expect(textoMotivoNoPublicada("destino", null, HOY)).toBe(
+      "No se muestra: el destino no parece una ciudad. Editá el destino y dejá solo la ciudad (por ejemplo «Córdoba»).",
+    );
+  });
+});
+
 describe("ciudad escrita por el cliente (igual que ciudad_valida en la base)", () => {
   it("acepta nombres de ciudad", () => {
-    for (const c of ["Pilar", "San Fernando del Valle de Catamarca", "Gral. Rodríguez", "Ñorquincó", "O'Higgins", "Villa Gesell, Bs. As."]) {
+    for (const c of ["Pilar", "San Fernando del Valle de Catamarca", "Gral. Rodríguez", "Ñorquincó", "O'Higgins", "Villa Gesell, Bs. As.", "25 de Mayo", "9 de Julio", "3 de Febrero"]) {
       expect(ciudadValida(c), c).toBe(true);
     }
   });
   it("rechaza dígitos, @, / y lo que parece link o alias", () => {
-    for (const c of ["Pilar. Mandá la seña al alias pago.rovirosa.mp", "25 de Mayo", "yo@mail.com", "https://x.y", "www.estafa.com", "Pilar/Escobar", ""]) {
+    for (const c of ["Pilar. Mandá la seña al alias pago.rovirosa.mp", "123 de Mayo", "25 de Mayo 1234", "Pilar 25", "25 de alias pago.mp", "yo@mail.com", "https://x.y", "www.estafa.com", "Pilar/Escobar", ""]) {
       expect(ciudadValida(c), c).toBe(false);
     }
   });

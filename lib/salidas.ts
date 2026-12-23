@@ -48,10 +48,11 @@ export type MotivoPedido = "no_disponible" | "datos" | "ya_pediste" | "pendiente
 
 /**
  * Una ciudad escrita por el cliente: solo letras (con tildes y ñ), espacios, punto, coma, guion y
- * apóstrofo, y sin un punto pegado a una letra (así no entra «alias pago.rovirosa.mp» ni un link).
+ * apóstrofo, con un «número de nombre» opcional al principio («25 de Mayo», «9 de Julio»), y sin un
+ * punto pegado a una letra (así no entra «alias pago.rovirosa.mp» ni un link).
  * La misma regla que ciudad_valida() en la base (migración 20270122000000).
  */
-export const CIUDAD_PERMITIDA = /^[A-Za-zÀ-ÖØ-öø-ÿ .,'-]+$/;
+export const CIUDAD_PERMITIDA = /^([0-9]{1,2} [dD]e )?[A-Za-zÀ-ÖØ-öø-ÿ .,'-]+$/;
 const PUNTO_PEGADO = /\.[A-Za-zÀ-ÖØ-öø-ÿ]/;
 export const ciudadValida = (texto: string) => CIUDAD_PERMITIDA.test(texto) && !PUNTO_PEGADO.test(texto);
 
@@ -234,7 +235,28 @@ export type LugaresViaje = {
   motivo: MotivoNoPublicada | null;
   /** Desde qué día se va a mostrar (si hoy está fuera del horizonte). */
   desde: string | null;
+  /** Lo que ve el cliente (lo arma la base con las mismas funciones que su link); null si no se publica. */
+  publico: VistaCliente | null;
 };
+
+/** Una salida como la ve el cliente: día y ciudades (localidad_salida en la base). */
+export type VistaCliente = { salida: string; origen: string | null; destino: string | null };
+
+/** Una fila de «Salidas que ven tus clientes» (salidas_vista_cliente). */
+export type SalidaVistaCliente = VistaCliente & {
+  viaje_id: string;
+  numero: number | null;
+  /** null: se publica. «destino»: quedó afuera porque el destino no parece una ciudad. */
+  motivo: MotivoNoPublicada | null;
+  /** El destino tal como está cargado (solo si quedó afuera por eso). */
+  destino_cargado: string | null;
+};
+
+/** «El cliente ve: Pilar → Córdoba · jueves 14/01» (los mismos textos que la tarjeta de su link). */
+export const textoElClienteVe = (v: VistaCliente, hoy: string) =>
+  `El cliente ve: ${recorridoSalida(v.origen, v.destino)} · ${diaLargo(v.salida, hoy)}`;
+
+export const MOTIVO_DESTINO = "No se muestra: el destino no parece una ciudad. Editá el destino y dejá solo la ciudad (por ejemplo «Córdoba»).";
 
 export type MotivoNoPublicada = "no_encontrado" | "apagada" | "no_publicar" | "estado" | "hoy" | "lejos" | "sin_unidad" | "destino" | "service" | "sin_lugar";
 
@@ -353,7 +375,7 @@ export function textoMotivoNoPublicada(motivo: MotivoNoPublicada | null, desde: 
     case "sin_unidad":
       return "No se muestra: falta asignar unidad.";
     case "destino":
-      return "No se muestra: el destino no tiene una ciudad clara. Editá el destino.";
+      return MOTIVO_DESTINO;
     case "service":
       return "No se muestra: la unidad está en service ese día.";
     case "sin_lugar":

@@ -16,7 +16,7 @@
 --      guardar_unidad no se reescriben).
 --   4. Qué se publica (motivo_no_publicada; null = se publica): función prendida, publicar_salida,
 --      programado o reprogramado, desde mañana y dentro del horizonte, con unidad, destino con
---      ciudad (localidad_publica), la unidad sin bloqueo (service, taller) ese día y con lugar.
+--      ciudad (localidad_salida, más estricta que la del seguimiento), la unidad sin bloqueo (service, taller) ese día y con lugar.
 --   5. Para el cliente (anon, con el token del seguimiento; el mismo null para todo token que no
 --      anda): salidas_publicas() (día, ciudades, lugares de 1 a 3 —3 = «3 o más»—, clave opaca y
 --      sus pedidos; nunca ids, unidad, chofer, horario, direcciones, capacidad ni ocupación) y
@@ -64,15 +64,16 @@ create index if not exists viajes_salidas_publicadas on public.viajes (empresa_i
 -- 2. Pedidos de lugar
 -- -----------------------------------------------------------------------------
 -- Una ciudad escrita por el cliente: solo letras (con tildes y ñ), espacios, punto, coma, guion y
--- apóstrofo. Sin dígitos, @, / ni nada con forma de link o alias («pago.rovirosa.mp»: un punto
--- pegado a una letra). Así lo que llega a la oficina (y a sus WhatsApp) no puede traer datos de pago.
+-- apóstrofo, con un «número de nombre» opcional al principio («25 de Mayo», «9 de Julio»). Fuera
+-- de eso, sin dígitos, @, / ni nada con forma de link o alias («pago.rovirosa.mp»: un punto pegado
+-- a una letra). Así lo que llega a la oficina (y a sus WhatsApp) no puede traer datos de pago.
 create or replace function public.ciudad_valida(p_texto text)
 returns boolean
 language sql
 immutable
 set search_path = ''
 as $$
-  select p_texto ~ '^[A-Za-zÀ-ÖØ-öø-ÿ .,''-]+$' and p_texto !~ '\.[A-Za-zÀ-ÖØ-öø-ÿ]'
+  select p_texto ~ '^([0-9]{1,2} [dD]e )?[A-Za-zÀ-ÖØ-öø-ÿ .,''-]+$' and p_texto !~ '\.[A-Za-zÀ-ÖØ-öø-ÿ]'
 $$;
 
 create table if not exists public.pedidos_lugar (
@@ -354,6 +355,26 @@ for each row execute function public.controlar_reservas_capacidad();
 -- -----------------------------------------------------------------------------
 -- 4. Qué se publica
 -- -----------------------------------------------------------------------------
+-- La ciudad que se publica en próximas salidas (más estricta que localidad_publica, que usa el
+-- seguimiento): la misma parte del texto, pero null si tiene dígitos, más de 6 palabras o de 45
+-- caracteres, o una palabra que delata un lugar privado o una dirección (sin tildes, palabra
+-- entera). Null en el destino: la salida no se publica (motivo «destino»); en el origen: «Hacia …».
+create or replace function public.localidad_salida(p_texto text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+           when l is null or l ~ '[0-9]' or char_length(l) > 45 or cardinality(regexp_split_to_array(l, '\s+')) > 6 then null
+           when lower(translate(l, 'ÁÉÍÓÚÜáéíóúü', 'AEIOUUaeiouu')) ~
+                '\m(casa|club|country|barrio|lote|galpon|haras|autodromo|estancia|campo|chacra|quinta|deposito|taller|concesionaria|calle|avenida|av|ruta|km|piso|depto|local|predio|parque industrial|nave|establecimiento)\M'
+             then null
+           else l
+         end
+  from (select public.localidad_publica(p_texto) as l) x
+$$;
+
 -- null = se publica. Si no, por qué (la pantalla del viaje lo dice con palabras):
 -- apagada · no_publicar · estado · hoy (sale hoy o ya salió) · lejos (fuera del horizonte) ·
 -- sin_unidad · destino (sin ciudad clara) · service (la unidad está bloqueada ese día) · sin_lugar
@@ -381,7 +402,7 @@ begin
   select e.salidas_horizonte_dias into v_dias from public.empresas e where e.id = p_empresa;
   if v.fecha_salida > v_hoy + v_dias then return 'lejos'; end if;
   if v.unidad_id is null then return 'sin_unidad'; end if;
-  if public.localidad_publica(v.destino) is null then return 'destino'; end if;
+  if public.localidad_salida(v.destino) is null then return 'destino'; end if;
   if exists (select 1 from public.bloqueos_disponibilidad b
              where b.empresa_id = p_empresa and b.unidad_id = v.unidad_id and b.anulado_en is null
                and v.fecha_salida between b.desde and b.hasta) then
@@ -482,8 +503,8 @@ begin
     select v.fecha_salida, v.numero, jsonb_build_object(
              'clave', public.clave_salida(p_token, v.id),
              'salida', v.fecha_salida,
-             'origen', public.localidad_publica(v.origen),
-             'destino', public.localidad_publica(v.destino),
+             'origen', public.localidad_salida(v.origen),
+             'destino', public.localidad_salida(v.destino),
              -- 3 = «3 o más»: nunca se publica cuánto carga el camión
              'lugares', least(3, public.lugares_libres(l.empresa_id, v.id)),
              'ya_pediste', exists (select 1 from public.pedidos_lugar p
@@ -503,7 +524,7 @@ begin
   from (
     select z.creado_en, jsonb_build_object(
              'estado', z.efectivo, 'lugares', z.lugares, 'salida', z.fecha_salida, 'salida_pedida', z.salida_pedida,
-             'origen', public.localidad_publica(z.origen), 'destino', public.localidad_publica(z.destino),
+             'origen', public.localidad_salida(z.origen), 'destino', public.localidad_salida(z.destino),
              'pedido_el', (z.creado_en at time zone 'America/Argentina/Buenos_Aires')::date) as j
     from (
       select p.creado_en, p.lugares, p.salida_pedida, p.resuelto_en, v.fecha_salida, v.origen, v.destino,
@@ -563,7 +584,7 @@ begin
     where p.seguimiento_link_id = l.link_id and p.empresa_id = l.empresa_id and p.clave_envio = p_envio;
     if found then
       return jsonb_build_object('ok', true, 'lugares', v_previo.lugares, 'salida', v_previo.fecha_salida,
-                                'destino', public.localidad_publica(v_previo.destino));
+                                'destino', public.localidad_salida(v_previo.destino));
     end if;
   end if;
 
@@ -613,9 +634,9 @@ begin
   insert into public.pedidos_lugar (empresa_id, cliente_id, viaje_id, seguimiento_link_id, lugares, ciudad_retiro, ciudad_entrega,
                                     detalle, salida_pedida, clave_envio)
   values (l.empresa_id, l.cliente_id, v.id, l.link_id, p_lugares, v_retiro,
-          coalesce(v_entrega, case when public.ciudad_valida(public.localidad_publica(v.destino)) then public.localidad_publica(v.destino) end),
+          coalesce(v_entrega, case when public.ciudad_valida(public.localidad_salida(v.destino)) then public.localidad_salida(v.destino) end),
           v_detalle, v.fecha_salida, p_envio);
-  return jsonb_build_object('ok', true, 'lugares', p_lugares, 'salida', v.fecha_salida, 'destino', public.localidad_publica(v.destino));
+  return jsonb_build_object('ok', true, 'lugares', p_lugares, 'salida', v.fecha_salida, 'destino', public.localidad_salida(v.destino));
 end;
 $$;
 
@@ -826,6 +847,60 @@ begin
 end;
 $$;
 
+-- Cómo ve el cliente una salida: lo mismo que arma salidas_publicas (sin clave ni lugares).
+create or replace function public.vista_cliente_salida(p_empresa uuid, p_viaje uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object('salida', v.fecha_salida, 'origen', public.localidad_salida(v.origen), 'destino', public.localidad_salida(v.destino))
+  from public.viajes v where v.id = p_viaje and v.empresa_id = p_empresa
+$$;
+
+-- «Salidas que ven tus clientes» (Configuración → Empresa): las que se publican ahora y las que
+-- quedaron afuera solo por un destino que no parece una ciudad (con el texto cargado, para editarlo).
+create or replace function public.salidas_vista_cliente()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_empresa uuid := public.mi_empresa();
+  v_hoy     date := public.hoy_ar();
+  v_dias    int;
+  v_r       jsonb;
+begin
+  if not public.puedo_editar() then
+    raise exception 'No tenés permiso para ver las salidas' using errcode = '42501';
+  end if;
+  if not public.funcion_activa_en(v_empresa, 'proximas_salidas') then
+    return null;
+  end if;
+  select e.salidas_horizonte_dias into v_dias from public.empresas e where e.id = v_empresa;
+  select coalesce(jsonb_agg(x.j order by x.fecha_salida, x.numero), '[]'::jsonb) into v_r
+  from (
+    select y.fecha_salida, y.numero,
+           jsonb_build_object('viaje_id', y.id, 'numero', y.numero, 'motivo', y.motivo,
+                              'destino_cargado', case when y.motivo = 'destino' then y.destino end)
+             || public.vista_cliente_salida(v_empresa, y.id) as j
+    from (
+      select v.id, v.numero, v.fecha_salida, v.destino, public.motivo_no_publicada(v_empresa, v.id) as motivo
+      from public.viajes v
+      where v.empresa_id = v_empresa and v.publicar_salida and v.estado in ('programado', 'reprogramado')
+        and v.fecha_salida between v_hoy + 1 and v_hoy + v_dias
+    ) y
+    where y.motivo is null or y.motivo = 'destino'
+    order by y.fecha_salida, y.numero
+    limit 60
+  ) x;
+  return v_r;
+end;
+$$;
+
 -- Sección «Lugares» del viaje: ocupación, reservas y por qué no se publica.
 create or replace function public.lugares_viaje(p_viaje_id uuid)
 returns jsonb
@@ -862,6 +937,8 @@ begin
     'libres', case when v.capacidad_autos is null then null else greatest(0, v.capacidad_autos - v_ocup - v_res) end,
     'sobrevendido', v.capacidad_autos is not null and v_ocup + v_res > v.capacidad_autos,
     'motivo', public.motivo_no_publicada(v_empresa, v.id),
+    -- Lo que ve el cliente (las mismas funciones que salidas_publicas), o null si no se publica
+    'publico', case when public.motivo_no_publicada(v_empresa, v.id) is null then public.vista_cliente_salida(v_empresa, v.id) end,
     'desde', v.fecha_salida - v.salidas_horizonte_dias);
 end;
 $$;
@@ -1539,6 +1616,8 @@ revoke all on function public.texto_pedido_resuelto(text, uuid, timestamptz, uui
 revoke all on function public.tomar_pedido_lugar(uuid) from public, anon, authenticated;
 revoke all on function public.cancelar_pedidos_de_viaje() from public, anon, authenticated;
 revoke all on function public.ciudad_valida(text) from public, anon, authenticated;
+revoke all on function public.localidad_salida(text) from public, anon, authenticated;
+revoke all on function public.vista_cliente_salida(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.reserva_vigente(text, date, date) from public, anon, authenticated;
 revoke all on function public.auditar_pedido_lugar() from public, anon, authenticated;
 -- El cliente, con su token
@@ -1554,6 +1633,7 @@ revoke all on function public.marcar_pedido_cargado(uuid) from public, anon;
 revoke all on function public.deshacer_aprobacion(uuid) from public, anon;
 revoke all on function public.publicar_salida(uuid, boolean) from public, anon;
 revoke all on function public.lugares_viaje(uuid) from public, anon;
+revoke all on function public.salidas_vista_cliente() from public, anon;
 revoke all on function public.pedidos_lugar_oficina(text, uuid, uuid) from public, anon;
 grant execute on function public.aprobar_pedido_lugar(uuid, boolean) to authenticated;
 grant execute on function public.rechazar_pedido_lugar(uuid, text) to authenticated;
@@ -1562,6 +1642,7 @@ grant execute on function public.marcar_pedido_cargado(uuid) to authenticated;
 grant execute on function public.deshacer_aprobacion(uuid) to authenticated;
 grant execute on function public.publicar_salida(uuid, boolean) to authenticated;
 grant execute on function public.lugares_viaje(uuid) to authenticated;
+grant execute on function public.salidas_vista_cliente() to authenticated;
 grant execute on function public.pedidos_lugar_oficina(text, uuid, uuid) to authenticated;
 revoke all on function public.guardar_empresa(text, text, int, text, int) from public, anon;
 grant execute on function public.guardar_empresa(text, text, int, text, int) to authenticated;
