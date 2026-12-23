@@ -35,7 +35,7 @@ export function Opciones<T extends string>({
               onChange={onCambio ? (e) => onCambio(o.valor, e.target.checked) : undefined}
               className="peer sr-only"
             />
-            <span className="flex min-h-toque cursor-pointer items-center justify-center rounded-full border border-borde-campo bg-superficie px-4 text-base font-medium text-tinta-2 peer-checked:border-primario peer-checked:bg-primario peer-checked:text-white peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primario">
+            <span className="flex min-h-toque cursor-pointer items-center justify-center rounded-full border border-borde-campo bg-superficie px-4 text-base font-medium text-tinta-2 peer-checked:border-primario peer-checked:bg-primario peer-checked:text-sobre-color peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primario">
               {o.texto}
             </span>
           </label>

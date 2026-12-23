@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { obtenerSesion } from "@/lib/datos";
+import { tieneFuncion } from "@/lib/datos-funciones";
 import { linkWhatsAppCliente } from "@/lib/envio-constancia";
 import { mensajeDeBase } from "@/lib/errores";
 import { linkSeguimiento, mensajeSeguimientoFicha, mensajeSeguimientoViaje } from "@/lib/seguimiento";
@@ -51,7 +52,7 @@ export async function mandarSeguimiento(_anterior: EstadoSeguimientoAccion, form
       });
     texto = mensajeSeguimientoViaje({ cliente: cliente.nombre, empresa, autos, link });
   } else {
-    texto = mensajeSeguimientoFicha({ cliente: cliente.nombre, empresa, link });
+    texto = mensajeSeguimientoFicha({ cliente: cliente.nombre, empresa, link, conSalidas: await tieneFuncion("proximas_salidas") });
   }
   redirect(linkWhatsAppCliente(cliente.whatsapp, texto).href);
 }
