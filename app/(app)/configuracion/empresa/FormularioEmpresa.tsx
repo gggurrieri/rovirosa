@@ -8,7 +8,20 @@ import { campo, ErrorForm } from "../componentes";
 
 const monto = (x: { ars: number; usd: number }) => [x.ars > 0 || x.usd === 0 ? formatearPlata(x.ars) : null, x.usd > 0 ? formatearPlata(x.usd, "USD") : null].filter(Boolean).join(" y ");
 
-export function FormularioEmpresa({ nombre, cuit, dias, whatsapp }: { nombre: string; cuit: string | null; dias: number; whatsapp: string | null }) {
+export function FormularioEmpresa({
+  nombre,
+  cuit,
+  dias,
+  whatsapp,
+  horizonte = null,
+}: {
+  nombre: string;
+  cuit: string | null;
+  dias: number;
+  whatsapp: string | null;
+  /** Días de próximas salidas que ven los clientes; null = la función está apagada (no hay campo). */
+  horizonte?: number | null;
+}) {
   const [estado, accion, enviando] = useActionState<Estado, FormData>(guardarEmpresa, { error: null });
   const [nuevosDias, setNuevosDias] = useState(String(dias));
   const [vista, setVista] = useState<VistaPrevia>(null);
@@ -53,6 +66,28 @@ export function FormularioEmpresa({ nombre, cuit, dias, whatsapp }: { nombre: st
         <span className="text-sm text-tinta-3">Días para que un cobro venza (desde la entrega del auto)</span>
         <input name="dias" type="number" inputMode="numeric" min={0} max={180} required value={nuevosDias} onChange={(e) => setNuevosDias(e.target.value)} className={`${campo} max-w-32`} />
       </label>
+      {horizonte !== null && (
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-tinta-3">Próximas salidas: mostrar las de los próximos … días</span>
+          <span className="flex items-center gap-2">
+            <input
+              name="horizonte"
+              type="number"
+              inputMode="numeric"
+              min={7}
+              max={60}
+              required
+              defaultValue={horizonte}
+              aria-describedby="ayuda-horizonte"
+              className={`${campo} max-w-32`}
+            />
+            <span className="text-base text-tinta-2">días</span>
+          </span>
+          <span id="ayuda-horizonte" className="text-sm text-tinta-3">
+            De 7 a 60. Tus clientes ven en su link de seguimiento las salidas con lugar de esos días.
+          </span>
+        </label>
+      )}
       {cambia && vista && (
         <section aria-label="Qué cambia" className="rounded-xl bg-advertencia-suave px-4 py-3 text-base text-advertencia-profunda">
           <p className="font-semibold">Si pasás de {dias} a {n} días:</p>

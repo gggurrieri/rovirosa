@@ -51,6 +51,7 @@ export async function guardarPreferencias(p: PreferenciasNotificacion): Promise<
     p_pagos: v.data.pagos,
     p_entregas: v.data.entregas,
     p_mantenimiento: v.data.mantenimiento,
+    p_pedidos: v.data.pedidos,
     p_silencio_desde: v.data.silencio_desde,
     p_silencio_hasta: v.data.silencio_hasta,
   });

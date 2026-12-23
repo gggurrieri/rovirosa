@@ -21,7 +21,9 @@ export default async function Empresa({ searchParams }: PageProps<"/configuracio
     <div className="flex flex-col gap-4 lg:max-w-xl">
       <Encabezado volver={{ href: "/configuracion", texto: "Configuración" }} titulo="Empresa" />
       {guardada && <Aviso>Datos de la empresa guardados.</Aviso>}
-      <FormularioEmpresa nombre={e.nombre} cuit={e.cuit} dias={e.dias_vencimiento} whatsapp={e.whatsapp_contacto} />
+      <FormularioEmpresa nombre={e.nombre} cuit={e.cuit} dias={e.dias_vencimiento} whatsapp={e.whatsapp_contacto}
+        horizonte={funciones.has("proximas_salidas") ? e.salidas_horizonte_dias : null}
+      />
       {e.fotos_obligatorias && !funciones.has("fotos") && (
         <AvisoUI tono="advertencia">Las fotos del auto están suspendidas por TrakRoad: por ahora las entregas no las piden, aunque estén marcadas como obligatorias.</AvisoUI>
       )}

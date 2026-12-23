@@ -12,14 +12,18 @@ export const metadata: Metadata = { title: "Editar viaje · TrakRoad" };
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function EditarViaje({ params }: PageProps<"/viajes/[id]/editar">) {
+export default async function EditarViaje({ params, searchParams }: PageProps<"/viajes/[id]/editar">) {
   await exigirApp();
   const { id } = await params;
+  const sp = await searchParams;
   if (!ES_UUID.test(id)) notFound();
   // La versión se lee junto con el viaje: si alguien lo cambia mientras se edita,
   // al guardar la base lo detecta y no se pisa nada.
   const [viaje, version, opciones] = await Promise.all([obtenerViaje(id), obtenerVersionViaje(id), obtenerOpcionesViaje()]);
   if (!viaje) notFound();
+  // «Cargar autos» desde una reserva de lugar: el cliente (si es de la empresa) y cuántos renglones
+  const cargar = typeof sp.cargar === "string" && opciones.clientes.some((c) => c.id === sp.cargar) ? sp.cargar : null;
+  const autos = Math.min(9, Math.max(1, Number(sp.autos) || 1));
 
   return (
     <div className="flex flex-col gap-4 lg:max-w-3xl">
@@ -39,6 +43,7 @@ export default async function EditarViaje({ params }: PageProps<"/viajes/[id]/ed
         opciones={opciones}
         lugaresUsados={[...new Set([...opciones.tarifas, ...opciones.agenda].flatMap((x) => [x.origen, x.destino]))]}
         conServicio={hayCalculoAutomatico()}
+        precargar={cargar ? { cliente_id: cargar, autos } : null}
       />
     </div>
   );

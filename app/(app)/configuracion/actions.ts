@@ -115,14 +115,28 @@ export async function guardarEmpresa(_anterior: Estado, formData: FormData): Pro
   await exigirAppAccion();
   if (await noEsDueno()) return SOLO_DUENO;
   const v = z
-    .object({ nombre: texto(120), cuit: texto(20), dias: z.coerce.number().int(), whatsapp: texto(30) })
-    .safeParse({ nombre: String(formData.get("nombre") ?? ""), cuit: String(formData.get("cuit") ?? ""), dias: formData.get("dias"), whatsapp: String(formData.get("whatsapp") ?? "") });
+    .object({ nombre: texto(120), cuit: texto(20), dias: z.coerce.number().int(), whatsapp: texto(30), horizonte: z.coerce.number().int().nullable() })
+    .safeParse({
+      nombre: String(formData.get("nombre") ?? ""),
+      cuit: String(formData.get("cuit") ?? ""),
+      dias: formData.get("dias"),
+      whatsapp: String(formData.get("whatsapp") ?? ""),
+      // Solo con «Próximas salidas» prendida viene el campo; si no, la base no lo toca (null).
+      horizonte: formData.has("horizonte") ? formData.get("horizonte") : null,
+    });
   if (!v.success) return { error: "Revisá los datos de la empresa." };
+  if (v.data.horizonte !== null && (v.data.horizonte < 7 || v.data.horizonte > 60)) return { error: "Las próximas salidas se muestran de 7 a 60 días." };
   // WhatsApp para que los clientes escriban desde el seguimiento: vacío = se borra.
   const whatsapp = v.data.whatsapp === "" ? "" : normalizarWhatsApp(v.data.whatsapp);
   if (whatsapp === null) return { error: "Revisá el WhatsApp: con característica, por ejemplo 11 5555 1234." };
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.rpc("guardar_empresa", { p_nombre: v.data.nombre, p_cuit: v.data.cuit, p_dias_vencimiento: v.data.dias, p_whatsapp: whatsapp });
+  const { error } = await supabase.rpc("guardar_empresa", {
+    p_nombre: v.data.nombre,
+    p_cuit: v.data.cuit,
+    p_dias_vencimiento: v.data.dias,
+    p_whatsapp: whatsapp,
+    p_horizonte: v.data.horizonte,
+  });
   if (error) return { error: mensajeDeBase(error) };
   redirect("/configuracion/empresa?guardada=1");
 }
