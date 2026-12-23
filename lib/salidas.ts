@@ -19,7 +19,16 @@ export type SalidaPublica = {
   ya_pediste: boolean;
 };
 
-export type EstadoPedido = "pendiente" | "vencido" | "aprobado" | "cargado" | "rechazado" | "cancelado" | "salida_cancelada";
+/** «salio_sin_cargar»: aprobado, pero el viaje salió (o pasó la fecha) sin sus autos; ya no ocupa lugar. */
+export type EstadoPedido =
+  | "pendiente"
+  | "vencido"
+  | "aprobado"
+  | "cargado"
+  | "salio_sin_cargar"
+  | "rechazado"
+  | "cancelado"
+  | "salida_cancelada";
 
 /** Un pedido del cliente tal como lo devuelve salidas_publicas (sin motivo interno ni quién resolvió). */
 export type PedidoPublico = {
@@ -35,7 +44,16 @@ export type PedidoPublico = {
 export type SalidasPublicas = { activa: boolean; horizonte: number; salidas: SalidaPublica[]; pedidos: PedidoPublico[] };
 
 /** Motivos con los que pedir_lugar dice que no. */
-export type MotivoPedido = "no_disponible" | "datos" | "ya_pediste" | "pendientes" | "limite" | "no_entran";
+export type MotivoPedido = "no_disponible" | "datos" | "ya_pediste" | "pendientes" | "espera" | "limite" | "no_entran";
+
+/**
+ * Una ciudad escrita por el cliente: solo letras (con tildes y ñ), espacios, punto, coma, guion y
+ * apóstrofo, y sin un punto pegado a una letra (así no entra «alias pago.rovirosa.mp» ni un link).
+ * La misma regla que ciudad_valida() en la base (migración 20270122000000).
+ */
+export const CIUDAD_PERMITIDA = /^[A-Za-zÀ-ÖØ-öø-ÿ .,'-]+$/;
+const PUNTO_PEGADO = /\.[A-Za-zÀ-ÖØ-öø-ÿ]/;
+export const ciudadValida = (texto: string) => CIUDAD_PERMITIDA.test(texto) && !PUNTO_PEGADO.test(texto);
 
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -96,6 +114,7 @@ export const vacioSalidasAyuda = (empresa: string) => `Escribile a ${empresa} y 
 export const ERROR_SALIDAS = "No pudimos cargar las próximas salidas. Probá de nuevo en un rato.";
 export const notaPedido = (empresa: string) => `No queda reservado hasta que ${empresa} te lo confirme.`;
 export const AYUDA_RETIRO = "Solo la ciudad. La dirección la coordinás después.";
+export const AYUDA_DETALLE = "Solo marca y modelo, sin patentes ni datos personales.";
 export const YA_PEDISTE_CHIP = "Ya pediste lugar · esperando confirmación";
 
 export function mensajeExitoPedido(d: { lugares: number; salida: string; destino: string }, empresa: string, hoy: string): string {
@@ -113,10 +132,12 @@ export function errorPedido(motivo: MotivoPedido | null, empresa: string, lugare
       return `Ya pediste lugar en esta salida. ${empresa} te va a confirmar.`;
     case "pendientes":
       return `Tenés 3 pedidos esperando confirmación. Esperá la respuesta o escribile a ${empresa}.`;
+    case "espera":
+      return "Esperá un minuto para pedir en otra salida.";
     case "limite":
       return `Ya mandaste varios pedidos. Esperá un rato o escribile a ${empresa}.`;
     case "datos":
-      return "Revisá cuántos autos son y escribí la ciudad de retiro.";
+      return "Revisá cuántos autos son y escribí la ciudad de retiro: solo el nombre, sin números ni links.";
     default:
       return `No pudimos mandar tu pedido. Probá de nuevo en un rato o escribile a ${empresa}.`;
   }
@@ -153,6 +174,8 @@ export function tarjetaPedido(p: PedidoPublico, empresa: string, hoy: string): T
       return { ...base, chip: { texto: "Salida cancelada", tono: "neutro" }, texto: `Escribile a ${empresa} para ver otra fecha.` };
     case "cancelado":
       return { ...base, chip: { texto: "Reserva cancelada", tono: "neutro" }, texto: `Escribile a ${empresa} para ver otra fecha.` };
+    case "salio_sin_cargar":
+      return { ...base, chip: { texto: "La salida ya pasó", tono: "neutro" }, texto: `Si todavía necesitás lugar, escribile a ${empresa}.` };
     default:
       return {
         ...base,
@@ -232,7 +255,9 @@ export function chipEstadoOficina(p: Pick<PedidoOficina, "estado" | "faltan">): 
     case "pendiente":
       return { texto: "Esperando respuesta", tono: "advertencia" };
     case "aprobado":
-      return p.faltan > 0 ? { texto: "Reservado · falta cargar", tono: "info" } : { texto: "Reservado · cargado", tono: "exito" };
+      return { texto: "Reservado · falta cargar", tono: "info" };
+    case "salio_sin_cargar":
+      return { texto: "Salió sin cargar", tono: "neutro" };
     case "cargado":
       return { texto: "Cargado", tono: "exito" };
     case "rechazado":
@@ -290,8 +315,29 @@ export function textoNoEntra(libres: number, lugares: number): string {
 
 export const entra = (p: Pick<PedidoOficina, "libres" | "lugares">) => p.libres !== null && p.libres >= p.lugares;
 
-export const textoAprobado = (lugares: number, numero: number | null) =>
-  `Reservaste ${textoLugares(lugares)}${numero !== null ? ` en ${codigoViaje(numero)}` : ""}. Falta cargar los autos y el precio.`;
+/** «Reservaste 2 lugares en V-0012. Falta cargar 1 auto y su precio.» (faltan: los que quedan de verdad). */
+export const textoAprobado = (lugares: number, numero: number | null, faltan: number) =>
+  `Reservaste ${textoLugares(lugares)}${numero !== null ? ` en ${codigoViaje(numero)}` : ""}. Falta cargar ${textoAutos(Math.max(faltan, 1))} y ${
+    faltan > 1 ? "sus precios" : "su precio"
+  }.`;
+
+/** Al aprobar desde la fila, la base dijo que ya no estaba pendiente: otra persona lo resolvió. */
+export function textoYaResuelto(nombre: string | null, resuelto: string | null): string {
+  if (!nombre || !resuelto) return "Ya lo resolvió otra persona.";
+  const hora = new Intl.DateTimeFormat("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(resuelto));
+  return `Ya lo resolvió ${nombre} a las ${hora}.`;
+}
+
+/** Se cargan autos solo mientras el viaje no salió a retirar. */
+export const puedeCargarAutos = (viajeEstado: string) => viajeEstado === "programado" || viajeEstado === "reprogramado";
+export const NO_CARGAR_EN_RETIRO = "El viaje ya está en retiro: no se pueden sumar autos.";
+
+export const AVISO_DESHACER = "El pedido vuelve a «Esperando respuesta» y el lugar queda libre. Si ya le avisaste al cliente, escribile.";
 
 /** Por qué una salida prendida no se ve (null: se ve, o el interruptor está apagado). */
 export function textoMotivoNoPublicada(motivo: MotivoNoPublicada | null, desde: string | null, hoy: string): string | null {
@@ -350,11 +396,11 @@ export function mensajeAprobado(d: DatosMensaje, hoy: string): string {
 export function mensajeRechazo(motivo: MotivoRechazo, d: DatosMensaje, hoy: string): string {
   const s = haciaDestino(d, hoy);
   switch (motivo) {
-    case "ciudad":
-      // La entrega se nombra solo si no es la ciudad de destino de la salida
-      return `Hola ${saludo(d.cliente)}, para ${s} no podemos ir a buscar a ${d.retiro}${
-        d.entrega && d.entrega.trim().toLowerCase() !== ciudadDestino(d.destino).toLowerCase() ? ` ni entregar en ${d.entrega}` : ""
-      }. Fijate las otras salidas en tu link: ${d.link}`;
+    case "ciudad": {
+      // En primera persona y sobre el destino que pidió (su entrega, o el de la salida)
+      const destino = d.entrega?.trim() || ciudadDestino(d.destino);
+      return `Hola ${saludo(d.cliente)}, ${destino ? `a ${destino}` : "a esa ciudad"} no estoy yendo por ahora. Fijate las otras salidas en tu link: ${d.link}`;
+    }
     case "otro":
       return `Hola ${saludo(d.cliente)}, sobre tu pedido para ${s}: `;
     default:

@@ -22,7 +22,9 @@ const PRIVADAS = ["app/(app)"];
 // el voto solo llega con la clave que dio la base al abrir el tema. seguimiento: «Pedir lugar» con
 // la anon key; pedir_lugar valida el token del link, la salida (clave opaca), los lugares y los
 // límites (1 por minuto por link, 5 por día por cliente, 100 por día por empresa).
-const PUBLICAS = ["app/entrega", "app/login", "app/registro", "app/recuperar", "app/nueva-clave", "app/ayuda", "app/seguimiento"];
+const PUBLICAS = ["app/entrega", "app/login", "app/registro", "app/recuperar", "app/nueva-clave", "app/ayuda"];
+// Archivos públicos sueltos (no la carpeta entera): una acción nueva en /seguimiento tiene que pasar por acá.
+const PUBLICOS_SUELTOS = ["app/seguimiento/[token]/actions.ts"];
 const codigo = ["app", "components", "lib"]
   .flatMap((d) => archivos(d))
   .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
@@ -136,7 +138,7 @@ describe("guardia en todo lo privado", () => {
     };
     const fuera = codigo
       .filter((f) => /["']use server["']/.test(readFileSync(f, "utf8")) && conDirectiva(f))
-      .filter((f) => ![...PRIVADAS, ...PUBLICAS].some((d) => f.startsWith(`${d}/`)));
+      .filter((f) => ![...PRIVADAS, ...PUBLICAS].some((d) => f.startsWith(`${d}/`)) && !PUBLICOS_SUELTOS.includes(f));
     expect(fuera).toEqual([]);
   });
 

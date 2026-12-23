@@ -3,7 +3,7 @@
 import { useActionState, useId, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Aviso, Chip, claseBoton, estiloCampo, estiloTextarea, Opciones } from "@/components/ui";
-import { AYUDA_RETIRO, errorPedido, mensajeExitoPedido, notaPedido, opcionesCantidad, textoMasDeCuatro, YA_PEDISTE_CHIP } from "@/lib/salidas";
+import { AYUDA_DETALLE, AYUDA_RETIRO, errorPedido, mensajeExitoPedido, notaPedido, opcionesCantidad, textoMasDeCuatro, YA_PEDISTE_CHIP } from "@/lib/salidas";
 import { type EstadoPedirLugar, pedirLugar } from "./actions";
 
 function BotonEnviar() {
@@ -98,10 +98,14 @@ export function PedirLugar({
             maxLength={300}
             enterKeyHint="send"
             placeholder="Ej.: Porsche 911 y BMW M3"
+            aria-describedby={`${idDetalle}-ayuda`}
             value={detalle}
             onChange={(e) => setDetalle(e.target.value)}
             className={estiloTextarea}
           />
+          <p id={`${idDetalle}-ayuda`} className="text-sm text-tinta-3">
+            {AYUDA_DETALLE}
+          </p>
         </div>
         {error && <Aviso tono="error">{error}</Aviso>}
         <BotonEnviar />

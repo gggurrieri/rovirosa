@@ -54,7 +54,7 @@ export async function LugaresViaje({ viajeId, estado, hoy }: { viajeId: string; 
             ))}
           </ul>
           <p className="text-sm text-tinta-3">
-            Para liberar una reserva, abrila y tocá «Deshacer».{" "}
+            Para liberar una reserva, abrila y tocá «Liberar reserva».{" "}
             <Link href="/pedidos?ver=cargar" className="font-medium text-primario">
               Ver todas
             </Link>

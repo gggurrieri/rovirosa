@@ -61,6 +61,7 @@ export async function aprobarDesdeFila(form: FormData): Promise<void> {
   const { data, error } = await supabase.rpc("aprobar_pedido_lugar", { p_pedido: v.data, p_confirmar_cambio: false });
   revalidar(null);
   const r = data as { ok: boolean; cambio_fecha?: string } | null;
+  // El pedido dice si otra persona ya lo resolvió («Ya lo resolvió … a las HH:MM») o por qué no se pudo
   if (error) redirect(`/pedidos/${v.data}?fallo=1`);
   redirect(r && !r.ok ? `/pedidos/${v.data}?confirmar=1` : `/pedidos/${v.data}`);
 }
@@ -92,7 +93,20 @@ export async function avisarAprobado(form: FormData): Promise<void> {
   redirect(linkWhatsAppCliente(p.whatsapp, mensajeAprobado(await datosMensaje(p), hoyEnArgentina())).href);
 }
 
-/** «Deshacer» o «Liberar reserva»: la reserva queda cancelada con motivo (nada se borra). */
+/** «Deshacer»: la aprobación se vuelve atrás y el pedido queda esperando respuesta (la base lo audita). */
+export async function deshacerAprobacion(_previo: EstadoResolver, form: FormData): Promise<EstadoResolver> {
+  await exigirAppAccion();
+  const v = id.safeParse(form.get("pedido_id"));
+  if (!v.success) return { estado: "error", error: "No se encontró el pedido." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("deshacer_aprobacion", { p_pedido: v.data });
+  if (error) return { estado: "error", error: mensajeDeBase(error) };
+  const p = await pedidoDeLugar(v.data);
+  revalidar(p && p !== "error" ? p : null);
+  redirect(`/pedidos/${v.data}`);
+}
+
+/** «Liberar reserva»: queda cancelada con motivo (nada se borra). */
 export async function liberarReserva(_previo: EstadoResolver, form: FormData): Promise<EstadoResolver> {
   await exigirAppAccion();
   const v = id.safeParse(form.get("pedido_id"));

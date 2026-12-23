@@ -17,6 +17,8 @@ import {
   entra,
   ERROR_PEDIDOS,
   linkCargarAutos,
+  NO_CARGAR_EN_RETIRO,
+  puedeCargarAutos,
   SIN_WHATSAPP_CLIENTE,
   textoAprobado,
   textoAutos,
@@ -25,6 +27,7 @@ import {
   textoRetiroEntrega,
   textoSalidaOficina,
   textoSiApruebas,
+  textoYaResuelto,
 } from "@/lib/salidas";
 
 export const metadata: Metadata = { title: "Pedido de lugar · TrakRoad" };
@@ -61,14 +64,13 @@ export default async function PedidoLugar({ params, searchParams }: PageProps<"/
   const pendiente = p.estado === "pendiente";
   const reservado = p.estado === "aprobado" || p.estado === "cargado";
   const puedeAprobar = pendiente && p.cliente_activo && entra(p);
+  // Tocó «Aprobar» en una fila y la base dijo que no: si ya no está pendiente y lo resolvió alguien
+  // (no un doble toque propio), se dice quién y a qué hora en vez de «Reservaste…».
+  const yaResuelto = sp.fallo === "1" && !pendiente && p.resuelto_en !== null && p.resuelto_por !== perfil?.nombre;
 
   return (
     <div className="flex flex-col gap-5">
-      <EncabezadoPagina
-        volver={{ href: "/pedidos", texto: "Pedidos" }}
-        titulo="Pedido de lugar"
-        acciones={<Chip tono={chip.tono}>{chip.texto}</Chip>}
-      />
+      <EncabezadoPagina volver={{ href: "/pedidos", texto: "Pedidos" }} titulo="Pedido de lugar" acciones={<Chip tono={chip.tono}>{chip.texto}</Chip>} />
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-4">
           <Tarjeta aria-label="Pedido">
@@ -99,7 +101,8 @@ export default async function PedidoLugar({ params, searchParams }: PageProps<"/
             )}
             {p.capacidad !== null && (
               <p className="mt-1 text-sm text-tinta-3">
-                {p.ocupados} {p.ocupados === 1 ? "ocupado" : "ocupados"} · {p.reservados} {p.reservados === 1 ? "reservado" : "reservados"} · quedan {p.libres ?? 0} de {p.capacidad}
+                {p.ocupados} {p.ocupados === 1 ? "ocupado" : "ocupados"} · {p.reservados} {p.reservados === 1 ? "reservado" : "reservados"} · quedan {p.libres ?? 0} de{" "}
+                {p.capacidad}
               </p>
             )}
             {pendiente && p.libres !== null && (entra(p) ? <p className="mt-1 text-sm font-medium text-tinta-2">{textoSiApruebas(p.libres, p.lugares)}</p> : null)}
@@ -108,7 +111,9 @@ export default async function PedidoLugar({ params, searchParams }: PageProps<"/
 
         <div className="flex flex-col gap-3">
           {sp.fallo === "1" && pendiente && <Aviso tono="error">No se pudo aprobar. Mirá el detalle y probá de nuevo.</Aviso>}
-          {pendiente && !entra(p) && p.cliente_activo && <Aviso tono="advertencia">{p.libres === null ? "Asigná una unidad al viaje para aprobar." : textoNoEntra(p.libres, p.lugares)}</Aviso>}
+          {pendiente && !entra(p) && p.cliente_activo && (
+            <Aviso tono="advertencia">{p.libres === null ? "Asigná una unidad al viaje para aprobar." : textoNoEntra(p.libres, p.lugares)}</Aviso>
+          )}
           {pendiente && (
             <ResolverPedido
               pedidoId={p.id}
@@ -124,7 +129,13 @@ export default async function PedidoLugar({ params, searchParams }: PageProps<"/
 
           {reservado && (
             <>
-              <Aviso tono="exito">{p.faltan > 0 ? textoAprobado(p.lugares, p.viaje_numero) : "Los autos de este pedido ya están cargados en el viaje."}</Aviso>
+              {yaResuelto ? (
+                <Aviso tono="info">{textoYaResuelto(p.resuelto_por, p.resuelto_en)}</Aviso>
+              ) : (
+                <Aviso tono="exito">
+                  {p.faltan > 0 && p.estado === "aprobado" ? textoAprobado(p.lugares, p.viaje_numero, p.faltan) : "Los autos de este pedido ya están cargados en el viaje."}
+                </Aviso>
+              )}
               {conWhatsApp ? (
                 <form action={avisarAprobado}>
                   <input type="hidden" name="pedido_id" value={p.id} />
@@ -148,23 +159,36 @@ export default async function PedidoLugar({ params, searchParams }: PageProps<"/
               )}
               {p.faltan > 0 && p.estado === "aprobado" && (
                 <>
-                  <Link href={linkCargarAutos(p.viaje_id, p.cliente_id, p.faltan)} className={claseBoton({ variante: "principal", ancho: true })}>
-                    Cargar autos
-                  </Link>
+                  {puedeCargarAutos(p.viaje_estado) ? (
+                    <Link
+                      href={linkCargarAutos(p.viaje_id, p.cliente_id, p.faltan)}
+                      className={claseBoton({
+                        variante: "principal",
+                        ancho: true,
+                      })}
+                    >
+                      Cargar autos
+                    </Link>
+                  ) : (
+                    <Aviso tono="advertencia">{NO_CARGAR_EN_RETIRO}</Aviso>
+                  )}
                   <AccionesReserva pedidoId={p.id} />
                 </>
               )}
             </>
           )}
 
+          {yaResuelto && !reservado && <Aviso tono="info">{textoYaResuelto(p.resuelto_por, p.resuelto_en)}</Aviso>}
           {!pendiente && !reservado && (
             <Tarjeta>
               <p className="text-base text-tinta-2">
                 {p.estado === "vencido"
                   ? "La salida ya pasó o el viaje ya salió sin respuesta."
-                  : p.estado === "salida_cancelada"
-                    ? "Se canceló el viaje: el pedido quedó sin efecto."
-                    : `${p.estado === "rechazado" ? "Rechazado" : "Reserva liberada"}${p.resuelto_por ? ` por ${p.resuelto_por}` : ""}${p.motivo ? `: ${p.motivo}` : "."}`}
+                  : p.estado === "salio_sin_cargar"
+                    ? "Salió sin cargar: el viaje salió y los autos de esta reserva no se cargaron. Ya no ocupa lugar."
+                    : p.estado === "salida_cancelada"
+                      ? "Se canceló el viaje: el pedido quedó sin efecto."
+                      : `${p.estado === "rechazado" ? "Rechazado" : "Reserva liberada"}${p.resuelto_por ? ` por ${p.resuelto_por}` : ""}${p.motivo ? `: ${p.motivo}` : "."}`}
               </p>
             </Tarjeta>
           )}

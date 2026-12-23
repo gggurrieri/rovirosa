@@ -63,6 +63,18 @@ create index if not exists viajes_salidas_publicadas on public.viajes (empresa_i
 -- -----------------------------------------------------------------------------
 -- 2. Pedidos de lugar
 -- -----------------------------------------------------------------------------
+-- Una ciudad escrita por el cliente: solo letras (con tildes y ñ), espacios, punto, coma, guion y
+-- apóstrofo. Sin dígitos, @, / ni nada con forma de link o alias («pago.rovirosa.mp»: un punto
+-- pegado a una letra). Así lo que llega a la oficina (y a sus WhatsApp) no puede traer datos de pago.
+create or replace function public.ciudad_valida(p_texto text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_texto ~ '^[A-Za-zÀ-ÖØ-öø-ÿ .,''-]+$' and p_texto !~ '\.[A-Za-zÀ-ÖØ-öø-ÿ]'
+$$;
+
 create table if not exists public.pedidos_lugar (
   id                   uuid primary key default gen_random_uuid(),
   empresa_id           uuid not null default public.mi_empresa() references public.empresas (id),
@@ -71,8 +83,8 @@ create table if not exists public.pedidos_lugar (
   -- Con qué link se pidió (el cliente sale del token: no hay datos personales nuevos)
   seguimiento_link_id  uuid not null references public.seguimiento_links (id),
   lugares              smallint not null check (lugares between 1 and 9),
-  ciudad_retiro        text not null check (char_length(ciudad_retiro) between 1 and 80),
-  ciudad_entrega       text check (char_length(ciudad_entrega) <= 80),
+  ciudad_retiro        text not null check (char_length(ciudad_retiro) between 1 and 80 and public.ciudad_valida(ciudad_retiro)),
+  ciudad_entrega       text check (char_length(ciudad_entrega) <= 80 and public.ciudad_valida(ciudad_entrega)),
   -- Qué autos son (opcional, lo escribe el cliente)
   detalle              text check (char_length(detalle) <= 300),
   -- El día que vio el cliente: si el viaje se reprograma, se nota la diferencia
@@ -130,7 +142,13 @@ begin
       old.ciudad_entrega, old.detalle, old.salida_pedida, old.clave_envio, old.creado_en) then
     raise exception 'Lo que pidió el cliente no se cambia';
   end if;
-  if new.estado is distinct from old.estado
+  -- Volver a pendiente («Deshacer» la aprobación): solo desde deshacer_aprobacion(), que marca el
+  -- pedido en la transacción, y si los autos no están cargados.
+  if old.estado = 'aprobado' and new.estado = 'pendiente' then
+    if coalesce(current_setting('trakroad.deshacer_pedido', true), '') <> old.id::text or old.cargado_en is not null then
+      raise exception 'Una aprobación se deshace con «Deshacer»';
+    end if;
+  elsif new.estado is distinct from old.estado
      and (old.estado, new.estado) not in (('pendiente', 'aprobado'), ('pendiente', 'rechazado'), ('pendiente', 'cancelado'), ('aprobado', 'cancelado')) then
     raise exception 'Un pedido % no puede pasar a %', old.estado, new.estado;
   end if;
@@ -147,19 +165,45 @@ drop trigger if exists trg_blindar_pedido_lugar on public.pedidos_lugar;
 create trigger trg_blindar_pedido_lugar before insert or update or delete on public.pedidos_lugar
 for each row execute function public.blindar_pedido_lugar();
 
--- Sin datos secretos: se copia entera (el cliente pide sin sesión: usuario queda null).
+-- Auditoría sin el «qué autos son» (texto libre del cliente: puede traer datos personales). El
+-- cliente pide sin sesión: el usuario queda null.
+create or replace function public.auditar_pedido_lugar()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.auditoria (empresa_id, tabla, registro_id, accion, antes, despues)
+  values (new.empresa_id, 'pedidos_lugar', new.id, tg_op,
+          case when tg_op = 'UPDATE' then to_jsonb(old) - 'detalle' end,
+          to_jsonb(new) - 'detalle');
+  return new;
+end;
+$$;
 drop trigger if exists trg_aud_pedidos_lugar on public.pedidos_lugar;
 create trigger trg_aud_pedidos_lugar after insert or update on public.pedidos_lugar
-for each row execute function public.registrar_auditoria();
+for each row execute function public.auditar_pedido_lugar();
 
 -- -----------------------------------------------------------------------------
 -- 3. Lugares libres
 -- -----------------------------------------------------------------------------
--- Reservas de un viaje (pedidos aprobados sin «Ya lo cargué») y cuántos lugares le falta cargar a
--- cada una. Los autos de ese cliente cargados en el viaje después de la primera aprobación las
--- van consumiendo, en orden de aprobación.
+-- ¿Una reserva todavía ocupa lugar? Solo mientras el viaje no salió: programado, reprogramado o
+-- en retiro, y con la salida de hoy en adelante. Después, la aprobada sin cargar «salió sin cargar».
+create or replace function public.reserva_vigente(p_viaje_estado text, p_salida date, p_hoy date)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_viaje_estado in ('programado', 'reprogramado', 'en_retiro') and p_salida >= p_hoy
+$$;
+
+-- Reservas de un viaje (pedidos aprobados sin «Ya lo cargué»), cuántos lugares le falta cargar a
+-- cada una y si todavía ocupan lugar. Los autos de ese cliente cargados en el viaje desde que pidió
+-- (aunque sea antes de aprobar) las van consumiendo, en orden de pedido.
 create or replace function public.reservas_viaje(p_empresa uuid, p_viaje uuid)
-returns table (pedido_id uuid, faltan int)
+returns table (pedido_id uuid, faltan int, vigente boolean)
 language sql
 stable
 security definer
@@ -167,12 +211,14 @@ set search_path = ''
 as $$
   with r as (
     select p.id, p.cliente_id, p.lugares,
-           sum(p.lugares) over (partition by p.cliente_id order by p.resuelto_en, p.id) as acumulado,
-           min(p.resuelto_en) over (partition by p.cliente_id) as desde
+           sum(p.lugares) over (partition by p.cliente_id order by p.creado_en, p.id) as acumulado,
+           min(p.creado_en) over (partition by p.cliente_id) as desde,
+           public.reserva_vigente(v.estado, v.fecha_salida, public.hoy_ar()) as vigente
     from public.pedidos_lugar p
+    join public.viajes v on v.id = p.viaje_id and v.empresa_id = p.empresa_id
     where p.empresa_id = p_empresa and p.viaje_id = p_viaje and p.estado = 'aprobado' and p.cargado_en is null
   )
-  select r.id, greatest(0, least(r.lugares, r.acumulado - c.n))::int
+  select r.id, greatest(0, least(r.lugares, r.acumulado - c.n))::int, r.vigente
   from r
   cross join lateral (
     select count(*) as n
@@ -193,7 +239,7 @@ set search_path = ''
 as $$
   select greatest(0, u.capacidad_autos
                      - (select count(*) from public.items_viaje i where i.viaje_id = v.id and i.empresa_id = v.empresa_id and not i.cancelado)
-                     - coalesce((select sum(r.faltan) from public.reservas_viaje(v.empresa_id, v.id) r), 0))::int
+                     - coalesce((select sum(r.faltan) from public.reservas_viaje(v.empresa_id, v.id) r where r.vigente), 0))::int
   from public.viajes v
   join public.unidades u on u.id = v.unidad_id and u.empresa_id = v.empresa_id
   where v.id = p_viaje and v.empresa_id = p_empresa
@@ -211,6 +257,8 @@ declare
   v_cap    int;
   v_nombre text;
   v_estado text;
+  v_salida date;
+  v_numero int;
   v_ocup   int;
   v_res    int;
 begin
@@ -220,17 +268,18 @@ begin
   end if;
   -- El mismo bloqueo que toman aprobar_pedido_lugar y editar_viaje (si ya lo tiene, no espera)
   perform 1 from public.viajes v where v.id = p_viaje and v.empresa_id = p_empresa for update;
-  select u.capacidad_autos, u.nombre, v.estado into v_cap, v_nombre, v_estado
+  select u.capacidad_autos, u.nombre, v.estado, v.fecha_salida, v.numero into v_cap, v_nombre, v_estado, v_salida, v_numero
   from public.viajes v join public.unidades u on u.id = v.unidad_id and u.empresa_id = v.empresa_id
   where v.id = p_viaje and v.empresa_id = p_empresa;
-  if v_cap is null or v_estado not in ('programado', 'reprogramado') then
+  if v_cap is null or v_estado not in ('programado', 'reprogramado') or v_salida < public.hoy_ar() then
     return;
   end if;
   select count(*) into v_ocup from public.items_viaje i where i.viaje_id = p_viaje and i.empresa_id = p_empresa and not i.cancelado;
-  select coalesce(sum(r.faltan), 0) into v_res from public.reservas_viaje(p_empresa, p_viaje) r;
+  select coalesce(sum(r.faltan), 0) into v_res from public.reservas_viaje(p_empresa, p_viaje) r where r.vigente;
   if v_res > 0 and v_ocup + v_res > v_cap then
-    raise exception '% lleva hasta % autos y hay %. Liberá una reserva o elegí otra unidad.',
-      v_nombre, v_cap, case when v_res = 1 then '1 lugar reservado' else v_res || ' lugares reservados' end using errcode = '22023';
+    raise exception '% lleva hasta % autos y hay % en %. Liberá una reserva o elegí otra unidad.',
+      v_nombre, v_cap, case when v_res = 1 then '1 lugar reservado' else v_res || ' lugares reservados' end,
+      public.codigo_viaje(v_numero) using errcode = '22023';
   end if;
 end;
 $$;
@@ -242,12 +291,17 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Al pasar un auto de viaje, cambiarle el cliente o volver a activarlo, ocupa lugar donde queda.
+  if tg_op = 'UPDATE' and new.viaje_id = old.viaje_id and new.cliente_id = old.cliente_id
+     and not (old.cancelado and not new.cancelado) then
+    return null;
+  end if;
   perform public.controlar_reservas(new.empresa_id, new.viaje_id);
   return null;
 end;
 $$;
 drop trigger if exists trg_reservas_item on public.items_viaje;
-create trigger trg_reservas_item after insert on public.items_viaje
+create trigger trg_reservas_item after insert or update of viaje_id, cliente_id, cancelado on public.items_viaje
 for each row execute function public.controlar_reservas_item();
 
 -- Cambio de unidad: al final de la transacción (editar_viaje cambia la unidad antes de quitar autos).
@@ -356,13 +410,14 @@ immutable
 set search_path = ''
 as $$
   select nullif(btrim(left(btrim(regexp_replace(regexp_replace(
-           regexp_replace(coalesce(p_texto, ''), '[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]', '', 'g'),
+           regexp_replace(coalesce(p_texto, ''), '[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF]', '', 'g'),
            '[[:cntrl:]]', ' ', 'g'),
            '\s+', ' ', 'g')), p_max)), '')
 $$;
 
 -- Estado que se muestra: «vencido» (pendiente de una salida que ya pasó o ya no está programada),
--- «cargado» (aprobado con los autos ya en el viaje) y «salida_cancelada» se calculan.
+-- «cargado» (aprobado con los autos ya en el viaje), «salio_sin_cargar» (aprobado, el viaje salió
+-- y no se cargaron sus autos: ya no ocupa lugar) y «salida_cancelada» se calculan.
 create or replace function public.estado_pedido_lugar(p_estado text, p_cargado timestamptz, p_faltan int, p_viaje_estado text, p_salida date, p_hoy date)
 returns text
 language sql
@@ -373,7 +428,9 @@ as $$
     when p_estado = 'pendiente' then
       case when p_viaje_estado in ('programado', 'reprogramado') and p_salida >= p_hoy then 'pendiente' else 'vencido' end
     when p_estado = 'aprobado' then
-      case when p_cargado is not null or coalesce(p_faltan, 0) = 0 then 'cargado' else 'aprobado' end
+      case when p_cargado is not null or coalesce(p_faltan, 0) = 0 then 'cargado'
+           when not public.reserva_vigente(p_viaje_estado, p_salida, p_hoy) then 'salio_sin_cargar'
+           else 'aprobado' end
     when p_estado = 'cancelado' and p_viaje_estado = 'cancelado' then 'salida_cancelada'
     else p_estado
   end
@@ -458,7 +515,7 @@ begin
         and p.creado_en >= now() - interval '90 days'
     ) z
     where z.efectivo in ('pendiente', 'aprobado')
-       or (z.efectivo = 'vencido' and z.fecha_salida >= v_hoy - 7)
+       or (z.efectivo in ('vencido', 'salio_sin_cargar') and z.fecha_salida >= v_hoy - 7)
        or (z.efectivo in ('rechazado', 'cancelado', 'salida_cancelada') and z.resuelto_en >= now() - interval '7 days')
     order by z.creado_en desc
     limit 20
@@ -469,7 +526,7 @@ end;
 $$;
 
 -- Token que no anda: null (el mismo para todos los casos). Si no: {"ok": true, lugares, salida,
--- destino} o {"ok": false, "motivo": datos | no_disponible | ya_pediste | pendientes | limite | no_entran}.
+-- destino} o {"ok": false, "motivo": datos | no_disponible | ya_pediste | pendientes | espera | limite | no_entran}.
 -- Sin raise con texto para anon.
 create or replace function public.pedir_lugar(p_token text, p_clave text, p_lugares int, p_retiro text, p_entrega text, p_detalle text, p_envio uuid default null)
 returns jsonb
@@ -493,8 +550,10 @@ begin
   if not found then
     return null;
   end if;
-  -- Los pedidos de un cliente se resuelven de a uno: los contadores no chocan.
-  perform 1 from public.clientes c where c.id = l.cliente_id and c.empresa_id = l.empresa_id for update;
+  -- Los pedidos de un cliente se resuelven de a uno: los contadores no chocan. «for no key update»:
+  -- cargar un auto de este cliente (editar_viaje, que ya tiene el viaje) solo necesita «key share»
+  -- del cliente y no queda esperando (con «for update» las dos se trababan).
+  perform 1 from public.clientes c where c.id = l.cliente_id and c.empresa_id = l.empresa_id for no key update;
 
   -- El mismo envío (doble toque, reintento): la misma respuesta, sin otra fila.
   if p_envio is not null then
@@ -511,7 +570,8 @@ begin
   if not public.funcion_activa_en(l.empresa_id, 'proximas_salidas') or coalesce(p_clave, '') !~ '^[0-9a-f]{16}$' then
     return jsonb_build_object('ok', false, 'motivo', 'no_disponible');
   end if;
-  if p_lugares is null or p_lugares < 1 or p_lugares > 4 or v_retiro is null then
+  if p_lugares is null or p_lugares < 1 or p_lugares > 4 or v_retiro is null or not public.ciudad_valida(v_retiro)
+     or (v_entrega is not null and not public.ciudad_valida(v_entrega)) then
     return jsonb_build_object('ok', false, 'motivo', 'datos');
   end if;
 
@@ -536,9 +596,11 @@ begin
         and vi.estado in ('programado', 'reprogramado') and vi.fecha_salida >= v_hoy) >= 3 then
     return jsonb_build_object('ok', false, 'motivo', 'pendientes');
   end if;
-  -- 1 por minuto por link, 5 por cliente por día y 100 por empresa por día
-  if exists (select 1 from public.pedidos_lugar p where p.seguimiento_link_id = l.link_id and p.creado_en > now() - interval '60 seconds')
-     or (select count(*) from public.pedidos_lugar p where p.cliente_id = l.cliente_id and p.empresa_id = l.empresa_id and p.creado_en >= v_desde) >= 5
+  -- 1 por minuto por link («espera»), 5 por cliente por día y 100 por empresa por día («limite»)
+  if exists (select 1 from public.pedidos_lugar p where p.seguimiento_link_id = l.link_id and p.creado_en > now() - interval '60 seconds') then
+    return jsonb_build_object('ok', false, 'motivo', 'espera');
+  end if;
+  if (select count(*) from public.pedidos_lugar p where p.cliente_id = l.cliente_id and p.empresa_id = l.empresa_id and p.creado_en >= v_desde) >= 5
      or (select count(*) from public.pedidos_lugar p where p.empresa_id = l.empresa_id and p.creado_en >= v_desde) >= 100 then
     return jsonb_build_object('ok', false, 'motivo', 'limite');
   end if;
@@ -551,7 +613,8 @@ begin
   insert into public.pedidos_lugar (empresa_id, cliente_id, viaje_id, seguimiento_link_id, lugares, ciudad_retiro, ciudad_entrega,
                                     detalle, salida_pedida, clave_envio)
   values (l.empresa_id, l.cliente_id, v.id, l.link_id, p_lugares, v_retiro,
-          coalesce(v_entrega, public.localidad_publica(v.destino)), v_detalle, v.fecha_salida, p_envio);
+          coalesce(v_entrega, case when public.ciudad_valida(public.localidad_publica(v.destino)) then public.localidad_publica(v.destino) end),
+          v_detalle, v.fecha_salida, p_envio);
   return jsonb_build_object('ok', true, 'lugares', p_lugares, 'salida', v.fecha_salida, 'destino', public.localidad_publica(v.destino));
 end;
 $$;
@@ -598,7 +661,10 @@ begin
 end;
 $$;
 
--- {"ok": true, "libres": N} o, si la salida cambió de fecha y no se confirmó, {"ok": false, "cambio_fecha": día}.
+-- {"ok": true, "libres": N, "cargado": bool} o, si la salida cambió de fecha y no se confirmó,
+-- {"ok": false, "cambio_fecha": día}. Los autos de ese cliente cargados en el viaje desde que pidió
+-- cuentan para la reserva: solo se exige lugar para los que faltan, y si ya están todos, el pedido
+-- queda cargado.
 create or replace function public.aprobar_pedido_lugar(p_pedido uuid, p_confirmar_cambio boolean default false)
 returns jsonb
 language plpgsql
@@ -606,9 +672,12 @@ security definer
 set search_path = ''
 as $$
 declare
-  p        public.pedidos_lugar := public.tomar_pedido_lugar(p_pedido);
-  v        record;
-  v_libres int;
+  p          public.pedidos_lugar := public.tomar_pedido_lugar(p_pedido);
+  v          record;
+  v_libres   int;
+  v_antes    int;
+  v_despues  int;
+  v_faltan   int;
 begin
   if p.estado <> 'pendiente' then
     raise exception '%', public.texto_pedido_resuelto(p.estado, p.resuelto_por, p.resuelto_en, p.empresa_id) using errcode = '22023';
@@ -627,12 +696,19 @@ begin
     return jsonb_build_object('ok', false, 'cambio_fecha', v.fecha_salida);
   end if;
   v_libres := coalesce(public.lugares_libres(p.empresa_id, p.viaje_id), 0);
-  if v_libres < p.lugares then
-    raise exception 'Quedan % en esta salida: no entran %', case when v_libres = 1 then '1 lugar' else v_libres || ' lugares' end,
-      case when p.lugares = 1 then '1 auto' else p.lugares || ' autos' end using errcode = '22023';
-  end if;
+  select coalesce(sum(r.faltan), 0) into v_antes from public.reservas_viaje(p.empresa_id, p.viaje_id) r where r.vigente;
   update public.pedidos_lugar set estado = 'aprobado', resuelto_en = now(), resuelto_por = auth.uid() where id = p.id;
-  return jsonb_build_object('ok', true, 'libres', v_libres - p.lugares);
+  -- Lo que la aprobación suma de verdad (descontados los autos del cliente que ya están cargados)
+  select coalesce(sum(r.faltan), 0) into v_despues from public.reservas_viaje(p.empresa_id, p.viaje_id) r where r.vigente;
+  if v_despues - v_antes > v_libres then
+    raise exception 'Quedan % en esta salida: no entran %', case when v_libres = 1 then '1 lugar' else v_libres || ' lugares' end,
+      case when v_despues - v_antes = 1 then '1 auto' else (v_despues - v_antes) || ' autos' end using errcode = '22023';
+  end if;
+  select r.faltan into v_faltan from public.reservas_viaje(p.empresa_id, p.viaje_id) r where r.pedido_id = p.id;
+  if coalesce(v_faltan, 0) = 0 then
+    update public.pedidos_lugar set cargado_en = now(), cargado_por = auth.uid() where id = p.id;
+  end if;
+  return jsonb_build_object('ok', true, 'libres', greatest(0, v_libres - (v_despues - v_antes)), 'cargado', coalesce(v_faltan, 0) = 0);
 end;
 $$;
 
@@ -674,6 +750,33 @@ begin
   set estado = 'cancelado', resuelto_en = now(), resuelto_por = auth.uid(),
       motivo = coalesce(public.texto_publico(p_motivo, 300), 'Se liberó la reserva')
   where id = p.id;
+end;
+$$;
+
+-- «Deshacer» la aprobación: el pedido vuelve a esperar respuesta (la reserva se libera). Nada se
+-- borra: la auditoría guarda la aprobación y su vuelta atrás.
+create or replace function public.deshacer_aprobacion(p_pedido uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p public.pedidos_lugar := public.tomar_pedido_lugar(p_pedido);
+begin
+  if p.estado <> 'aprobado' then
+    raise exception 'Solo se deshace un pedido aprobado' using errcode = '22023';
+  end if;
+  if p.cargado_en is not null then
+    raise exception 'Los autos ya están cargados: quitalos desde Editar viaje' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.pedidos_lugar x
+             where x.cliente_id = p.cliente_id and x.viaje_id = p.viaje_id and x.estado = 'pendiente' and x.id <> p.id) then
+    raise exception 'El cliente ya volvió a pedir en esta salida: liberá la reserva' using errcode = '22023';
+  end if;
+  perform set_config('trakroad.deshacer_pedido', p.id::text, true);
+  update public.pedidos_lugar set estado = 'pendiente', resuelto_en = null, resuelto_por = null where id = p.id;
+  perform set_config('trakroad.deshacer_pedido', '', true);
 end;
 $$;
 
@@ -749,7 +852,7 @@ begin
     return null;
   end if;
   select count(*) into v_ocup from public.items_viaje i where i.viaje_id = v.id and i.empresa_id = v_empresa and not i.cancelado;
-  select coalesce(sum(r.faltan), 0) into v_res from public.reservas_viaje(v_empresa, v.id) r;
+  select coalesce(sum(r.faltan), 0) into v_res from public.reservas_viaje(v_empresa, v.id) r where r.vigente;
   return jsonb_build_object(
     'activa', public.funcion_activa_en(v_empresa, 'proximas_salidas'),
     'publicar', v.publicar_salida,
@@ -803,7 +906,7 @@ begin
              p.cargado_en, p.viaje_id, v.numero, v.estado as viaje_estado, v.fecha_salida, p.salida_pedida, v.origen, v.destino,
              u.nombre as unidad, u.capacidad_autos as capacidad,
              (select count(*) from public.items_viaje i where i.viaje_id = v.id and i.empresa_id = v.empresa_id and not i.cancelado)::int as ocupados,
-             coalesce((select sum(rv.faltan) from public.reservas_viaje(v.empresa_id, v.id) rv), 0)::int as reservados,
+             coalesce((select sum(rv.faltan) from public.reservas_viaje(v.empresa_id, v.id) rv where rv.vigente), 0)::int as reservados,
              public.estado_pedido_lugar(p.estado, p.cargado_en, r.faltan, v.estado, v.fecha_salida, v_hoy) as efectivo
       from public.pedidos_lugar p
       join public.clientes c on c.id = p.cliente_id and c.empresa_id = p.empresa_id
@@ -1435,6 +1538,9 @@ revoke all on function public.link_seguimiento_valido(text) from public, anon, a
 revoke all on function public.texto_pedido_resuelto(text, uuid, timestamptz, uuid) from public, anon, authenticated;
 revoke all on function public.tomar_pedido_lugar(uuid) from public, anon, authenticated;
 revoke all on function public.cancelar_pedidos_de_viaje() from public, anon, authenticated;
+revoke all on function public.ciudad_valida(text) from public, anon, authenticated;
+revoke all on function public.reserva_vigente(text, date, date) from public, anon, authenticated;
+revoke all on function public.auditar_pedido_lugar() from public, anon, authenticated;
 -- El cliente, con su token
 revoke all on function public.salidas_publicas(text) from public;
 revoke all on function public.pedir_lugar(text, text, int, text, text, text, uuid) from public;
@@ -1445,6 +1551,7 @@ revoke all on function public.aprobar_pedido_lugar(uuid, boolean) from public, a
 revoke all on function public.rechazar_pedido_lugar(uuid, text) from public, anon;
 revoke all on function public.cancelar_pedido_lugar(uuid, text) from public, anon;
 revoke all on function public.marcar_pedido_cargado(uuid) from public, anon;
+revoke all on function public.deshacer_aprobacion(uuid) from public, anon;
 revoke all on function public.publicar_salida(uuid, boolean) from public, anon;
 revoke all on function public.lugares_viaje(uuid) from public, anon;
 revoke all on function public.pedidos_lugar_oficina(text, uuid, uuid) from public, anon;
@@ -1452,6 +1559,7 @@ grant execute on function public.aprobar_pedido_lugar(uuid, boolean) to authenti
 grant execute on function public.rechazar_pedido_lugar(uuid, text) to authenticated;
 grant execute on function public.cancelar_pedido_lugar(uuid, text) to authenticated;
 grant execute on function public.marcar_pedido_cargado(uuid) to authenticated;
+grant execute on function public.deshacer_aprobacion(uuid) to authenticated;
 grant execute on function public.publicar_salida(uuid, boolean) to authenticated;
 grant execute on function public.lugares_viaje(uuid) to authenticated;
 grant execute on function public.pedidos_lugar_oficina(text, uuid, uuid) to authenticated;

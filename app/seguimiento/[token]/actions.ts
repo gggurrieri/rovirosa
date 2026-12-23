@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { MotivoPedido } from "@/lib/salidas";
+import { ciudadValida, type MotivoPedido } from "@/lib/salidas";
 import { crearClienteAnonimo, TOKEN_SECRETO } from "@/lib/supabase/anonimo";
 
 /** Lo que vuelve al formulario: el pedido quedó, o por qué no (los textos los arma el formulario). */
@@ -22,12 +22,13 @@ const esquema = z.object({
   clave: z.string().regex(/^[0-9a-f]{16}$/),
   envio: z.string().uuid(),
   lugares: z.coerce.number().int().min(1).max(4),
-  retiro: texto(80).pipe(z.string().min(1)),
-  entrega: texto(80),
+  // Solo el nombre de la ciudad (la base aplica la misma regla: ciudad_valida)
+  retiro: texto(80).pipe(z.string().min(1).refine(ciudadValida)),
+  entrega: texto(80).pipe(z.string().refine((t) => t === "" || ciudadValida(t))),
   detalle: texto(300),
 });
 
-const MOTIVOS: readonly MotivoPedido[] = ["no_disponible", "datos", "ya_pediste", "pendientes", "limite", "no_entran"];
+const MOTIVOS: readonly MotivoPedido[] = ["no_disponible", "datos", "ya_pediste", "pendientes", "espera", "limite", "no_entran"];
 
 /**
  * «Pedir lugar» desde el link de seguimiento, sin sesión (anon key). La base valida todo de nuevo

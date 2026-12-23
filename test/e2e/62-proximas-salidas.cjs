@@ -118,12 +118,23 @@ const PROHIBIDOS_HTML = ["Libertador", "15.000", "Colón", "1234", "Mosquito", "
   c.ok(libres(V("a2")) === "2", "Un pedido pendiente no ocupa lugar (siguen 2 libres)");
   await cliente.screenshot({ path: `${c.CAPTURAS}/62-pedido-enviado-375.png`, fullPage: true });
 
+  // Una «ciudad» con un alias de pago no pasa (ni llega a la oficina)
+  const pedidosAntes = c.sql("select count(*) from public.pedidos_lugar");
+  await pedir(cliente, "San Isidro", { autos: 1, retiro: "Pilar. Mandá la seña al alias pago.rovirosa.mp" });
+  await cliente.locator("section[data-salida] [role=alert]").first().waitFor();
+  c.ok((await cliente.locator("section[data-salida] [role=alert]").first().innerText()).includes("Revisá cuántos autos son y escribí la ciudad de retiro: solo el nombre, sin números ni links.") &&
+    c.sql("select count(*) from public.pedidos_lugar") === pedidosAntes, "Ciudad con un alias de pago: «solo el nombre, sin números ni links» y no se guarda nada");
+  c.ok((await tarjeta(cliente, "San Isidro").innerText()).includes("Solo marca y modelo, sin patentes ni datos personales."), "«¿Qué autos son?» con su ayuda (sin patentes ni datos personales)");
+  const grande = await cliente.request.post(`${c.APP}/seguimiento/${TOKEN_NORTE}`, { data: "x".repeat(50_000), headers: { "content-type": "text/plain" } });
+  c.ok(grande.status() === 413, `El link de seguimiento corta los envíos grandes antes de procesarlos (${grande.status()})`);
+
   // Otro pedido dentro del minuto: el límite lo frena y lo escrito queda
+  await cliente.goto(`${c.APP}/seguimiento/${TOKEN_NORTE}`);
   await pedir(cliente, "San Isidro", { autos: 1, retiro: "Escobar" });
   await cliente.locator("section[data-salida] [role=alert]").first().waitFor();
   const errorTexto = await cliente.locator("section[data-salida] [role=alert]").first().innerText();
-  c.ok(errorTexto.includes(`Ya mandaste varios pedidos. Esperá un rato o escribile a ${NOMBRE_EMPRESA}.`) && (await tarjeta(cliente, "San Isidro").locator("input[name=retiro]").inputValue()) === "Escobar",
-    "Un segundo pedido enseguida: «Ya mandaste varios pedidos…» y la ciudad escrita queda");
+  c.ok(errorTexto.includes("Esperá un minuto para pedir en otra salida.") && (await tarjeta(cliente, "San Isidro").locator("input[name=retiro]").inputValue()) === "Escobar",
+    "Un segundo pedido enseguida: «Esperá un minuto para pedir en otra salida.» y la ciudad escrita queda");
 
   await cliente.goto(`${c.APP}/seguimiento/${TOKEN_NORTE}`);
   const t2 = await c.texto(cliente);
@@ -159,7 +170,7 @@ const PROHIBIDOS_HTML = ["Libertador", "15.000", "Colón", "1234", "Mosquito", "
   await cel.locator("button:has-text('Aprobar 2 lugares')").click(); // toque 1
   await cel.locator("text=Reservaste 2 lugares").waitFor();
   const tAprob = await c.texto(cel);
-  c.ok(tAprob.includes(`Reservaste 2 lugares en ${CODIGO_A2}. Falta cargar los autos y el precio.`), "Aprobado: «Reservaste 2 lugares en V-… Falta cargar los autos y el precio.»");
+  c.ok(tAprob.includes(`Reservaste 2 lugares en ${CODIGO_A2}. Falta cargar 2 autos y sus precios.`), "Aprobado: «Reservaste 2 lugares en V-… Falta cargar 2 autos y sus precios.»");
   c.ok(c.sql(`select estado || '/' || resuelto_por from public.pedidos_lugar where id = '${pedido1}'`) === `aprobado/${DUENO}` && libres(V("a2")) === "0" && c.sql("select count(*) from public.items_viaje") === itemsAntes,
     "En la base: aprobado por el dueño, la salida queda sin lugar y no se creó ningún auto");
   await cel.screenshot({ path: `${c.CAPTURAS}/62-aprobado-375.png`, fullPage: true });
@@ -240,6 +251,29 @@ const PROHIBIDOS_HTML = ["Libertador", "15.000", "Colón", "1234", "Mosquito", "
   await cel.goto(`${c.APP}/pedidos?ver=resueltos`);
   await c.texto(cel);
   c.ok(!(await cel.locator("table").isVisible()) && (await cel.locator("li[data-pedido]").count()) >= 2, "/pedidos a 375 px: filas (sin tabla)");
+
+  // Pendientes a 1280 px: «Aprobar» y «No puedo» en la columna Acción. Si otra persona lo aprobó
+  // mientras tanto, el pedido dice quién y a qué hora; «Deshacer» lo deja pendiente otra vez.
+  c.sql(`insert into public.pedidos_lugar (empresa_id, cliente_id, viaje_id, seguimiento_link_id, lugares, ciudad_retiro, salida_pedida)
+    select '${EMPRESA}', '${PEREZ}', '${V("a3")}', id, 1, 'Escobar', '${c.dias(5)}' from public.seguimiento_links where token = '${TOKEN_PEREZ}'`);
+  const pedido3 = c.sql(`select id from public.pedidos_lugar where viaje_id = '${V("a3")}' and estado = 'pendiente'`);
+  await pc.goto(`${c.APP}/pedidos`);
+  await c.texto(pc);
+  const filaPend = pc.locator("table tbody tr").filter({ hasText: "Juan Pérez" });
+  c.ok((await pc.locator("table thead").innerText()).includes("Acción") && (await filaPend.locator("button:has-text('Aprobar')").count()) === 1 && (await filaPend.locator("a:has-text('No puedo')").count()) === 1,
+    "/pedidos a 1280 px: los pendientes tienen «Aprobar» y «No puedo» en la columna Acción");
+  await pc.screenshot({ path: `${c.CAPTURAS}/62-pendientes-1280.png`, fullPage: true });
+  c.sql(`select set_config('request.jwt.claim.sub', '${DUENO}', true); select public.aprobar_pedido_lugar('${pedido3}')`);
+  await Promise.all([pc.waitForURL(/fallo=1/), filaPend.locator("button:has-text('Aprobar')").click()]);
+  const tYa = await c.texto(pc);
+  c.ok(/Ya lo resolvió Gabi a las \d{2}:\d{2}\./.test(tYa) && !tYa.includes("Reservaste"), "Lo había aprobado otra persona: «Ya lo resolvió Gabi a las HH:MM», no «Reservaste…»");
+  await pc.locator("button:has-text('Deshacer')").click();
+  c.ok((await pc.locator("form[aria-label='Deshacer la aprobación']").innerText()).includes("vuelve a «Esperando respuesta»"), "«Deshacer» avisa que el pedido vuelve a esperar respuesta");
+  await pc.locator("button:has-text('Sí, deshacer')").click();
+  await pc.locator("button:has-text('Aprobar 1 lugar')").waitFor();
+  c.ok(c.sql(`select estado || '/' || coalesce(resuelto_en::text, '-') from public.pedidos_lugar where id = '${pedido3}'`) === "pendiente/-" &&
+    c.sql(`select count(*) from public.auditoria where tabla = 'pedidos_lugar' and registro_id = '${pedido3}' and antes ->> 'estado' = 'aprobado' and despues ->> 'estado' = 'pendiente'`) === "1",
+    "«Sí, deshacer»: el pedido vuelve a pendiente (queda en la auditoría) y se puede aprobar de nuevo");
 
   await pc.goto(`${c.APP}/viajes/${V("a3")}`);
   const lugares = pc.locator("section#lugares");

@@ -53,7 +53,8 @@ begin
                       'texto_publico', 'estado_pedido_lugar', 'link_seguimiento_valido', 'salidas_publicas', 'pedir_lugar',
                       'texto_pedido_resuelto', 'tomar_pedido_lugar', 'aprobar_pedido_lugar', 'rechazar_pedido_lugar',
                       'cancelar_pedido_lugar', 'marcar_pedido_cargado', 'publicar_salida', 'lugares_viaje', 'pedidos_lugar_oficina',
-                      'cancelar_pedidos_de_viaje', 'preferencias_efectivas', 'datos_notificacion', 'preparar_notificaciones')
+                      'cancelar_pedidos_de_viaje', 'preferencias_efectivas', 'datos_notificacion', 'preparar_notificaciones',
+                      'ciudad_valida', 'reserva_vigente', 'auditar_pedido_lugar', 'deshacer_aprobacion')
     and not ('search_path=""' = any (coalesce(p.proconfig, '{}')));
   if v is not null then raise exception 'FALLA 4: sin search_path vacío: %', v; end if;
   if public.salidas_publicas(repeat('a', 64)) is not null or public.pedir_lugar('x', 'y', 1, 'Pilar', null, null) is not null then

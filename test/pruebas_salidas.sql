@@ -218,9 +218,9 @@ end $$;
 set role anon;
 do $$ begin
   if pg_temp.motivo(pg_temp.pedir(repeat('aa', 32), 'a2', 1)) <> 'ya_pediste' then raise exception 'FALLA 4a'; end if;
-  if pg_temp.motivo(pg_temp.pedir(repeat('aa', 32), 'a1', 1)) <> 'limite' then raise exception 'FALLA 4b: 1 por minuto por link'; end if;
+  if pg_temp.motivo(pg_temp.pedir(repeat('aa', 32), 'a1', 1)) <> 'espera' then raise exception 'FALLA 4b: 1 por minuto por link'; end if;
   raise notice 'OK 4a: un segundo pedido a la misma salida → ya_pediste';
-  raise notice 'OK 4b: otro pedido del mismo link dentro del minuto → limite';
+  raise notice 'OK 4b: otro pedido del mismo link dentro del minuto → espera';
 end $$;
 reset role;
 select pg_temp.atrasar();
@@ -293,12 +293,12 @@ set role authenticated;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 do $$ declare d jsonb; begin
   d := public.aprobar_pedido_lugar(pg_temp.pedido('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', 'a1'));
-  if d is distinct from '{"ok": true, "libres": 1}'::jsonb then raise exception 'FALLA 5a: %', d; end if;
+  if d is distinct from '{"ok": true, "libres": 1, "cargado": false}'::jsonb then raise exception 'FALLA 5a: %', d; end if;
 end $$;
 set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
 do $$ declare d jsonb; begin
   d := public.aprobar_pedido_lugar(pg_temp.pedido('3341aa03-7be5-5a2d-81c7-cf14cd71e52a', 'a2'));
-  if d is distinct from '{"ok": true, "libres": 7}'::jsonb then raise exception 'FALLA 5b: %', d; end if;
+  if d is distinct from '{"ok": true, "libres": 7, "cargado": false}'::jsonb then raise exception 'FALLA 5b: %', d; end if;
   if jsonb_array_length(public.pedidos_lugar_oficina('cargar')) <> 2 or jsonb_array_length(public.pedidos_lugar_oficina('pendientes')) <> 1 then
     raise exception 'FALLA 5b: bandeja %', public.pedidos_lugar_oficina('todos');
   end if;
@@ -346,7 +346,7 @@ insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavo
 select '00000000-0000-4000-8000-000000000001', pg_temp.v('a2'), '054b3dd0-0181-583c-b14b-9f4bd8f506b4', 1000 from generate_series(1, 7);
 do $$ begin
   perform pg_temp.espera_error($q$ insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos) values ('00000000-0000-4000-8000-000000000001', pg_temp.v('a2'), '054b3dd0-0181-583c-b14b-9f4bd8f506b4', 1000) $q$,
-    'Mosquito Grande lleva hasta 9 autos y hay 2 lugares reservados. Liberá una reserva o elegí otra unidad.', '6a');
+    'Mosquito Grande lleva hasta 9 autos y hay 2 lugares reservados en V-', '6a');
   raise notice 'OK 6a: un auto de otro cliente que pisa una reserva no entra (aunque se cargue directo por la API)';
 end $$;
 insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos) values ('00000000-0000-4000-8000-000000000001', pg_temp.v('a2'), '3341aa03-7be5-5a2d-81c7-cf14cd71e52a', 1000);
@@ -745,4 +745,146 @@ end $$;
 reset role;
 do $$ begin
   if public.motivo_no_publicada('00000000-0000-4000-8000-000000000001', pg_temp.v('a2')) <> 'apagada' then raise exception 'FALLA 15c'; end if;
+end $$;
+
+-- -----------------------------------------------------------------------------
+-- 16. Revisión de QA y Seguridad
+-- -----------------------------------------------------------------------------
+update public.funciones_empresa set activa = true where empresa_id = '00000000-0000-4000-8000-000000000001' and funcion = 'proximas_salidas';
+insert into public.clientes (id, empresa_id, nombre, activo) values
+  (pg_temp.v('c14'), '00000000-0000-4000-8000-000000000001', 'Cliente Cuatro', true),
+  (pg_temp.v('c15'), '00000000-0000-4000-8000-000000000001', 'Cliente Cinco', true),
+  (pg_temp.v('c16'), '00000000-0000-4000-8000-000000000001', 'Cliente Seis', true);
+insert into public.seguimiento_links (id, empresa_id, cliente_id, token, vence) values
+  (pg_temp.v('e14'), '00000000-0000-4000-8000-000000000001', pg_temp.v('c14'), repeat('24', 32), '2027-01-01'),
+  (pg_temp.v('e15'), '00000000-0000-4000-8000-000000000001', pg_temp.v('c15'), repeat('25', 32), '2027-01-01'),
+  (pg_temp.v('e16'), '00000000-0000-4000-8000-000000000001', pg_temp.v('c16'), repeat('26', 32), '2027-01-01');
+-- b1: Mosquito 1 (3) con 2 autos; b2: Mosquito Grande (9) con 7; b3: Mosquito Grande con 7
+insert into public.viajes (id, empresa_id, fecha_salida, origen, destino, estado, unidad_id) values
+  (pg_temp.v('b1'), '00000000-0000-4000-8000-000000000001', '2026-12-01', 'Tigre', 'Posadas', 'programado', 'b76b4d15-f492-5f03-a9f7-1cd35af0fb9a'),
+  (pg_temp.v('b2'), '00000000-0000-4000-8000-000000000001', '2026-12-03', 'Tigre', 'Formosa', 'programado', pg_temp.v('f9')),
+  (pg_temp.v('b3'), '00000000-0000-4000-8000-000000000001', '2026-12-04', 'Tigre', 'Resistencia', 'programado', pg_temp.v('f9'));
+insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos)
+select '00000000-0000-4000-8000-000000000001'::uuid, v, '054b3dd0-0181-583c-b14b-9f4bd8f506b4', 1000
+from (select pg_temp.v('b1') v, generate_series(1, 2) union all select pg_temp.v('b2'), generate_series(1, 7) union all select pg_temp.v('b3'), generate_series(1, 7)) x;
+insert into k select t.token, v.id, public.clave_salida(t.token, v.id)
+from (values (repeat('24', 32)), (repeat('25', 32)), (repeat('26', 32))) t(token) cross join public.viajes v where v.id in (pg_temp.v('b1'), pg_temp.v('b2'), pg_temp.v('b3'));
+
+-- M2: la ciudad solo con letras, espacios, punto, coma, guion y apóstrofo; sin links ni alias
+set role anon;
+do $$ begin
+  if pg_temp.motivo(pg_temp.pedir(repeat('24', 32), 'b1', 1, 'Pilar. Mandá la seña al alias pago.rovirosa.mp')) <> 'datos'
+     or pg_temp.motivo(pg_temp.pedir(repeat('24', 32), 'b1', 1, 'www.estafa.com')) <> 'datos'
+     or pg_temp.motivo(pg_temp.pedir(repeat('24', 32), 'b1', 1, 'Pilar 1234')) <> 'datos'
+     or pg_temp.motivo(pg_temp.pedir(repeat('24', 32), 'b1', 1, 'yo@mail.com')) <> 'datos'
+     or pg_temp.motivo(public.pedir_lugar(repeat('24', 32), (select clave from k where token = repeat('24', 32) and viaje = pg_temp.v('b1')), 1, 'Pilar', 'https://x.y/z', null)) <> 'datos' then
+    raise exception 'FALLA 16a';
+  end if;
+  if pg_temp.motivo(pg_temp.pedir(repeat('24', 32), 'b1', 1, E'Gral. Rodríguez')) <> 'ok' then raise exception 'FALLA 16a: una ciudad válida'; end if;
+  raise notice 'OK 16a: ciudades con dígitos, @, / o forma de link o alias («pago.rovirosa.mp») → datos; «Gral. Rodríguez» pasa';
+end $$;
+reset role;
+do $$ begin
+  perform pg_temp.espera_codigo($q$ insert into public.pedidos_lugar (empresa_id, cliente_id, viaje_id, seguimiento_link_id, lugares, ciudad_retiro, salida_pedida)
+    values ('00000000-0000-4000-8000-000000000001', '3341aa03-7be5-5a2d-81c7-cf14cd71e52a', pg_temp.v('b1'), pg_temp.v('e1'), 1, 'alias pago.mp', '2026-12-01') $q$, '23514', '16b');
+  if public.texto_publico(E'Pi\u00ADl\u034Fa\u061Cr\u180E\u3164\u2061 x\u206F', 80) <> 'Pilar x' then
+    raise exception 'FALLA 16b: %', public.texto_publico(E'Pi\u00ADl\u034Fa\u061Cr\u180E\u3164\u2061 x\u206F', 80);
+  end if;
+  if exists (select 1 from public.auditoria where tabla = 'pedidos_lugar' and (antes ? 'detalle' or despues ? 'detalle')) then raise exception 'FALLA 16b: detalle en la auditoría'; end if;
+  raise notice 'OK 16b: la tabla frena la ciudad inválida (CHECK); texto_publico saca U+00AD, U+034F, U+061C, U+180E, U+3164 y U+2060-206F; la auditoría no guarda el detalle';
+end $$;
+
+-- M1: con la reserva aprobada (b1 queda sin lugar), mover un auto de otro viaje o volver a activar uno no entra
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+insert into s values ('libres_b1', public.aprobar_pedido_lugar(pg_temp.pedido(pg_temp.v('c14'), 'b1')) ->> 'libres');
+reset role;
+insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos, cancelado) values ('00000000-0000-4000-8000-000000000001', pg_temp.v('b1'), '054b3dd0-0181-583c-b14b-9f4bd8f506b4', 1000, true);
+do $$ begin
+  if (select valor from s where cual = 'libres_b1') <> '0' then raise exception 'FALLA 16c: libres'; end if;
+end $$;
+do $$ begin
+  perform pg_temp.espera_error(format($q$ update public.items_viaje set viaje_id = %L where id = (select id from public.items_viaje where viaje_id = %L and not cancelado limit 1) $q$, pg_temp.v('b1'), pg_temp.v('b3')),
+    'Mosquito 1 lleva hasta 3 autos y hay 1 lugar reservado en V-', '16c');
+  perform pg_temp.espera_error(format($q$ update public.items_viaje set cancelado = false where viaje_id = %L and cancelado $q$, pg_temp.v('b1')),
+    'Un auto cancelado no se reactiva', '16c');
+  raise notice 'OK 16c: pasar un auto a un viaje con la reserva justa no se guarda (dice el código del viaje); un cancelado no se reactiva';
+end $$;
+
+-- QA1: los autos del cliente cargados antes de aprobar cuentan (b2: 7 de 9; pide 2, se cargan sus 2 → 9/9)
+set role anon;
+insert into s values ('cinco_pide', pg_temp.motivo(pg_temp.pedir(repeat('25', 32), 'b2', 2))), ('seis_pide', pg_temp.motivo(pg_temp.pedir(repeat('26', 32), 'b3', 2)));
+reset role;
+insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos)
+select '00000000-0000-4000-8000-000000000001'::uuid, pg_temp.v('b2'), pg_temp.v('c15'), 1000 from generate_series(1, 2)
+union all select '00000000-0000-4000-8000-000000000001'::uuid, pg_temp.v('b3'), pg_temp.v('c16'), 1000;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000005';
+do $$ declare d jsonb; begin
+  if exists (select 1 from s where cual in ('cinco_pide', 'seis_pide') and valor <> 'ok') then raise exception 'FALLA 16d: pedidos'; end if;
+  d := public.aprobar_pedido_lugar(pg_temp.pedido(pg_temp.v('c15'), 'b2'));
+  if d is distinct from '{"ok": true, "libres": 0, "cargado": true}'::jsonb then raise exception 'FALLA 16d: %', d; end if;
+  d := public.aprobar_pedido_lugar(pg_temp.pedido(pg_temp.v('c16'), 'b3'));
+  if d is distinct from '{"ok": true, "libres": 0, "cargado": false}'::jsonb then raise exception 'FALLA 16d: parcial %', d; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select cargado_en is null from public.pedidos_lugar where id = pg_temp.pedido(pg_temp.v('c15'), 'b2')) or pg_temp.libres('b2') <> 0
+     or (select faltan from public.reservas_viaje('00000000-0000-4000-8000-000000000001', pg_temp.v('b3')) where pedido_id = pg_temp.pedido(pg_temp.v('c16'), 'b3')) <> 1 then
+    raise exception 'FALLA 16d: base';
+  end if;
+  raise notice 'OK 16d: 9/9 con los 2 autos del cliente ya cargados: se aprueba sin pedir lugar y queda cargado; con 1 de 2 cargado, solo falta 1';
+end $$;
+
+-- QA2: aprobado sin cargar con la salida pasada (o el viaje ya salido): «salio_sin_cargar», no ocupa lugar
+update public.viajes set fecha_salida = '2026-11-20' where id = pg_temp.v('b3');
+insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos) values ('00000000-0000-4000-8000-000000000001', pg_temp.v('b3'), '054b3dd0-0181-583c-b14b-9f4bd8f506b4', 1000);
+set role anon;
+do $$ begin
+  if (select e ->> 'estado' from jsonb_array_elements(public.salidas_publicas(repeat('26', 32)) -> 'pedidos') e) <> 'salio_sin_cargar' then
+    raise exception 'FALLA 16e: público %', public.salidas_publicas(repeat('26', 32)) -> 'pedidos';
+  end if;
+end $$;
+reset role;
+update public.viajes set fecha_salida = '2026-12-04' where id = pg_temp.v('b3');
+update public.viajes set estado = 'en_viaje' where id = pg_temp.v('b3');
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ begin
+  if (public.lugares_viaje(pg_temp.v('b3')) ->> 'reservados')::int <> 0
+     or (select x ->> 'estado' from jsonb_array_elements(public.pedidos_lugar_oficina('todos', pg_temp.v('b3'))) x) <> 'salio_sin_cargar'
+     or jsonb_array_length(public.pedidos_lugar_oficina('cargar', pg_temp.v('b3'))) <> 0 then
+    raise exception 'FALLA 16e: %', public.pedidos_lugar_oficina('todos', pg_temp.v('b3'));
+  end if;
+  raise notice 'OK 16e: salida pasada o viaje en viaje sin cargar: «salio_sin_cargar» para el cliente y la oficina, sin reservar lugar ni frenar autos nuevos';
+end $$;
+reset role;
+
+-- QA4: «Deshacer» vuelve a pendiente (solo con la función y sin autos cargados)
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+do $$ begin
+  perform public.deshacer_aprobacion(pg_temp.pedido(pg_temp.v('c14'), 'b1'));
+  perform pg_temp.espera_error(format('select public.deshacer_aprobacion(%L)', pg_temp.pedido(pg_temp.v('c15'), 'b2')), 'Los autos ya están cargados', '16f');
+  perform pg_temp.espera_error(format('select public.deshacer_aprobacion(%L)', pg_temp.pedido(pg_temp.v('c14'), 'b1')), 'Solo se deshace un pedido aprobado', '16f');
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$ begin
+  perform pg_temp.espera_codigo(format('select public.deshacer_aprobacion(%L)', pg_temp.pedido(pg_temp.v('c14'), 'b1')), '42501', '16f');
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$ begin
+  perform pg_temp.espera_codigo(format('select public.deshacer_aprobacion(%L)', pg_temp.pedido(pg_temp.v('c14'), 'b1')), 'P0002', '16f');
+end $$;
+reset role;
+do $$ declare p record; begin
+  select * into p from public.pedidos_lugar where id = pg_temp.pedido(pg_temp.v('c14'), 'b1');
+  if p.estado <> 'pendiente' or p.resuelto_en is not null or pg_temp.libres('b1') <> 1 then raise exception 'FALLA 16f: %', to_jsonb(p); end if;
+  if not exists (select 1 from public.auditoria where tabla = 'pedidos_lugar' and registro_id = p.id and antes ->> 'estado' = 'aprobado' and despues ->> 'estado' = 'pendiente'
+                 and usuario = 'aaaaaaaa-0000-4000-8000-000000000001') then
+    raise exception 'FALLA 16f: auditoría';
+  end if;
+  update public.pedidos_lugar set estado = 'aprobado' where id = p.id;
+  perform pg_temp.espera_error(format($q$ update public.pedidos_lugar set estado = 'pendiente' where id = %L $q$, p.id), 'Una aprobación se deshace con «Deshacer»', '16f');
+  raise notice 'OK 16f: «Deshacer» deja el pedido pendiente y devuelve el lugar (queda en la auditoría con quién); un cargado no se deshace; el chofer y otra empresa no pueden; un update directo tampoco';
 end $$;

@@ -152,3 +152,9 @@ set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
 select aprobar_pedido_lugar(:'pedido_lugar') ->> 'ok' as dueno_aprueba_debe_ser_true;
 reset role;
 select estado as pedido_debe_ser_aprobado from pedidos_lugar where id = :'pedido_lugar';
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+\echo '    (lo siguiente debe fallar con «No se encontró el pedido»: «Deshacer» sobre un pedido real de Rovirosa)'
+select deshacer_aprobacion(:'pedido_lugar');
+reset role;
+select estado as pedido_sigue_aprobado from pedidos_lugar where id = :'pedido_lugar';

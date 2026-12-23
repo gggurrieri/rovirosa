@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FilaPedidoLugar } from "@/components/pedidos/FilaPedidoLugar";
+import { AccionesPendiente, FilaPedidoLugar } from "@/components/pedidos/FilaPedidoLugar";
 import { Aviso, Chip, EncabezadoPagina, EstadoVacio } from "@/components/ui";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
 import { exigirFuncion } from "@/lib/datos-funciones";
@@ -90,9 +90,7 @@ export default async function Pedidos({ searchParams }: PageProps<"/pedidos">) {
                   <th className="px-4 py-3 font-medium">Autos</th>
                   <th className="px-4 py-3 font-medium">Retiro → Entrega</th>
                   <th className="px-4 py-3 font-medium">Estado</th>
-                  <th className="px-4 py-3 font-medium">
-                    <span className="sr-only">Acción</span>
-                  </th>
+                  <th className="px-4 py-3 font-medium">Acción</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-borde-suave">
@@ -133,10 +131,16 @@ function FilaTabla({ p, hoy }: { p: PedidoOficina; hoy: string }) {
       <td className="px-4 py-3">
         <Chip tono={chip.tono}>{chip.texto}</Chip>
       </td>
-      <td className="px-4 py-3 text-right">
-        <Link href={`/pedidos/${p.id}`} className="inline-flex min-h-toque items-center font-medium text-primario">
-          Ver
-        </Link>
+      <td className="px-4 py-3">
+        {p.estado === "pendiente" ? (
+          <div className="flex items-center gap-1 whitespace-nowrap">
+            <AccionesPendiente p={p} />
+          </div>
+        ) : (
+          <Link href={`/pedidos/${p.id}`} className="inline-flex min-h-toque items-center font-medium text-primario">
+            Ver
+          </Link>
+        )}
       </td>
     </tr>
   );

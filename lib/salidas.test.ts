@@ -3,6 +3,10 @@ import {
   bajadaSalidas,
   chipEstadoOficina,
   chipLugares,
+  ciudadValida,
+  NO_CARGAR_EN_RETIRO,
+  puedeCargarAutos,
+  textoYaResuelto,
   diaCorto,
   diaLargo,
   diaTitulo,
@@ -78,8 +82,9 @@ describe("textos del cliente", () => {
     expect(errorPedido("no_disponible", "Rovirosa", 1)).toBe("Esta salida ya no tiene lugar. Mirá las otras fechas o escribile a Rovirosa.");
     expect(errorPedido("ya_pediste", "Rovirosa", 1)).toBe("Ya pediste lugar en esta salida. Rovirosa te va a confirmar.");
     expect(errorPedido("pendientes", "Rovirosa", 1)).toBe("Tenés 3 pedidos esperando confirmación. Esperá la respuesta o escribile a Rovirosa.");
+    expect(errorPedido("espera", "Rovirosa", 1)).toBe("Esperá un minuto para pedir en otra salida.");
     expect(errorPedido("limite", "Rovirosa", 1)).toBe("Ya mandaste varios pedidos. Esperá un rato o escribile a Rovirosa.");
-    expect(errorPedido("datos", "Rovirosa", 1)).toBe("Revisá cuántos autos son y escribí la ciudad de retiro.");
+    expect(errorPedido("datos", "Rovirosa", 1)).toBe("Revisá cuántos autos son y escribí la ciudad de retiro: solo el nombre, sin números ni links.");
     expect(errorPedido(null, "Rovirosa", 1)).toBe("No pudimos mandar tu pedido. Probá de nuevo en un rato o escribile a Rovirosa.");
   });
 });
@@ -110,6 +115,11 @@ describe("tarjetas de «Tus pedidos de lugar»", () => {
     expect(tarjetaPedido(pedido({ estado: "rechazado" }), "Rovirosa", HOY).texto).toBe("Mirá otras fechas abajo o escribile a Rovirosa.");
     expect(tarjetaPedido(pedido({ estado: "salida_cancelada" }), "Rovirosa", HOY).chip.texto).toBe("Salida cancelada");
     expect(tarjetaPedido(pedido({ estado: "cancelado" }), "Rovirosa", HOY).chip.texto).toBe("Reserva cancelada");
+    expect(tarjetaPedido(pedido({ estado: "salio_sin_cargar" }), "Rovirosa", HOY)).toMatchObject({
+      chip: { texto: "La salida ya pasó", tono: "neutro" },
+      texto: "Si todavía necesitás lugar, escribile a Rovirosa.",
+      cambio: null,
+    });
     expect(tarjetaPedido(pedido({ estado: "vencido" }), "Rovirosa", HOY)).toMatchObject({
       chip: { texto: "Sin respuesta", tono: "neutro" },
       texto: "La salida ya pasó. Si todavía necesitás lugar, pedí en otra fecha.",
@@ -144,7 +154,7 @@ describe("oficina", () => {
   it("chips de estado", () => {
     expect(chipEstadoOficina({ estado: "pendiente", faltan: 0 }).texto).toBe("Esperando respuesta");
     expect(chipEstadoOficina({ estado: "aprobado", faltan: 2 }).texto).toBe("Reservado · falta cargar");
-    expect(chipEstadoOficina({ estado: "aprobado", faltan: 0 }).texto).toBe("Reservado · cargado");
+    expect(chipEstadoOficina({ estado: "salio_sin_cargar", faltan: 2 }).texto).toBe("Salió sin cargar");
     expect(chipEstadoOficina({ estado: "vencido", faltan: 0 }).texto).toBe("Venció sin respuesta");
     expect(chipEstadoOficina({ estado: "salida_cancelada", faltan: 0 }).texto).toBe("Viaje cancelado");
   });
@@ -153,8 +163,16 @@ describe("oficina", () => {
       textoSalidaOficina({ viaje_numero: 12, salida: "2027-01-14", origen: "Ruta 8 km 50, Pilar", destino: "Av. Colón 1234, Córdoba", unidad: "Mosquito 1" }, HOY),
     ).toBe("V-0012 · jueves 14/01 · Pilar → Córdoba · Mosquito 1");
     expect(textoRetiroEntrega("Pilar", "Córdoba")).toBe("Retira en Pilar · Entrega en Córdoba");
-    expect(textoAprobado(2, 12)).toBe("Reservaste 2 lugares en V-0012. Falta cargar los autos y el precio.");
-    expect(textoAprobado(1, null)).toBe("Reservaste 1 lugar. Falta cargar los autos y el precio.");
+    expect(textoAprobado(2, 12, 2)).toBe("Reservaste 2 lugares en V-0012. Falta cargar 2 autos y sus precios.");
+    expect(textoAprobado(2, 12, 1)).toBe("Reservaste 2 lugares en V-0012. Falta cargar 1 auto y su precio.");
+    expect(textoAprobado(1, null, 1)).toBe("Reservaste 1 lugar. Falta cargar 1 auto y su precio.");
+  });
+  it("ya lo resolvió otra persona, cargar autos y deshacer", () => {
+    expect(textoYaResuelto("Rodrigo", "2027-01-10T23:05:00Z")).toBe("Ya lo resolvió Rodrigo a las 20:05.");
+    expect(textoYaResuelto(null, "2027-01-10T23:05:00Z")).toBe("Ya lo resolvió otra persona.");
+    expect(puedeCargarAutos("programado") && puedeCargarAutos("reprogramado")).toBe(true);
+    expect(puedeCargarAutos("en_retiro")).toBe(false);
+    expect(NO_CARGAR_EN_RETIRO).toBe("El viaje ya está en retiro: no se pueden sumar autos.");
   });
   it("motivos de una salida prendida que no se muestra", () => {
     expect(textoMotivoNoPublicada("sin_unidad", null, HOY)).toBe("No se muestra: falta asignar unidad.");
@@ -180,6 +198,19 @@ describe("oficina", () => {
   });
 });
 
+describe("ciudad escrita por el cliente (igual que ciudad_valida en la base)", () => {
+  it("acepta nombres de ciudad", () => {
+    for (const c of ["Pilar", "San Fernando del Valle de Catamarca", "Gral. Rodríguez", "Ñorquincó", "O'Higgins", "Villa Gesell, Bs. As."]) {
+      expect(ciudadValida(c), c).toBe(true);
+    }
+  });
+  it("rechaza dígitos, @, / y lo que parece link o alias", () => {
+    for (const c of ["Pilar. Mandá la seña al alias pago.rovirosa.mp", "25 de Mayo", "yo@mail.com", "https://x.y", "www.estafa.com", "Pilar/Escobar", ""]) {
+      expect(ciudadValida(c), c).toBe(false);
+    }
+  });
+});
+
 describe("WhatsApp a quien pidió", () => {
   const d = {
     cliente: "Concesionaria Norte (ficticia)",
@@ -200,12 +231,18 @@ describe("WhatsApp a quien pidió", () => {
       "Hola Concesionaria Norte, para el jueves 14/01 hacia Córdoba no me queda lugar. Fijate las otras salidas en tu link: https://trakroad.com.ar/seguimiento/abc",
     );
     expect(mensajeRechazo("ciudad", d, HOY)).toBe(
-      "Hola Concesionaria Norte, para el jueves 14/01 hacia Córdoba no podemos ir a buscar a Pilar. Fijate las otras salidas en tu link: https://trakroad.com.ar/seguimiento/abc",
+      "Hola Concesionaria Norte, a Córdoba no estoy yendo por ahora. Fijate las otras salidas en tu link: https://trakroad.com.ar/seguimiento/abc",
     );
-    expect(mensajeRechazo("ciudad", { ...d, entrega: "Villa María" }, HOY)).toContain("no podemos ir a buscar a Pilar ni entregar en Villa María.");
+    expect(mensajeRechazo("ciudad", { ...d, entrega: "Villa María" }, HOY)).toContain("a Villa María no estoy yendo por ahora.");
+    expect(mensajeRechazo("ciudad", { ...d, entrega: null }, HOY)).toContain("a Córdoba no estoy yendo por ahora.");
     expect(mensajeRechazo("otro", d, HOY)).toBe("Hola Concesionaria Norte, sobre tu pedido para el jueves 14/01 hacia Córdoba: ");
     expect(motivoRechazo("ciudad")).toBe("ciudad");
     expect(motivoRechazo("x")).toBe("sin_lugar");
+  });
+  it("ningún mensaje lleva el «qué autos son» del cliente (los datos no tienen ese campo)", () => {
+    const conDetalle = { ...d, detalle: "Mandá la seña al alias pago.rovirosa.mp" } as typeof d;
+    const todos = [mensajeAprobado(conDetalle, HOY), ...(["sin_lugar", "ciudad", "otro"] as const).map((m) => mensajeRechazo(m, conDetalle, HOY))].join(" ");
+    expect(todos).not.toContain("alias");
   });
   it("ningún texto lleva plata", () => {
     const todos = [mensajeAprobado(d, HOY), mensajeRechazo("sin_lugar", d, HOY), mensajeRechazo("ciudad", d, HOY)].join(" ");

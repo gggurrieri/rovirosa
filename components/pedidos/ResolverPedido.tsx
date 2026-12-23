@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { aprobarPedido, type EstadoResolver, liberarReserva, marcarCargado, rechazarPedido } from "@/app/(app)/pedidos/actions";
+import { aprobarPedido, deshacerAprobacion, type EstadoResolver, liberarReserva, marcarCargado, rechazarPedido } from "@/app/(app)/pedidos/actions";
 import { Aviso, claseBoton, Opciones } from "@/components/ui";
-import { diaLargo, MOTIVOS_RECHAZO, type MotivoRechazo, SIN_WHATSAPP_CLIENTE, textoLugares } from "@/lib/salidas";
+import { AVISO_DESHACER, diaLargo, MOTIVOS_RECHAZO, type MotivoRechazo, SIN_WHATSAPP_CLIENTE, textoLugares } from "@/lib/salidas";
 import { BotonEnviar } from "./BotonEnviar";
 
 const INICIO: EstadoResolver = { estado: "inicio" };
@@ -101,11 +101,15 @@ export function ResolverPedido({
   );
 }
 
-/** Con la reserva hecha: «Ya lo cargué» y «Deshacer» (libera la reserva con motivo; nada se borra). */
+/**
+ * Con la reserva hecha: «Ya lo cargué», «Deshacer» (el pedido vuelve a esperar respuesta, por si se
+ * aprobó sin querer) y «Liberar reserva» (queda cancelada con motivo; nada se borra).
+ */
 export function AccionesReserva({ pedidoId, cargar = true, volver }: { pedidoId: string; cargar?: boolean; volver?: string }) {
   const [cargado, marcar] = useActionState(marcarCargado, INICIO);
+  const [deshecho, deshacer] = useActionState(deshacerAprobacion, INICIO);
   const [liberado, liberar] = useActionState(liberarReserva, INICIO);
-  const [deshaciendo, setDeshaciendo] = useState(false);
+  const [abierto, setAbierto] = useState<"deshacer" | "liberar" | null>(null);
   return (
     <div className="flex flex-col gap-2">
       {cargar && (
@@ -115,12 +119,31 @@ export function AccionesReserva({ pedidoId, cargar = true, volver }: { pedidoId:
         </form>
       )}
       {cargado.estado === "error" && <Aviso tono="error">{cargado.error}</Aviso>}
-      {!deshaciendo ? (
-        <button type="button" onClick={() => setDeshaciendo(true)} className={`${claseBoton({ variante: "texto" })} self-start`}>
-          Deshacer (liberar la reserva)
-        </button>
-      ) : (
-        <form action={liberar} className="flex flex-col gap-2 rounded-tarjeta border border-borde p-3">
+      {abierto === null && (
+        <div className="flex flex-wrap gap-x-4">
+          <button type="button" onClick={() => setAbierto("deshacer")} className={claseBoton({ variante: "texto" })}>
+            Deshacer
+          </button>
+          <button type="button" onClick={() => setAbierto("liberar")} className={claseBoton({ variante: "texto" })}>
+            Liberar reserva
+          </button>
+        </div>
+      )}
+      {abierto === "deshacer" && (
+        <form action={deshacer} className="flex flex-col gap-2 rounded-tarjeta border border-borde p-3" aria-label="Deshacer la aprobación">
+          <input type="hidden" name="pedido_id" value={pedidoId} />
+          <Aviso tono="advertencia">{AVISO_DESHACER}</Aviso>
+          <div className="flex flex-wrap gap-2">
+            <BotonEnviar texto="Sí, deshacer" enviando="Deshaciendo…" className={claseBoton({ variante: "principal" })} />
+            <button type="button" onClick={() => setAbierto(null)} className={claseBoton({ variante: "secundario" })}>
+              No
+            </button>
+          </div>
+          {deshecho.estado === "error" && <Aviso tono="error">{deshecho.error}</Aviso>}
+        </form>
+      )}
+      {abierto === "liberar" && (
+        <form action={liberar} className="flex flex-col gap-2 rounded-tarjeta border border-borde p-3" aria-label="Liberar la reserva">
           <input type="hidden" name="pedido_id" value={pedidoId} />
           {volver && <input type="hidden" name="volver" value={volver} />}
           <label className="flex flex-col gap-1 text-base font-medium text-tinta-2">
@@ -129,7 +152,7 @@ export function AccionesReserva({ pedidoId, cargar = true, volver }: { pedidoId:
           </label>
           <div className="flex flex-wrap gap-2">
             <BotonEnviar texto="Liberar reserva" enviando="Liberando…" className={claseBoton({ variante: "peligro" })} />
-            <button type="button" onClick={() => setDeshaciendo(false)} className={claseBoton({ variante: "secundario" })}>
+            <button type="button" onClick={() => setAbierto(null)} className={claseBoton({ variante: "secundario" })}>
               No
             </button>
           </div>
