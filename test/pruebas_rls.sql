@@ -123,3 +123,32 @@ set role anon;
 select seguimiento_publico(:'token_seguimiento') ->> 'empresa' as anon_abre_la_pagina_debe_ser_rovirosa_demo;
 select seguimiento_publico(repeat('a', 64)) is null as token_inexistente_debe_ser_true;
 reset role;
+
+\echo '--- 13. Próximas salidas (20270122): otra empresa no ve ni resuelve pedidos de lugar de Rovirosa con ids reales'
+insert into funciones_empresa (empresa_id, funcion, activa, cambiado_por)
+values ('00000000-0000-4000-8000-000000000001', 'proximas_salidas', true, 'aaaaaaaa-0000-4000-8000-000000000001') on conflict do nothing;
+insert into viajes (id, empresa_id, fecha_salida, origen, destino, estado, unidad_id)
+values ('cccccccc-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-000000000001', hoy_ar() + 3, 'Pilar', 'Córdoba', 'programado', 'b76b4d15-f492-5f03-a9f7-1cd35af0fb9a');
+set role anon;
+select jsonb_array_length(salidas_publicas(:'token_seguimiento') -> 'salidas') as salidas_publicadas_debe_ser_1;
+select pedir_lugar(:'token_seguimiento', salidas_publicas(:'token_seguimiento') -> 'salidas' -> 0 ->> 'clave', 2, 'Pilar', null, null) ->> 'ok' as anon_pide_lugar_debe_ser_true;
+\echo '    (lo siguiente debe fallar: sin sesión no se lee la tabla)'
+select count(*) from pedidos_lugar;
+reset role;
+select id as pedido_lugar from pedidos_lugar limit 1 \gset
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+select count(*) as pedidos_ajenos_debe_ser_0 from pedidos_lugar;
+select jsonb_array_length(pedidos_lugar_oficina('todos')) as bandeja_ajena_debe_ser_0;
+select lugares_viaje('cccccccc-0000-4000-8000-0000000000f1') is null as lugares_ajenos_debe_ser_true;
+\echo '    (lo siguiente debe fallar con «No se encontró el pedido»: pedido real de Rovirosa)'
+select aprobar_pedido_lugar(:'pedido_lugar');
+\echo '    (lo siguiente debe fallar con «No se encontró el viaje»: viaje real de Rovirosa)'
+select publicar_salida('cccccccc-0000-4000-8000-0000000000f1', false);
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+\echo '    (lo siguiente debe fallar con 42501: el chofer no aprueba pedidos)'
+select aprobar_pedido_lugar(:'pedido_lugar');
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+select aprobar_pedido_lugar(:'pedido_lugar') ->> 'ok' as dueno_aprueba_debe_ser_true;
+reset role;
+select estado as pedido_debe_ser_aprobado from pedidos_lugar where id = :'pedido_lugar';

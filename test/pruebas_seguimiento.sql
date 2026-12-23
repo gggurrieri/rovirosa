@@ -382,7 +382,7 @@ do $$ begin
      or has_function_privilege('anon', 'public.link_seguimiento(uuid, boolean)', 'execute')
      or has_function_privilege('anon', 'public.anular_link_seguimiento(uuid)', 'execute')
      or has_function_privilege('anon', 'public.estado_seguimiento(uuid)', 'execute')
-     or has_function_privilege('anon', 'public.guardar_empresa(text, text, int, text)', 'execute')
+     or has_function_privilege('anon', 'public.guardar_empresa(text, text, int, text, int)', 'execute')
      or has_function_privilege('authenticated', 'public.blindar_seguimiento_link()', 'execute')
      or has_function_privilege('authenticated', 'public.auditar_seguimiento_link()', 'execute') then
     raise exception 'FALLA 8i: permisos de funciones';

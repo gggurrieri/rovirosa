@@ -34,9 +34,33 @@ do $$ begin
   if exists (select 1 from pg_proc p where p.oid in ('public.seguimiento_publico(text)'::regprocedure, 'public.link_seguimiento(uuid, boolean)'::regprocedure,
                'public.anular_link_seguimiento(uuid)'::regprocedure, 'public.estado_seguimiento(uuid)'::regprocedure,
                'public.blindar_seguimiento_link()'::regprocedure, 'public.auditar_seguimiento_link()'::regprocedure,
-               'public.guardar_empresa(text, text, int, text)'::regprocedure)
+               'public.guardar_empresa(text, text, int, text, int)'::regprocedure)
              and not ('search_path=""' = any (p.proconfig))) then
     raise exception 'FALLA 3: alguna función del seguimiento no tiene search_path vacío';
   end if;
   raise notice 'OK 3: las funciones del seguimiento y guardar_empresa fijan search_path vacío y andan';
+end $$;
+
+-- Las funciones de próximas salidas (20270122, search_path vacío y nombres calificados) andan
+do $$
+declare v text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ') into v
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
+    and p.proname in ('blindar_pedido_lugar', 'reservas_viaje', 'lugares_libres', 'controlar_reservas', 'controlar_reservas_item',
+                      'controlar_reservas_unidad_viaje', 'controlar_reservas_capacidad', 'motivo_no_publicada', 'clave_salida',
+                      'texto_publico', 'estado_pedido_lugar', 'link_seguimiento_valido', 'salidas_publicas', 'pedir_lugar',
+                      'texto_pedido_resuelto', 'tomar_pedido_lugar', 'aprobar_pedido_lugar', 'rechazar_pedido_lugar',
+                      'cancelar_pedido_lugar', 'marcar_pedido_cargado', 'publicar_salida', 'lugares_viaje', 'pedidos_lugar_oficina',
+                      'cancelar_pedidos_de_viaje', 'preferencias_efectivas', 'datos_notificacion', 'preparar_notificaciones')
+    and not ('search_path=""' = any (coalesce(p.proconfig, '{}')));
+  if v is not null then raise exception 'FALLA 4: sin search_path vacío: %', v; end if;
+  if public.salidas_publicas(repeat('a', 64)) is not null or public.pedir_lugar('x', 'y', 1, 'Pilar', null, null) is not null then
+    raise exception 'FALLA 4: salidas_publicas o pedir_lugar con token inexistente';
+  end if;
+  if public.texto_publico(E' Pi\nlar ', 80) <> 'Pi lar' or length(public.clave_salida(repeat('a', 64), gen_random_uuid())) <> 16 then
+    raise exception 'FALLA 4: texto_publico o clave_salida';
+  end if;
+  raise notice 'OK 4: las funciones de próximas salidas fijan search_path vacío y andan';
 end $$;
