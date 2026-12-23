@@ -148,11 +148,14 @@ export function PanelNotificaciones({
   activos,
   horaResumen,
   horaViaje,
+  conPedidos = false,
 }: {
   inicial: PreferenciasNotificacion;
   activos: string[];
   horaResumen: number;
   horaViaje: number;
+  /** La empresa tiene prendidas las próximas salidas: se puede avisar de los pedidos de lugar. */
+  conPedidos?: boolean;
 }) {
   const [prefs, setPrefs] = useState(inicial);
   const [guardado, setGuardado] = useState(false);
@@ -245,6 +248,15 @@ export function PanelNotificaciones({
                 deshabilitado={guardando}
                 onCambiar={(v) => cambiar({ mantenimiento: v })}
               />
+              {conPedidos && (
+                <Interruptor
+                  titulo="🙋 Pedidos de lugar"
+                  detalle="Cuando un cliente pide lugar en una próxima salida desde su link."
+                  activo={prefs.pedidos}
+                  deshabilitado={guardando}
+                  onCambiar={(v) => cambiar({ pedidos: v })}
+                />
+              )}
               <Interruptor
                 titulo="🔒 No mostrar montos"
                 detalle="Para que no se vea la plata con el celular bloqueado."
@@ -269,7 +281,8 @@ export function PanelNotificaciones({
               {prefs.entregas && <Ejemplo {...ej.entrega} />}
               {prefs.proximo_viaje && <Ejemplo {...ej.viaje} />}
               {prefs.mantenimiento && <Ejemplo {...ej.mantenimiento} />}
-              {!prefs.resumen_cobros && !prefs.pagos && !prefs.entregas && !prefs.proximo_viaje && !prefs.mantenimiento && (
+              {conPedidos && prefs.pedidos && <Ejemplo {...ej.pedido} />}
+              {!prefs.resumen_cobros && !prefs.pagos && !prefs.entregas && !prefs.proximo_viaje && !prefs.mantenimiento && !(conPedidos && prefs.pedidos) && (
                 <p className="text-base text-tinta-3">Con todo apagado no te mandamos nada.</p>
               )}
             </div>

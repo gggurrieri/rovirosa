@@ -7,6 +7,8 @@ import { BotonYaLlame } from "@/components/BotonYaLlame";
 import { Montos } from "@/components/Montos";
 import { ChipEtapa } from "@/components/Cobranza";
 import { Boton } from "@/components/ui";
+import { FilaPedidoLugar } from "@/components/pedidos/FilaPedidoLugar";
+import type { PedidoOficina } from "@/lib/salidas";
 import type { Alerta } from "@/lib/combustible";
 import { type FilaCobranza, linkLlamada } from "@/lib/cobranza";
 import { codigoViaje, formatearFecha } from "@/lib/formato";
@@ -43,6 +45,8 @@ export function InicioNuevo({
   avisosMant,
   sinIdentificar,
   sinMandar = { total: 0, viajes: [] },
+  pedidosLugar = [],
+  reservasCargar = [],
   asistente,
   rol,
   conFirma,
@@ -67,6 +71,10 @@ export function InicioNuevo({
   sinIdentificar: number;
   /** Constancias firmadas sin mandarle al cliente (total 0 si el rol no ve la operación). */
   sinMandar?: SinMandar;
+  /** Pedidos de lugar esperando respuesta (próximas salidas; dueño y administración). */
+  pedidosLugar?: PedidoOficina[];
+  /** Reservas aprobadas con autos por cargar (administración). */
+  reservasCargar?: PedidoOficina[];
   asistente: "prototipo" | "beta" | null;
   rol: "dueno" | "administrativo" | "chofer" | null | undefined;
   /** Entrega con firma prendida: «Entregar» va a firmar; si no, al viaje. */
@@ -76,7 +84,7 @@ export function InicioNuevo({
 }) {
   const salenHoy = proximos.filter((v) => v.fecha_salida === hoy).length;
   const pila = nombreDePila(nombre);
-  const nadaPendiente = atrasados.length + recordar.length + llamar.length + alertasCombustible.length + avisosMant.length + sinIdentificar + sinMandar.total === 0;
+  const nadaPendiente = atrasados.length + recordar.length + llamar.length + alertasCombustible.length + avisosMant.length + sinIdentificar + sinMandar.total + pedidosLugar.length + reservasCargar.length === 0;
   // Orden inteligente en el celular (docs/inicio-orden-inteligente.md); en la compu, dos columnas fijas.
   const { orden, paraHoy } = ordenarBloques({
     rol,
@@ -147,6 +155,20 @@ export function InicioNuevo({
                         Reprogramar
                       </Link>
                     </FilaViaje>
+                  ))}
+                </Filas>
+              )}
+              {pedidosLugar.length > 0 && (
+                <Filas titulo="Pedidos de lugar" cantidad={pedidosLugar.length} mas={pedidosLugar.length > 3 ? `Ver los ${pedidosLugar.length} pedidos →` : undefined} masHref="/pedidos">
+                  {pedidosLugar.slice(0, 3).map((p) => (
+                    <FilaPedidoLugar key={p.id} p={p} hoy={hoy} modo="pendiente" />
+                  ))}
+                </Filas>
+              )}
+              {reservasCargar.length > 0 && (
+                <Filas titulo="Reservas para cargar" cantidad={reservasCargar.length} mas={reservasCargar.length > 3 ? `Ver las ${reservasCargar.length} reservas →` : undefined} masHref="/pedidos?ver=cargar">
+                  {reservasCargar.slice(0, 3).map((p) => (
+                    <FilaPedidoLugar key={p.id} p={p} hoy={hoy} modo="cargar" />
                   ))}
                 </Filas>
               )}
@@ -323,6 +345,7 @@ function Filas({
   cantidad,
   vacio,
   mas,
+  masHref = "/cobros",
   principal = false,
   paraHoy = false,
   children,
@@ -332,6 +355,8 @@ function Filas({
   vacio?: React.ReactNode;
   paraHoy?: boolean;
   mas?: string;
+  /** A dónde lleva «Ver los N …» (de entrada, Cobros). */
+  masHref?: string;
   /** Título de sección (h2, como «Necesita tu atención») o de un grupo dentro de ella (h3). */
   principal?: boolean;
   children: React.ReactNode;
@@ -352,7 +377,7 @@ function Filas({
         <ul className="divide-y divide-borde-suave rounded-tarjeta bg-superficie shadow-tarjeta">{children}</ul>
       )}
       {mas && (
-        <Link href="/cobros" className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
+        <Link href={masHref} className="inline-flex min-h-toque items-center self-start text-base font-medium text-primario">
           {mas}
         </Link>
       )}

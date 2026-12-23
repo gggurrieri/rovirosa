@@ -72,6 +72,10 @@ function cambiosDeViaje(e: EventoAuditoria, ctx: ContextoHistorial): string[] {
     r.push(`Chofer: ${nombre(ctx.choferes, a?.chofer_id, "sin chofer")} → ${nombre(ctx.choferes, d?.chofer_id, "sin chofer")}`);
   }
   if (distinto(a, d, "notas")) r.push("Cambió las notas");
+  // Próximas salidas (20270122): solo si las dos versiones lo tienen (las viejas no traen el campo)
+  if (typeof a?.publicar_salida === "boolean" && typeof d?.publicar_salida === "boolean" && a.publicar_salida !== d.publicar_salida) {
+    r.push(d.publicar_salida ? "Se muestra en próximas salidas" : "Dejó de mostrarse en próximas salidas");
+  }
   return r;
 }
 

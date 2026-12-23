@@ -73,7 +73,7 @@ set request.jwt.claims = :'soporte_llave';
 select public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'gastos', false);
 do $$ declare b jsonb; begin
   b := public.funciones_plataforma();
-  if jsonb_array_length(b -> 'catalogo') <> 12 then raise exception 'FALLA 3: catálogo %', b -> 'catalogo'; end if;
+  if jsonb_array_length(b -> 'catalogo') <> 13 then raise exception 'FALLA 3: catálogo %', b -> 'catalogo'; end if;
   if (select e -> 'activas' from jsonb_array_elements(b -> 'empresas') e where e ->> 'id' = '00000000-0000-4000-8000-000000000001')
      ?| array['gastos', 'combustible', 'ganancia'] then
     raise exception 'FALLA 3: siguen activas en la demo %', b -> 'empresas';

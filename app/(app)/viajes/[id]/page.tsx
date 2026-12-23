@@ -26,6 +26,7 @@ import { FotosViaje } from "./FotosViaje";
 import { veoGanancia } from "@/lib/datos-ganancia";
 import { GananciaViaje } from "./GananciaViaje";
 import { GastosViaje } from "./GastosViaje";
+import { LugaresViaje } from "./LugaresViaje";
 import { IdentificarAuto } from "./IdentificarAuto";
 import { MandarSeguimiento } from "@/components/seguimiento/MandarSeguimiento";
 import { obtenerDatosSeguimientoViaje } from "@/lib/datos-seguimiento";
@@ -168,6 +169,8 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
           .map((a) => ({ item_id: a.item_id, nombre: a.vehiculo ?? "auto", cliente: a.cliente_nombre, vehiculo_id: a.vehiculo_id, sinIdentificar: esPendiente(a) }))}
         conFirma={funciones.has("constancia")}
       />
+
+      {puedeEditar && funciones.has("proximas_salidas") && viaje.estado !== "cancelado" && <LugaresViaje viajeId={viaje.id} estado={viaje.estado} hoy={hoy} />}
 
       {clientesSeguimiento.length > 0 && (
         <section aria-labelledby="seguimiento-clientes" className="flex flex-col gap-3">

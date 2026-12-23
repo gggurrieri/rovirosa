@@ -55,6 +55,7 @@ export default async function Mas() {
             <ItemMenu href="/calendario" icono="🗓️" titulo="Calendario" detalle="Viajes y unidades libres por día" />
             {funciones.has("gastos") && <ItemMenu href="/gastos" icono="🧾" titulo="Gastos" detalle="Combustible, peajes y viáticos de los viajes" nuevo={nuevo("gastos")} />}
             {funciones.has("mantenimiento") && <ItemMenu href="/mantenimiento" icono="🔧" titulo="Mantenimiento" detalle="Service, vencimientos y reparaciones" nuevo={nuevo("mantenimiento")} />}
+            {funciones.has("proximas_salidas") && <ItemMenu href="/pedidos" icono="🙋" titulo="Pedidos de lugar" detalle="Lo que piden tus clientes en las próximas salidas" />}
             <ItemMenu href="/clientes" icono="🧑‍💼" titulo="Clientes" detalle="Fichas, saldos y recordatorios" />
           </GrupoMenu>
         )}

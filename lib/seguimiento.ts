@@ -210,8 +210,9 @@ export function listaAutos(autos: (string | null)[]): string {
 }
 
 /** Mensaje de «📍 Mandar seguimiento» desde la ficha del cliente. */
-export function mensajeSeguimientoFicha(d: { cliente: string; empresa: string; link: string }): string {
-  return `Hola ${nombreSaludo(d.cliente)}, te paso el link para seguir tus autos con ${d.empresa}:\n${d.link}\n\nAhí ves en qué anda cada uno y la fecha estimada de entrega. Es el mismo link para todos tus viajes: guardalo.`;
+export function mensajeSeguimientoFicha(d: { cliente: string; empresa: string; link: string; conSalidas?: boolean }): string {
+  const salidas = d.conSalidas ? ", y las próximas salidas con lugar" : "";
+  return `Hola ${nombreSaludo(d.cliente)}, te paso el link para seguir tus autos con ${d.empresa}:\n${d.link}\n\nAhí ves en qué anda cada uno y la fecha estimada de entrega${salidas}. Es el mismo link para todos tus viajes: guardalo.`;
 }
 
 /** Mensaje de «📍 Mandar seguimiento» desde el viaje (con los autos de ese cliente en el viaje). */

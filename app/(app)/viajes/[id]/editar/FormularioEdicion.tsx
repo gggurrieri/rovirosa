@@ -48,6 +48,7 @@ export function FormularioEdicion({
   opciones,
   lugaresUsados = [],
   conServicio = false,
+  precargar = null,
 }: {
   viajeId: string;
   numero: number;
@@ -56,6 +57,8 @@ export function FormularioEdicion({
   opciones: Omit<OpcionesViaje, "tarifas">;
   lugaresUsados?: string[];
   conServicio?: boolean;
+  /** «Cargar autos» de una reserva (próximas salidas): N renglones nuevos con el cliente ya elegido. */
+  precargar?: { cliente_id: string; autos: number } | null;
 }) {
   const [estado, accion, enviando] = useActionState(editarViaje, estadoInicial);
   const { unidades, choferes, clientes, vehiculos } = opciones;
@@ -76,7 +79,11 @@ export function FormularioEdicion({
   const [pedidos, setPedidos] = useState(inicial.pedidos ?? {});
   const [quitar, setQuitar] = useState<string[]>([]);
   const [anticipos, setAnticipos] = useState<Record<string, Anticipo>>({});
-  const [agregar, setAgregar] = useState<AutoUI[]>([]);
+  const [agregar, setAgregar] = useState<AutoUI[]>(() =>
+    precargar && puedeCambiarAutos(original.estado)
+      ? Array.from({ length: precargar.autos }, () => ({ ...autoVacio(""), cliente_id: precargar.cliente_id }))
+      : [],
+  );
   const [motivo, setMotivo] = useState("");
   const [confirmarCero, setConfirmarCero] = useState(false);
 

@@ -10,6 +10,8 @@ import { autosSinIdentificar } from "@/lib/datos-identificacion";
 import { constanciasSinMandar } from "@/lib/datos-constancias";
 import type { SinMandar } from "@/lib/envio-constancia";
 import { avisosDeMantenimiento } from "@/lib/datos-mantenimiento";
+import { pedidosDeLugar } from "@/lib/datos-pedidos";
+import type { PedidoOficina } from "@/lib/salidas";
 import type { Aviso as AvisoMantenimiento } from "@/lib/mantenimiento";
 import { agruparPendientes } from "@/lib/cobranza";
 import { obtenerCobranza } from "@/lib/datos-cobranza";
@@ -29,7 +31,9 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const [{ perfil }, modo, funciones] = await Promise.all([obtenerSesion(), modoAsistente(), misFunciones()]);
   const esDueno = perfil?.rol === "dueno";
   const ningunaSinMandar: SinMandar = { total: 0, viajes: [] };
-  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant, primerosPasos, sinIdentificar, sinMandar] = await Promise.all([
+  const conSalidas = puedeVerOperacion(perfil) && funciones.has("proximas_salidas");
+  const ninguno: PedidoOficina[] = [];
+  const [resultados, items, viajes, cobranza, alertasCombustible, avisosMant, primerosPasos, sinIdentificar, sinMandar, pedidosLugar, reservasCargar] = await Promise.all([
     obtenerResultados(mes),
     obtenerItemsSaldo(),
     obtenerViajesHoy(hoy),
@@ -47,6 +51,11 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     // Constancias firmadas sin mandarle al cliente: dueño y administración, con la entrega con firma
     // prendida. Es un aviso: si falla, Inicio sale igual sin él.
     puedeVerOperacion(perfil) && funciones.has("constancia") ? constanciasSinMandar().catch(() => ningunaSinMandar) : Promise.resolve(ningunaSinMandar),
+    // Pedidos de lugar de los clientes (próximas salidas): dueño y administración. Es un aviso: si
+    // falla, Inicio sale igual sin él.
+    conSalidas ? pedidosDeLugar("pendientes").then((r) => r ?? ninguno) : Promise.resolve(ninguno),
+    // Reservas aprobadas con autos por cargar: las carga la administración desde la compu
+    conSalidas && perfil?.rol === "administrativo" ? pedidosDeLugar("cargar").then((r) => r ?? ninguno) : Promise.resolve(ninguno),
   ]);
   // Cobranza escalonada: los recordatorios que tocan hoy (los 3 más atrasados) y las llamadas del dueño.
   // Con los recordatorios apagados para la empresa, Inicio no los pide.
@@ -73,6 +82,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       avisosMant={avisosMant}
       sinIdentificar={sinIdentificar}
       sinMandar={sinMandar}
+      pedidosLugar={pedidosLugar}
+      reservasCargar={reservasCargar}
       // Igual que el ícono flotante del layout: prototipo (soporte) o beta (dueño con la beta prendida).
       asistente={puedeVerOperacion(perfil) ? modo : null}
       rol={perfil?.rol}
