@@ -21,9 +21,14 @@ const pedir = (url) => fetch(url, { redirect: "manual" }); // sin cookies, como 
   await page.screenshot({ path: `${c.CAPTURAS}/r1-calendario-google.png`, fullPage: true });
 
   // El link anda sin sesión y no muestra plata ni clientes
+  // Un viaje propio, con fecha relativa a hoy: los del seed tienen fechas fijas y salen de la ventana del calendario
+  const n = c.sql(`with v as (insert into public.viajes (empresa_id, fecha_salida, origen, destino, estado)
+      values ('00000000-0000-4000-8000-000000000001', '${c.dias(3)}', 'Pilar', 'Rosario', 'programado') returning id, numero),
+    i as (insert into public.items_viaje (empresa_id, viaje_id, cliente_id, precio_centavos)
+      select '00000000-0000-4000-8000-000000000001', v.id, (select id from public.clientes where empresa_id = '00000000-0000-4000-8000-000000000001' limit 1), 12345600 from v)
+    select numero from v`);
   const r = await pedir(link);
   const ics = await r.text();
-  const n = c.sql("select numero from public.viajes where empresa_id = '00000000-0000-4000-8000-000000000001' and estado <> 'cancelado' and coalesce(fecha_llegada_estimada, fecha_salida) >= public.hoy_ar() - 31 order by fecha_salida desc limit 1");
   c.ok(r.status === 200 && r.headers.get("content-type").startsWith("text/calendar") && ics.startsWith("BEGIN:VCALENDAR"), "El link devuelve un calendario sin iniciar sesión");
   c.ok(ics.includes(`SUMMARY:${c.codigo(n)} `), `Trae el viaje ${c.codigo(n)}`);
   const clientes = c.sql("select string_agg(nombre, '|') from public.clientes").split("|");
