@@ -2,10 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { guardarPregunta, registrarConsulta, votarConsulta } from "@/app/(app)/diseno/asistente/acciones";
+import { guardarPregunta, preguntarAsistente, registrarConsulta, votarConsulta } from "@/app/(app)/diseno/asistente/acciones";
 import { Aviso, Boton, Chip } from "@/components/ui";
 import { guardarPedido } from "@/lib/asistente-pedidos";
-import { AVISO_BETA, MAX_PREGUNTA, SALUDO_BETA, responderBeta } from "@/lib/asistente-beta";
+import { AVISO_BETA, AVISO_IA, MAX_PREGUNTA, SALUDO_BETA, SALUDO_IA, responderBeta } from "@/lib/asistente-beta";
 import type { Via } from "@/lib/asistente-medicion";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
 import { ZONA_HORARIA } from "@/lib/formato";
@@ -17,8 +17,11 @@ const ESPERA_MS = 1200; // simula lo que tardaría la versión real en buscar
 const FORMATO_HORA = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const horaActual = () => FORMATO_HORA.format(new Date());
 
-/** prototipo: respuestas de ejemplo (soporte). beta: guarda la pregunta y lleva a la pantalla real (dueño). */
-export type ModoAsistente = "prototipo" | "beta";
+/**
+ * prototipo: respuestas de ejemplo (soporte). beta: guarda la pregunta y lleva a la pantalla real.
+ * ia: el servidor responde con los datos de la empresa (y, si algo falla, como la beta).
+ */
+export type ModoAsistente = "prototipo" | "beta" | "ia";
 
 type MensajeAsistente = {
   id: number;
@@ -54,7 +57,9 @@ export function Conversacion({
   activo?: boolean;
   campoRef?: React.RefObject<HTMLInputElement | null>;
 }) {
-  const beta = modo === "beta";
+  const ia = modo === "ia";
+  // La IA se comporta como la beta en lo visible (sin sugerencias de ejemplo, sin votos, pregunta guardada).
+  const beta = modo === "beta" || ia;
   const [texto, setTexto] = useState("");
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [buscando, setBuscando] = useState(false);
@@ -73,6 +78,17 @@ export function Conversacion({
     setBuscando(true);
     setMensajes((m) => [...m, { id: siguiente.current++, hora: horaActual(), de: "yo", texto: limpia }]);
     campo.current?.blur();
+    if (ia) {
+      // Si el servidor no contesta (sin conexión, sesión vencida), la beta responde igual.
+      preguntarAsistente({ texto: limpia, via: via === "sugerencia" ? "escrito" : via, ruta })
+        .catch(() => responderBeta(limpia))
+        .then((respuesta) => {
+          const id = siguiente.current++;
+          setMensajes((m) => [...m, { id, hora: horaActual(), de: "asistente", respuesta, voto: null, confirmado: false, nota: null }]);
+          setBuscando(false);
+        });
+      return;
+    }
     espera.current = setTimeout(() => {
       const id = siguiente.current++;
       const respuesta = beta ? responderBeta(limpia) : responder(limpia);
@@ -120,8 +136,8 @@ export function Conversacion({
           <QuienHabla />
           {beta ? (
             <div className="flex flex-col gap-1">
-              <p className="text-base text-tinta">{SALUDO_BETA}</p>
-              <p className="text-sm text-tinta-3">{AVISO_BETA}</p>
+              <p className="text-base text-tinta">{ia ? SALUDO_IA : SALUDO_BETA}</p>
+              <p className="text-sm text-tinta-3">{ia ? AVISO_IA : AVISO_BETA}</p>
             </div>
           ) : (
             <p className="text-base text-tinta">¡Hola! Preguntame por tus viajes, cobros y gastos, o pedime que agende un viaje.</p>
@@ -302,7 +318,7 @@ function RespuestaVista({
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         {r.resumen.map((linea, i) => (
-          <p key={linea} className={i === 0 ? "text-base font-semibold" : "text-base text-tinta-2"}>
+          <p key={`${i}-${linea}`} className={i === 0 ? "text-base font-semibold" : "text-base text-tinta-2"}>
             {linea}
           </p>
         ))}
@@ -384,6 +400,14 @@ function RespuestaVista({
           {r.enlace.texto}
         </Boton>
       )}
+
+      {r.enlaces?.map((e) => (
+        <Boton key={e.href} href={e.href} variante="secundario" ancho>
+          {e.texto}
+        </Boton>
+      ))}
+
+      {r.pie && <p className="text-sm text-tinta-3">{r.pie}</p>}
 
       {r.accion && (
         <Boton ancho onClick={() => enPrototipo(r.accion!)}>

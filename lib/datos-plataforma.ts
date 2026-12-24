@@ -9,6 +9,7 @@ import type { AvisoPlataforma, EventoAviso } from "./avisos";
 import type { FuncionesPlataforma } from "./funciones";
 import type { SaludCruda } from "./salud";
 import { crearClienteServidor } from "./supabase/server";
+import { iaConfigurada } from "./ia/cliente";
 
 const montos = (m: Record<string, unknown> | null | undefined): Montos =>
   Object.fromEntries(Object.entries(m ?? {}).map(([moneda, v]) => [moneda, aCentavos(v)]));
@@ -25,10 +26,24 @@ export const asistenteBetaActivo = cache(async (): Promise<boolean> => {
   return data === true;
 });
 
-/** Qué asistente ve quien pide: el prototipo (soporte), la beta (dueño con la beta prendida) o ninguno. */
-export async function modoAsistente(): Promise<"prototipo" | "beta" | null> {
-  const [soporte, beta] = await Promise.all([soyAdminPlataforma(), asistenteBetaActivo()]);
-  return soporte ? "prototipo" : beta ? "beta" : null;
+export type MiAsistente = { modo: "no" | "beta" | "ia"; tope?: number; usadas?: number; quedan?: number; cupo_general?: boolean };
+
+/** Modo y cupo del asistente de la empresa de quien pide (lo decide la base: dueño u oficina, nunca chofer). */
+export const miAsistente = cache(async (): Promise<MiAsistente> => {
+  const { data, error } = await (await crearClienteServidor()).rpc("mi_asistente");
+  if (error || !data || typeof data !== "object") return { modo: "no" };
+  return data as MiAsistente;
+});
+
+/**
+ * Qué asistente ve quien pide: con IA (empresa en modo IA y la clave cargada en el servidor), la beta,
+ * el prototipo (soporte, si su empresa no tiene el asistente) o ninguno.
+ */
+export async function modoAsistente(): Promise<"prototipo" | "beta" | "ia" | null> {
+  const [soporte, mio] = await Promise.all([soyAdminPlataforma(), miAsistente()]);
+  if (mio.modo === "ia") return iaConfigurada() ? "ia" : "beta";
+  if (mio.modo === "beta") return soporte ? "prototipo" : "beta";
+  return soporte ? "prototipo" : null;
 }
 
 export type PreguntasBeta = {
@@ -150,4 +165,37 @@ export async function obtenerRegistroAvisos(): Promise<EventoAviso[] | null> {
   const { data, error } = await (await crearClienteServidor()).rpc("registro_avisos");
   if (error) fallo("el registro de avisos", error);
   return (data as EventoAviso[] | null) ?? null;
+}
+
+export type EmpresaIA = {
+  id: string;
+  nombre: string;
+  es_prueba: boolean;
+  funcion_activa: boolean;
+  modo: "beta" | "ia";
+  tope: number;
+  hoy: number;
+  hoy_rechazos_tope: number;
+  abandonadas: number;
+  mes_consultas: number;
+  mes_costo_micro_usd: number;
+  pct_respondidas: number | null;
+};
+export type AsistenteIAPlataforma = {
+  hoy: string;
+  tope_global: number;
+  usadas_hoy_global: number;
+  empresas: EmpresaIA[];
+  por_herramienta: { herramienta: string; n: number; pct_respondidas: number }[];
+  por_resultado: Record<string, number>;
+  cambios: { en: string; empresa: string | null; antes: Record<string, unknown> | null; despues: Record<string, unknown> | null }[];
+  /** ¿Está cargada la clave de la API en el servidor? (sin ella, todas responden como la beta) */
+  clave_cargada: boolean;
+};
+
+/** Asistente con IA en todas las empresas (solo soporte con Face ID; si no, null). */
+export async function obtenerAsistenteIA(): Promise<AsistenteIAPlataforma | null> {
+  const { data, error } = await (await crearClienteServidor()).rpc("asistente_ia_plataforma");
+  if (error || !data) return null;
+  return { ...(data as Omit<AsistenteIAPlataforma, "clave_cargada">), clave_cargada: iaConfigurada() };
 }

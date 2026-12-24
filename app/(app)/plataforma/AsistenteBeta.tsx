@@ -21,7 +21,7 @@ export function AsistenteBeta({ empresa, nombre, p }: { empresa: string; nombre:
             <h3 className="text-lg font-semibold">Asistente beta</h3>
             <p className="text-sm text-tinta-3">
               {p.activo
-                ? `Prendido${p.desde ? ` desde el ${formatearFecha(p.desde)}` : ""}: el dueño ve el 💬 y guardamos lo que pregunta.`
+                ? `Prendido${p.desde ? ` desde el ${formatearFecha(p.desde)}` : ""}: el dueño y la oficina ven el 💬 y guardamos lo que preguntan.`
                 : "Apagado: nadie de la empresa ve el asistente."}
             </p>
           </div>

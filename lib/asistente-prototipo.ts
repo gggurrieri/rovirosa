@@ -25,6 +25,10 @@ export type Respuesta = {
   datos?: { etiqueta: string; valor: string }[];
   /** Link real a una pantalla de la app (la persona revisa y guarda allá; el asistente no guarda). */
   enlace?: { texto: string; href: string };
+  /** Asistente con IA: más de un link al detalle (siempre de una lista armada en el servidor). */
+  enlaces?: { texto: string; href: string }[];
+  /** Asistente con IA: de cuándo son los datos, o por qué respondió como la beta. */
+  pie?: string;
   /** Pregunta de vuelta con opciones, cuando la pregunta es ambigua. */
   opciones?: string[];
   /**

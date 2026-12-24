@@ -11,6 +11,8 @@ export type ResultadoAccion = { error: string | null; reautenticar?: boolean; ok
 
 /** Mensajes 22023 que escribe nuestra base (Postgres usa el mismo código para errores propios en inglés). */
 const MENSAJES_BASE = [
+  "Modo o tope del asistente inválido",
+  "Contá el motivo (5 letras o más)",
   "Funcionalidad inválida",
   "El motivo es muy largo",
   "Contá el motivo",
@@ -121,4 +123,30 @@ export async function probarTelegram(): Promise<ResultadoAccion> {
   return data
     ? { error: null, ok: true, aviso: "Mensaje enviado: fijate en Telegram. En unos minutos se confirma abajo si llegó." }
     : { error: "No salió: falta configurar el bot de Telegram (token y chat en el Vault de Supabase)." };
+}
+
+/** Modo del asistente (beta o con IA) y tope diario de consultas con IA de una empresa. Face ID reciente y auditado. */
+export async function cambiarAsistenteIA(_: ResultadoAccion, datos: FormData): Promise<ResultadoAccion> {
+  await exigirAppAccion();
+  const v = z
+    .object({ empresa: z.string().uuid(), modo: z.enum(["beta", "ia"]), tope: z.string().trim().min(1).transform(Number).pipe(z.number().int().min(0).max(1000)) })
+    .safeParse(Object.fromEntries(datos));
+  if (!v.success) return { error: "El tope va de 0 a 1.000 consultas por día." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("cambiar_asistente_empresa", { p_empresa: v.data.empresa, p_modo: v.data.modo, p_tope: v.data.tope });
+  if (!error) revalidatePath("/", "layout");
+  return traducir(error);
+}
+
+/** Tope diario de consultas con IA de toda la plataforma (0 = IA apagada para todas). Con motivo. */
+export async function cambiarTopeIAGlobal(_: ResultadoAccion, datos: FormData): Promise<ResultadoAccion> {
+  await exigirAppAccion();
+  const v = z
+    .object({ tope: z.string().trim().min(1, "Cargá un número de 0 a 100.000.").transform(Number).pipe(z.number().int().min(0).max(100000)), motivo: z.string().trim().min(5, "Contá el motivo (5 letras o más).").max(300) })
+    .safeParse(Object.fromEntries(datos));
+  if (!v.success) return { error: v.error.issues[0]?.message ?? "El tope va de 0 a 100.000." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("cambiar_tope_ia_global", { p_tope: v.data.tope, p_motivo: v.data.motivo });
+  if (!error) revalidatePath("/", "layout");
+  return traducir(error);
 }
