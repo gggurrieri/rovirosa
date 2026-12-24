@@ -28,8 +28,8 @@ export function FormularioRegistro() {
           <input name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" required defaultValue={estado.email} className={campo} />
         </label>
         <label className="flex flex-col gap-2">
-          <span className="text-base font-medium text-tinta-2">Contraseña (mínimo 8 caracteres)</span>
-          <input name="password" type="password" autoComplete="new-password" minLength={8} required className={campo} />
+          <span className="text-base font-medium text-tinta-2">Contraseña (mínimo 10 caracteres)</span>
+          <input name="password" type="password" autoComplete="new-password" minLength={10} required className={campo} />
         </label>
         {estado.error && (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800">

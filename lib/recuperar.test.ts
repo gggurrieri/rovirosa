@@ -22,8 +22,9 @@ describe("vieneDelLinkDeRecuperacion", () => {
 });
 
 describe("nuevaClave", () => {
-  it("pide 8 caracteres y que coincidan", () => {
-    expect(nuevaClave.safeParse({ password: "corta", repetir: "corta" }).error?.issues[0].message).toContain("8 caracteres");
+  it("pide 10 caracteres y que coincidan", () => {
+    expect(nuevaClave.safeParse({ password: "corta", repetir: "corta" }).error?.issues[0].message).toContain("10 caracteres");
+    expect(nuevaClave.safeParse({ password: "camion202", repetir: "camion202" }).success).toBe(false);
     expect(nuevaClave.safeParse({ password: "camion2026", repetir: "camion2027" }).error?.issues[0].message).toContain("no coinciden");
     expect(nuevaClave.safeParse({ password: "camion2026", repetir: "camion2026" }).success).toBe(true);
   });

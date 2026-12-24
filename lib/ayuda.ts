@@ -51,7 +51,7 @@ export const TEMAS: TemaAyuda[] = [
       "Tocá «Elegir una contraseña nueva», escribí tu email y tocá «Mandarme el link».",
       "Abrí el mail y tocá «Elegir mi contraseña nueva». El link vence en una hora y sirve una sola vez.",
       "Si te llegó más de uno, usá el último.",
-      "Tocá «Continuar» y elegí la nueva (8 caracteres o más). Tenés 15 minutos.",
+      "Tocá «Continuar» y elegí la nueva (10 caracteres o más). Tenés 15 minutos.",
     ],
     nota: "Si usás Face ID o huella, sigue andando: cambiar la contraseña no lo borra.",
     acciones: [
@@ -118,7 +118,7 @@ export const TEMAS: TemaAyuda[] = [
     pasos: [
       "A TrakRoad se entra con invitación: te invita el dueño de tu empresa.",
       "El dueño entra a Más → Usuarios, carga tu nombre, email y rol, y te manda el link por WhatsApp.",
-      "Abrí el link y creá tu usuario con ese mismo email (contraseña de 8 caracteres o más).",
+      "Abrí el link y creá tu usuario con ese mismo email (contraseña de 10 caracteres o más).",
       "Abrí el mail de confirmación, tocá el link y entrá.",
     ],
     nota: "La invitación vence a los 7 días. Si sos chofer, no necesitás usuario.",

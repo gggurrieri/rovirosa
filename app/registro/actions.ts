@@ -10,7 +10,7 @@ export type EstadoRegistro = { error: string | null; email: string; enviado: boo
 
 const datosRegistro = z.object({
   email: z.email({ error: "Revisá el email: no parece válido." }),
-  password: z.string().min(8, { error: "La contraseña tiene que tener al menos 8 caracteres." }).max(72),
+  password: z.string().min(10, { error: "La contraseña tiene que tener al menos 10 caracteres." }).max(72),
 });
 
 /**

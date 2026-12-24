@@ -19,12 +19,12 @@ export function FormularioNuevaClave({ email }: { email: string }) {
         {/* El email oculto ayuda a que el celular guarde la contraseña nueva para la cuenta correcta */}
         <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
         <label className="flex flex-col gap-2">
-          <span className="text-base font-medium text-tinta-2">Contraseña nueva (mínimo 8 caracteres)</span>
-          <input name="password" type={tipo} autoComplete="new-password" minLength={8} required autoFocus className={estiloCampo} />
+          <span className="text-base font-medium text-tinta-2">Contraseña nueva (mínimo 10 caracteres)</span>
+          <input name="password" type={tipo} autoComplete="new-password" minLength={10} required autoFocus className={estiloCampo} />
         </label>
         <label className="flex flex-col gap-2">
           <span className="text-base font-medium text-tinta-2">Repetila</span>
-          <input name="repetir" type={tipo} autoComplete="new-password" minLength={8} required className={estiloCampo} />
+          <input name="repetir" type={tipo} autoComplete="new-password" minLength={10} required className={estiloCampo} />
         </label>
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-tinta-2">
           <input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} className="size-5" />
