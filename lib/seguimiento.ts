@@ -79,16 +79,22 @@ export function patenteVisible(patente: string): string {
   return `…${patente.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(-3)}`;
 }
 
+/** «25 de Mayo», «Villa 9 de Julio»: la única forma en que una localidad puede llevar números (igual que la base). */
+const FECHA_EN_NOMBRE =
+  /^(villa )?([1-9]|[12][0-9]|3[01]) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)$/i;
+
 /**
  * Solo la localidad de un origen o destino escrito a mano (la misma regla que localidad_publica en
  * la base): partes separadas por coma, sin vacías; 1 → esa, 2 → la segunda («calle número,
- * localidad»), 3 o más → la penúltima. Con un número (una calle con altura) o vacía, null.
+ * localidad»), 3 o más → la penúltima. Con un número (una calle con altura) o vacía, null; el único
+ * número que pasa es el de una fecha en el nombre («25 de Mayo», «9 de Julio»).
  */
 export function localidadPublica(texto: string | null | undefined): string | null {
   const partes = (texto ?? "").split(",").map((p) => p.trim()).filter(Boolean);
   const elegida = partes.length === 0 ? null : partes.length === 1 ? partes[0] : partes.length === 2 ? partes[1] : partes[partes.length - 2];
-  return elegida && !/\d/.test(elegida) ? elegida : null;
+  return elegida && (!/\d/.test(elegida) || FECHA_EN_NOMBRE.test(elegida)) ? elegida : null;
 }
+
 
 /** «San Isidro → Córdoba», «A confirmar → Córdoba»; sin ninguno de los dos, null (no hay línea). */
 export function textoRecorrido(origen: string | null, destino: string | null): string | null {
@@ -186,11 +192,19 @@ export function textoActualizado(ahora: Date): string {
 
 export const textoEnCamino = (n: number) => `En camino (${n})`;
 
-/** Botón «Escribirle a {empresa}» con el WhatsApp de la empresa; sin número que sirva, no hay botón. */
+/** Hasta acá el nombre entra en una línea del botón a 375 px; más largo, el botón no lo repite. */
+export const NOMBRE_EN_BOTON = 18;
+
+/**
+ * Botón «Escribirle a {empresa}» con el WhatsApp de la empresa; sin número que sirva, no hay botón.
+ * Con un nombre largo dice «Escribir por WhatsApp» (el nombre ya está arriba de la página).
+ */
 export function botonContacto(empresa: string, whatsapp: string | null): { texto: string; href: string } | null {
   const numero = whatsapp ? normalizarWhatsApp(whatsapp) : null;
   if (!numero || !/^\+?\d{8,19}$/.test(whatsapp ?? "")) return null;
-  return { texto: `Escribirle a ${empresa}`, href: linkWhatsAppA(numero, MENSAJE_CONTACTO) };
+  const nombre = empresa.trim();
+  const texto = nombre && nombre.length <= NOMBRE_EN_BOTON ? `Escribirle a ${nombre}` : "Escribir por WhatsApp";
+  return { texto, href: linkWhatsAppA(numero, MENSAJE_CONTACTO) };
 }
 
 export const textoSinContacto = (empresa: string) => `Si tenés dudas, comunicate con ${empresa}.`;

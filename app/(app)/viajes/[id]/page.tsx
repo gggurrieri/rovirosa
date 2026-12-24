@@ -19,7 +19,10 @@ import { urlBase } from "@/lib/url-base";
 import { progresoEntrega, textoCancelado, totalCobrado } from "@/lib/entregas";
 import { puedeCancelar } from "@/lib/viajes";
 import { AccionesEstado } from "./AccionesEstado";
-import { CancelarViaje } from "./CancelarViaje";
+import { CancelarViaje, type PedidoQueSeCae } from "./CancelarViaje";
+import { pedidosDeLugar } from "@/lib/datos-pedidos";
+import { linkWhatsAppCliente } from "@/lib/envio-constancia";
+import { mensajeSalidaCancelada, pedidosQueSeCancelan, textoLugares, textoSinAviso } from "@/lib/salidas";
 import { Constancias } from "./Constancias";
 import { EntregaAuto } from "./EntregaAuto";
 import { FotosViaje } from "./FotosViaje";
@@ -67,6 +70,19 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
     },
     `${await urlBase()}/viajes/${viaje.id}`,
   );
+  // Al abrir «Cancelar viaje…»: los pedidos de lugar que se caen con el viaje, con su aviso listo
+  const conPedidos = cancelar === "1" && puedeEditar && funciones.has("proximas_salidas") && puedeCancelar(viaje.estado);
+  const leidos = conPedidos ? await pedidosDeLugar("todos", { viaje: viaje.id }) : [];
+  const pedidosQueSeCaen: PedidoQueSeCae[] = pedidosQueSeCancelan(leidos ?? []).map((p) => {
+    const wa = linkWhatsAppCliente(p.whatsapp, mensajeSalidaCancelada(p, hoy));
+    return {
+      id: p.id,
+      cliente: p.cliente,
+      detalle: p.estado === "aprobado" ? `reserva de ${textoLugares(p.lugares)}` : `pidió ${textoLugares(p.lugares)}`,
+      avisar: wa.conDestinatario ? wa.href : null,
+      sinAviso: textoSinAviso(p),
+    };
+  });
   const clientes = [...new Set(viaje.autos.filter((a) => a.estado_cobro !== "cancelado").map((a) => a.cliente_nombre))].join(" y ");
   // Sin patente ni chasis y todavía por entregar (los ya entregados sin datos no cuentan)
   const esPendiente = (a: (typeof viaje.autos)[number]) =>
@@ -155,7 +171,7 @@ export default async function DetalleViaje({ params, searchParams }: PageProps<"
 
       {/* Se abre desde el ⋯ del encabezado: queda justo debajo, a la vista */}
       {cancelar === "1" && puedeCancelar(viaje.estado) && (
-        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} />
+        <CancelarViaje viajeId={viaje.id} estado={viaje.estado} cobrado={totalCobrado(viaje.autos)} clientes={clientes} pedidos={pedidosQueSeCaen} pedidosSinLeer={leidos === null} />
       )}
 
       <AccionesEstado

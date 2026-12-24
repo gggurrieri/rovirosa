@@ -135,6 +135,20 @@ describe("localidadPublica (la misma regla que la base)", () => {
     expect(localidadPublica(",,")).toBeNull();
     expect(localidadPublica(null)).toBeNull();
   });
+  it("ciudades con fecha en el nombre sí; cualquier otro número, no", () => {
+    expect(localidadPublica("25 de Mayo")).toBe("25 de Mayo");
+    expect(localidadPublica("Av. Colón 1234, 9 de Julio")).toBe("9 de Julio");
+    expect(localidadPublica("30 de agosto")).toBe("30 de agosto");
+    expect(localidadPublica("25 de Mayo 1234")).toBeNull();
+    expect(localidadPublica("125 de Mayo")).toBeNull();
+    expect(localidadPublica("25 de Mayonesa")).toBeNull();
+    expect(localidadPublica("Villa 25 de Mayo")).toBe("Villa 25 de Mayo");
+    expect(localidadPublica("25 DE MAYO")).toBe("25 DE MAYO");
+    // Esquinas, calles y lotes con nombre de fecha, y fechas imposibles: no
+    for (const t of ["25 de Mayo y Rivadavia", "Mitre y 9 de Julio", "Esquina 25 de Mayo", "Calle 25 de Mayo", "Av. 9 de Julio", "Lote 9 de Julio", "0 de Mayo", "99 de Julio"]) {
+      expect(localidadPublica(t), t).toBeNull();
+    }
+  });
   it("recorrido: «A confirmar» si falta uno; sin ninguno, no hay línea", () => {
     expect(textoRecorrido("Av. del Libertador 15.000, San Isidro", "Córdoba")).toBe("San Isidro → Córdoba");
     expect(textoRecorrido(null, "Córdoba")).toBe("A confirmar → Córdoba");
@@ -208,6 +222,9 @@ describe("textos de la página", () => {
       href: `https://wa.me/5491164552139?text=${encodeURIComponent(MENSAJE_CONTACTO)}`,
     });
     expect(MENSAJE_CONTACTO).toBe("Hola, te escribo por mis autos.");
+    expect(botonContacto("Transportes Rovirosa e Hijos S.R.L.", "5491164552139")?.texto).toBe("Escribir por WhatsApp");
+    expect(botonContacto("Transportes del Sur", "5491164552139")?.texto).toBe("Escribir por WhatsApp");
+    expect(botonContacto("Transportes Norte", "5491164552139")?.texto).toBe("Escribirle a Transportes Norte");
     expect(botonContacto("Rovirosa", null)).toBeNull();
     expect(botonContacto("Rovirosa", "123")).toBeNull();
     expect(textoSinContacto("Rovirosa")).toBe("Si tenés dudas, comunicate con Rovirosa.");

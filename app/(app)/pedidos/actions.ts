@@ -48,8 +48,21 @@ export async function aprobarPedido(_previo: EstadoResolver, form: FormData): Pr
   if (error) return { estado: "error", error: mensajeDeBase(error) };
   const r = data as { ok: boolean; cambio_fecha?: string };
   if (!r.ok && r.cambio_fecha) return { estado: "cambio_fecha", fecha: r.cambio_fecha };
+  // Aprobó confirmando la fecha nueva (y el mensaje de «Avisarle» la dice): queda como avisado
+  if (form.get("confirmar") === "1") await supabase.rpc("marcar_aviso_salida", { p_pedido: v.data });
   revalidar(null);
   redirect(`/pedidos/${v.data}`);
+}
+
+/** «Avisar por WhatsApp» del cambio de fecha: el viaje deja de pedir el aviso hasta otro cambio. */
+export async function marcarAvisoSalida(pedidoId: string, viajeId: string): Promise<void> {
+  await exigirAppAccion();
+  const v = id.safeParse(pedidoId);
+  const vj = id.safeParse(viajeId);
+  if (!v.success || !vj.success) return;
+  const supabase = await crearClienteServidor();
+  await supabase.rpc("marcar_aviso_salida", { p_pedido: v.data });
+  revalidar({ viaje_id: vj.data });
 }
 
 /** «Aprobar» desde una fila (Inicio, viaje, lista): si sale bien o hay algo que decidir, va al pedido. */

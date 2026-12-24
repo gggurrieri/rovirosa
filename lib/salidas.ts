@@ -48,11 +48,11 @@ export type MotivoPedido = "no_disponible" | "datos" | "ya_pediste" | "pendiente
 
 /**
  * Una ciudad escrita por el cliente: solo letras (con tildes y ñ), espacios, punto, coma, guion y
- * apóstrofo, con un «número de nombre» opcional al principio («25 de Mayo», «9 de Julio»), y sin un
+ * apóstrofo, con un «número de nombre» opcional al principio («25 de Mayo», «Villa 9 de Julio»), y sin un
  * punto pegado a una letra (así no entra «alias pago.rovirosa.mp» ni un link).
- * La misma regla que ciudad_valida() en la base (migración 20270122000000).
+ * La misma regla que ciudad_valida() en la base (migración 20270123000000).
  */
-export const CIUDAD_PERMITIDA = /^([0-9]{1,2} [dD]e )?[A-Za-zÀ-ÖØ-öø-ÿ .,'-]+$/;
+export const CIUDAD_PERMITIDA = /^((villa )?[0-9]{1,2} de )?[A-Za-zÀ-ÖØ-öø-ÿ .,'-]+$/i;
 const PUNTO_PEGADO = /\.[A-Za-zÀ-ÖØ-öø-ÿ]/;
 export const ciudadValida = (texto: string) => CIUDAD_PERMITIDA.test(texto) && !PUNTO_PEGADO.test(texto);
 
@@ -214,6 +214,8 @@ export type PedidoOficina = {
   viaje_estado: string;
   salida: string;
   salida_pedida: string;
+  /** El último día que la oficina le avisó al cliente (sin aviso todavía, el día que pidió). */
+  salida_avisada: string;
   origen: string | null;
   destino: string | null;
   unidad: string | null;
@@ -428,6 +430,70 @@ export function mensajeRechazo(motivo: MotivoRechazo, d: DatosMensaje, hoy: stri
     default:
       return `Hola ${saludo(d.cliente)}, para ${s} no me queda lugar. Fijate las otras salidas en tu link: ${d.link}`;
   }
+}
+
+/** Pedidos que todavía esperan algo del viaje: pendientes y reservas con lugares sin cargar. */
+export const pedidosAbiertos = (pedidos: PedidoOficina[]) =>
+  pedidos.filter((p) => p.estado === "pendiente" || (p.estado === "aprobado" && p.faltan > 0));
+
+/** El viaje se reprogramó y el cliente todavía no se enteró: la salida no es el último día que sabe. */
+export const cambioLaFecha = (p: Pick<PedidoOficina, "salida" | "salida_avisada">) => p.salida !== p.salida_avisada;
+
+/**
+ * Lo que se cae al cancelar el viaje (igual que el trigger cancelar_pedidos_de_viaje): todo pedido
+ * pendiente, aunque ya figure «vencido», y toda reserva sin autos cargados. Para el mensaje, un
+ * vencido cuenta como pedido y una reserva que salió sin cargar, como reserva.
+ */
+export function pedidosQueSeCancelan(pedidos: PedidoOficina[]): PedidoOficina[] {
+  return pedidos
+    .filter((p) => p.estado === "pendiente" || p.estado === "vencido" || ((p.estado === "aprobado" || p.estado === "salio_sin_cargar") && !p.cargado_en && p.faltan > 0))
+    .map((p) => ({ ...p, estado: p.estado === "vencido" ? "pendiente" : p.estado === "salio_sin_cargar" ? "aprobado" : p.estado }));
+}
+
+/** Por qué no hay botón para avisarle: el cliente desactivado no tiene link; sin WhatsApp, lo ve en el link. */
+export const textoSinAviso = (p: Pick<PedidoOficina, "cliente_activo">) =>
+  p.cliente_activo ? "Sin WhatsApp cargado: lo ve en su link." : "Cliente desactivado: no tiene link ni recibe avisos.";
+
+type DatosAviso = {
+  cliente: string;
+  estado: EstadoPedido;
+  lugares: number;
+  salida: string;
+  salida_pedida: string;
+  salida_avisada?: string;
+  destino: string | null;
+  entrega?: string | null;
+};
+
+/** Palabras que delatan un lugar privado o una dirección (la misma lista que localidad_salida en la base). */
+const LUGAR_PRIVADO =
+  /(^|[^a-z0-9_])(casa|club|country|barrio|lote|galpon|haras|autodromo|estancia|campo|chacra|quinta|deposito|taller|concesionaria|calle|avenida|av|ruta|km|piso|depto|local|predio|parque industrial|nave|establecimiento)(?![a-z0-9_])/;
+
+/** La ciudad que se puede nombrar fuera de la oficina (como localidad_salida): sin lugares privados ni textos largos. */
+export function localidadSalida(texto: string | null | undefined): string | null {
+  const l = localidadPublica(texto);
+  if (!l || l.length > 45 || l.split(/\s+/).length > 6) return null;
+  const plano = l.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return LUGAR_PRIVADO.test(plano) ? null : l;
+}
+
+/** Hacia dónde va el aviso: la ciudad de entrega que pidió el cliente o la del viaje si se puede nombrar. */
+const ciudadAviso = (d: DatosAviso) => d.entrega?.trim() || localidadSalida(d.destino);
+
+/** Aviso al cliente de que su salida cambió de día (reserva o pedido todavía sin responder). */
+export function mensajeCambioFecha(d: DatosAviso, hoy: string): string {
+  const ciudad = ciudadAviso(d);
+  const cambio = `la salida${ciudad ? ` hacia ${ciudad}` : ""} pasó del ${diaLargo(d.salida_avisada ?? d.salida_pedida, hoy)} al ${diaLargo(d.salida, hoy)}`;
+  return d.estado === "aprobado"
+    ? `Hola ${saludo(d.cliente)}, te aviso que ${cambio}. Tu reserva de ${textoLugares(d.lugares)} sigue en pie. Si la nueva fecha no te sirve, avisame.`
+    : `Hola ${saludo(d.cliente)}, sobre tu pedido de lugar: ${cambio}. ¿Te sirve la nueva fecha?`;
+}
+
+/** Aviso al cliente de que la salida se canceló (su pedido o reserva se cae con el viaje). */
+export function mensajeSalidaCancelada(d: Omit<DatosAviso, "salida_pedida">, hoy: string): string {
+  const ciudad = ciudadAviso({ ...d, salida_pedida: d.salida });
+  const que = d.estado === "aprobado" ? `tu reserva de ${textoLugares(d.lugares)}` : "tu pedido de lugar";
+  return `Hola ${saludo(d.cliente)}, te aviso que se canceló la salida del ${diaLargo(d.salida, hoy)}${ciudad ? ` hacia ${ciudad}` : ""}, así que ${que} queda sin efecto. Si querés, vemos otra fecha.`;
 }
 
 export const SIN_WHATSAPP_CLIENTE = "No tiene WhatsApp cargado: la respuesta la va a ver en su link.";

@@ -492,6 +492,38 @@ do $$ declare d jsonb; begin
   raise notice 'OK 10b: aprobar sin confirmar el cambio de fecha devuelve cambio_fecha y no aprueba';
   raise notice 'OK 10c: con la confirmación, se aprueba';
 end $$;
+-- Aviso del cambio de fecha: sin avisar, salida_avisada es el día que pidió; marcar_aviso_salida lo
+-- lleva a la salida actual (sin tocar salida_pedida) y queda en la auditoría.
+do $$ declare v_id uuid := pg_temp.pedido(pg_temp.v('c13'), 'a12'); d jsonb; begin
+  d := (select e from jsonb_array_elements(public.pedidos_lugar_oficina('todos', pg_temp.v('a12'))) e where e ->> 'id' = v_id::text);
+  if d ->> 'salida_avisada' <> '2026-12-02' or d ->> 'salida' <> '2026-12-03' then raise exception 'FALLA 10e: antes %', d; end if;
+  perform public.marcar_aviso_salida(v_id);
+  d := (select e from jsonb_array_elements(public.pedidos_lugar_oficina('todos', pg_temp.v('a12'))) e where e ->> 'id' = v_id::text);
+  if d ->> 'salida_avisada' <> '2026-12-03' or d ->> 'salida_pedida' <> '2026-12-02' then raise exception 'FALLA 10e: después %', d; end if;
+  if not exists (select 1 from public.auditoria where tabla = 'pedidos_lugar' and registro_id = v_id and despues ->> 'salida_avisada' = '2026-12-03') then
+    raise exception 'FALLA 10e: auditoría';
+  end if;
+  raise notice 'OK 10e: marcar_aviso_salida deja la fecha avisada en la salida actual (salida_pedida intacta, auditado)';
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000002';
+do $$ begin
+  perform pg_temp.espera_codigo(format('select public.marcar_aviso_salida(%L)', pg_temp.pedido(pg_temp.v('c13'), 'a12')), '42501', '10f chofer');
+end $$;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000003';
+do $$ begin
+  perform pg_temp.espera_codigo(format('select public.marcar_aviso_salida(%L)', pg_temp.pedido(pg_temp.v('c13'), 'a12')), 'P0002', '10f otra empresa');
+  raise notice 'OK 10f: el chofer no puede marcar avisos y otra empresa no encuentra el pedido';
+end $$;
+reset role;
+select pg_temp.pedido(pg_temp.v('c13'), 'a12') as pedido_c13 \gset
+set role anon;
+select pg_temp.espera_codigo(format('select public.marcar_aviso_salida(%L)', :'pedido_c13'), '42501', '10g anon');
+do $$ begin raise notice 'OK 10g: sin login no se puede marcar un aviso'; end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-4000-8000-000000000001';
+select pg_temp.espera_codigo(format('update public.pedidos_lugar set salida_avisada = %L where id = %L', '2026-12-09', :'pedido_c13'), '42501', '10h update directo');
+do $$ begin raise notice 'OK 10h: ni el dueño puede escribir salida_avisada sin la función'; end $$;
 reset role;
 select pg_temp.atrasar();
 set role anon;
@@ -912,6 +944,24 @@ do $$ begin
   raise notice 'OK 17a: localidad_salida descarta autódromos, haras, casas, clubes, galpones, rutas, predios y textos largos; deja pasar ciudades (y el seguimiento queda igual)';
 end $$;
 
+-- Ciudades con fecha en el nombre: se publican; cualquier otro número sigue afuera
+do $$ begin
+  if (select string_agg(coalesce(public.localidad_salida(x), '∅'), '|') from unnest(array['25 de Mayo', '9 de Julio', '30 de agosto', 'Villa 25 de Mayo', 'Av. Colón 1234, 9 de Julio']) x)
+     <> '25 de Mayo|9 de Julio|30 de agosto|Villa 25 de Mayo|9 de Julio' then
+    raise exception 'FALLA 17a2: ciudades con fecha';
+  end if;
+  if exists (select 1 from unnest(array['25 de Mayo 1234', 'Calle 25 de Mayo', 'Ruta 9 de Julio', '9 de Julio km 4', '125 de Mayo', '25 de Mayonesa', 'Lote 9 de Julio',
+                                          '25 de Mayo y Rivadavia', 'Mitre y 9 de Julio', 'Esquina 25 de Mayo', '0 de Mayo', '99 de Julio']) x
+             where public.localidad_salida(x) is not null) then
+    raise exception 'FALLA 17a2: publicó una dirección con fecha';
+  end if;
+  if public.localidad_publica('25 de Mayo') is distinct from '25 de Mayo' or public.localidad_publica('25 de Mayo 1234') is not null
+     or exists (select 1 from unnest(array['Calle 25 de Mayo', 'Av. 9 de Julio', 'Mitre y 9 de Julio', 'Barrio 25 de Mayo', '0 de Mayo']) x where public.localidad_publica(x) is not null) then
+    raise exception 'FALLA 17a2: seguimiento';
+  end if;
+  raise notice 'OK 17a2: «25 de Mayo» y «9 de Julio» se publican (salidas y seguimiento); «25 de Mayo 1234», calles, esquinas, rutas y fechas imposibles, no';
+end $$;
+
 -- b4 a un autódromo y b5 con origen privado: b4 no se publica (motivo destino), b5 se ve «Hacia Rosario»
 insert into public.viajes (id, empresa_id, fecha_salida, origen, destino, estado, unidad_id) values
   (pg_temp.v('b4'), '00000000-0000-4000-8000-000000000001', '2026-12-02', 'Pilar', 'Autódromo Oscar Gálvez', 'programado', pg_temp.v('f9')),
@@ -964,6 +1014,9 @@ do $$ begin
   if public.ciudad_valida('123 de Mayo') or public.ciudad_valida('25 de Mayo 1234') or public.ciudad_valida('Pilar 25')
      or public.ciudad_valida('25 de alias pago.rovirosa.mp') or public.ciudad_valida('Pilar. Mandá la seña al alias pago.rovirosa.mp') then
     raise exception 'FALLA 17e: dejó pasar dígitos o un alias';
+  end if;
+  if not (public.ciudad_valida('Villa 25 de Mayo') and public.ciudad_valida('25 DE MAYO')) then
+    raise exception 'FALLA 17e: Villa 25 de Mayo / 25 DE MAYO';
   end if;
   raise notice 'OK 17e: «25 de Mayo», «9 de Julio» y «3 de Febrero» pasan; otros dígitos y el alias siguen afuera';
 end $$;
