@@ -66,11 +66,15 @@ async function pedirLink(page, email) {
   await cel.waitForSelector("form [role=alert]");
   c.ok((await c.texto(cel)).includes("no coinciden"), "Si no coinciden, lo dice");
 
+  // Una de 8 (como la anterior de la demo): el formulario pide 10 y, aunque se saltee el
+  // navegador, el servidor también la rechaza.
+  c.ok((await cel.getAttribute("input[name=password]", "minlength")) === "10" && (await c.texto(cel)).includes("mínimo 10 caracteres"), "El formulario pide 10 caracteres como mínimo");
+  await cel.evaluate(() => document.querySelectorAll("input[minlength]").forEach((i) => i.removeAttribute("minlength")));
   await cel.fill("input[name=password]", "demo1234");
   await cel.fill("input[name=repetir]", "demo1234");
   await cel.click("button[type=submit]");
-  await cel.waitForSelector("form [role=alert]:has-text('contraseña actual')");
-  c.ok(true, "La misma contraseña de antes no se acepta");
+  await cel.waitForSelector("form [role=alert]:has-text('al menos 10 caracteres')");
+  c.ok(true, "Una contraseña de 8 caracteres no se acepta (también en el servidor)");
 
   await cel.fill("input[name=password]", "camion2026");
   await cel.fill("input[name=repetir]", "camion2026");

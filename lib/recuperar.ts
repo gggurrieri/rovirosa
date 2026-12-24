@@ -38,7 +38,7 @@ export const emailRecuperar = z.email({ error: "Revisá el email: no parece vál
 
 export const nuevaClave = z
   .object({
-    password: z.string().min(8, { error: "La contraseña tiene que tener al menos 8 caracteres." }).refine((p) => new TextEncoder().encode(p).length <= 72, { error: "Es muy larga: probá con una más corta." }),
+    password: z.string().min(10, { error: "La contraseña tiene que tener al menos 10 caracteres." }).refine((p) => new TextEncoder().encode(p).length <= 72, { error: "Es muy larga: probá con una más corta." }),
     repetir: z.string(),
   })
   .refine((d) => d.password === d.repetir, { error: "Las dos contraseñas no coinciden. Escribilas de nuevo.", path: ["repetir"] });
