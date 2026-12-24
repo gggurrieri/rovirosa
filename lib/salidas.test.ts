@@ -33,6 +33,14 @@ import {
   textoSalidaOficina,
   textoSiApruebas,
   fechaPedido,
+  cambioLaFecha,
+  mensajeCambioFecha,
+  mensajeSalidaCancelada,
+  type PedidoOficina,
+  pedidosAbiertos,
+  localidadSalida,
+  pedidosQueSeCancelan,
+  textoSinAviso,
 } from "./salidas";
 
 const HOY = "2027-01-10";
@@ -211,7 +219,7 @@ describe("lo que ve el cliente (oficina)", () => {
 
 describe("ciudad escrita por el cliente (igual que ciudad_valida en la base)", () => {
   it("acepta nombres de ciudad", () => {
-    for (const c of ["Pilar", "San Fernando del Valle de Catamarca", "Gral. Rodríguez", "Ñorquincó", "O'Higgins", "Villa Gesell, Bs. As.", "25 de Mayo", "9 de Julio", "3 de Febrero"]) {
+    for (const c of ["Pilar", "San Fernando del Valle de Catamarca", "Gral. Rodríguez", "Ñorquincó", "O'Higgins", "Villa Gesell, Bs. As.", "25 de Mayo", "9 de Julio", "3 de Febrero", "Villa 25 de Mayo", "25 DE MAYO"]) {
       expect(ciudadValida(c), c).toBe(true);
     }
   });
@@ -258,5 +266,66 @@ describe("WhatsApp a quien pidió", () => {
   it("ningún texto lleva plata", () => {
     const todos = [mensajeAprobado(d, HOY), mensajeRechazo("sin_lugar", d, HOY), mensajeRechazo("ciudad", d, HOY)].join(" ");
     expect(todos).not.toMatch(/\$|precio|USD/);
+  });
+});
+
+describe("avisos al cliente cuando el viaje cambia (reprogramar o cancelar)", () => {
+  const of = (x: Partial<PedidoOficina>) => ({ estado: "pendiente", faltan: 0, salida: "2027-01-16", salida_pedida: "2027-01-14", salida_avisada: "2027-01-14", cliente_activo: true, ...x }) as PedidoOficina;
+  it("abiertos: pendientes y reservas con lugares sin cargar", () => {
+    const lista = [of({ estado: "pendiente" }), of({ estado: "aprobado", faltan: 2 }), of({ estado: "aprobado", faltan: 0 }), of({ estado: "rechazado" }), of({ estado: "cancelado" })];
+    expect(pedidosAbiertos(lista)).toHaveLength(2);
+  });
+  it("cambió la fecha si la salida no es el último día que se le avisó", () => {
+    expect(cambioLaFecha(of({}))).toBe(true);
+    expect(cambioLaFecha(of({ salida: "2027-01-14" }))).toBe(false);
+    // Ya avisado del 16: no pide aviso de nuevo
+    expect(cambioLaFecha(of({ salida_avisada: "2027-01-16" }))).toBe(false);
+    // Avisado del 16 y vuelve al 14 (el día que pidió): hay que avisar otra vez
+    expect(cambioLaFecha(of({ salida: "2027-01-14", salida_avisada: "2027-01-16" }))).toBe(true);
+  });
+  it("reprogramado dos veces: el aviso parte del último día que se le dijo", () => {
+    expect(mensajeCambioFecha({ ...d, estado: "aprobado", salida: "2027-01-18", salida_avisada: "2027-01-16" }, HOY)).toContain("pasó del sábado 16/01 al lunes 18/01");
+  });
+  it("al cancelar se caen pendientes (aunque figuren vencidos) y reservas sin cargar", () => {
+    const lista = [
+      of({ id: "a", estado: "pendiente" }),
+      of({ id: "b", estado: "vencido" }),
+      of({ id: "c", estado: "aprobado", faltan: 2 }),
+      of({ id: "d", estado: "salio_sin_cargar", faltan: 1 }),
+      of({ id: "e", estado: "cargado", faltan: 0, cargado_en: "2027-01-10T10:00:00Z" }),
+      of({ id: "f", estado: "rechazado" }),
+    ];
+    expect(pedidosQueSeCancelan(lista).map((p) => `${p.id}:${p.estado}`)).toEqual(["a:pendiente", "b:pendiente", "c:aprobado", "d:aprobado"]);
+  });
+  it("sin botón para avisar: dice por qué", () => {
+    expect(textoSinAviso({ cliente_activo: true })).toBe("Sin WhatsApp cargado: lo ve en su link.");
+    expect(textoSinAviso({ cliente_activo: false })).toBe("Cliente desactivado: no tiene link ni recibe avisos.");
+  });
+  const d = { cliente: "Concesionaria Norte (ficticia)", lugares: 2, salida: "2027-01-16", salida_pedida: "2027-01-14", destino: "Av. Colón 1234, Córdoba" };
+  it("reserva: sigue en pie con la fecha nueva", () => {
+    expect(mensajeCambioFecha({ ...d, estado: "aprobado" }, HOY)).toBe(
+      "Hola Concesionaria Norte, te aviso que la salida hacia Córdoba pasó del jueves 14/01 al sábado 16/01. Tu reserva de 2 lugares sigue en pie. Si la nueva fecha no te sirve, avisame.",
+    );
+  });
+  it("pedido sin responder: le pregunta si le sirve", () => {
+    expect(mensajeCambioFecha({ ...d, estado: "pendiente", destino: null }, HOY)).toBe(
+      "Hola Concesionaria Norte, sobre tu pedido de lugar: la salida pasó del jueves 14/01 al sábado 16/01. ¿Te sirve la nueva fecha?",
+    );
+  });
+  it("salida cancelada: la reserva o el pedido quedan sin efecto", () => {
+    expect(mensajeSalidaCancelada({ ...d, estado: "aprobado", lugares: 1 }, HOY)).toBe(
+      "Hola Concesionaria Norte, te aviso que se canceló la salida del sábado 16/01 hacia Córdoba, así que tu reserva de 1 lugar queda sin efecto. Si querés, vemos otra fecha.",
+    );
+    expect(mensajeSalidaCancelada({ ...d, estado: "pendiente", destino: "Autódromo" }, HOY)).toContain("así que tu pedido de lugar queda sin efecto");
+  });
+  it("nunca nombra un lugar privado ni una dirección: usa la ciudad de entrega o no dice el destino", () => {
+    for (const destino of ["Haras El Paraíso", "Autódromo Oscar Gálvez", "Av. Colón 1234", "Country Los Robles"]) {
+      const m = mensajeCambioFecha({ ...d, estado: "aprobado", destino }, HOY);
+      expect(m).toContain("te aviso que la salida pasó del");
+    }
+    expect(mensajeSalidaCancelada({ ...d, estado: "aprobado", destino: "Haras El Paraíso", entrega: "Pilar" }, HOY)).toContain("hacia Pilar,");
+    expect(localidadSalida("Av. Colón 1234, Córdoba")).toBe("Córdoba");
+    expect(localidadSalida("25 de Mayo")).toBe("25 de Mayo");
+    expect(localidadSalida("Lote 9 de Julio")).toBeNull();
   });
 });
