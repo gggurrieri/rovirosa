@@ -75,7 +75,7 @@ export function InicioNuevo({
   pedidosLugar?: PedidoOficina[];
   /** Reservas aprobadas con autos por cargar (administración). */
   reservasCargar?: PedidoOficina[];
-  asistente: "prototipo" | "beta" | null;
+  asistente: "prototipo" | "beta" | "ia" | null;
   rol: "dueno" | "administrativo" | "chofer" | null | undefined;
   /** Entrega con firma prendida: «Entregar» va a firmar; si no, al viaje. */
   conFirma: boolean;

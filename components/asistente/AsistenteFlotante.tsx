@@ -44,7 +44,7 @@ const FOCO = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]
 
 /**
  * Ícono (globo con chispa) abajo a la derecha en las pantallas de la app. Lo decide el layout en el servidor:
- * prototipo para soporte; beta para el dueño de una empresa con la beta prendida. Abre el asistente: en el celular un panel desde abajo que tapa la
+ * prototipo para soporte; beta o ia para el dueño y la oficina de una empresa con el asistente prendido. Abre el asistente: en el celular un panel desde abajo que tapa la
  * pantalla; en la computadora una ventana flotante abajo a la derecha (400 × 620 px, se puede agrandar)
  * que deja ver y usar la pantalla de atrás.
  * La conversación queda en memoria mientras se navega (el panel no se desmonta); se borra al
@@ -215,7 +215,9 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
             <h2 ref={titulo} id="titulo-asistente" tabIndex={-1} className="truncate text-base font-bold outline-none">
               Preguntale a TrakRoad
             </h2>
-            {modo === "beta" ? (
+            {modo === "ia" ? (
+              <p className="truncate text-sm text-tinta-2">Con tus datos · solo consultas</p>
+            ) : modo === "beta" ? (
               <p className="truncate text-sm text-tinta-2">Beta · estoy aprendiendo</p>
             ) : (
               <p className="truncate text-sm text-advertencia-fuerte">Prototipo · datos de ejemplo</p>

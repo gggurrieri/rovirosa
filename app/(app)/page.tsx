@@ -84,7 +84,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       sinMandar={sinMandar}
       pedidosLugar={pedidosLugar}
       reservasCargar={reservasCargar}
-      // Igual que el ícono flotante del layout: prototipo (soporte) o beta (dueño con la beta prendida).
+      // Igual que el ícono flotante del layout: prototipo (soporte), beta o ia.
       asistente={puedeVerOperacion(perfil) ? modo : null}
       rol={perfil?.rol}
       conFirma={funciones.has("constancia")}

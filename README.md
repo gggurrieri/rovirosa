@@ -341,6 +341,20 @@ El cliente pide lugar desde su link de seguimiento y Rodrigo lo aprueba con un t
 - **Configuración → Empresa** (con la función prendida): tarjeta **Salidas que ven tus clientes** con las que se publican ahora (día, lo que ve el cliente y link al viaje) y las que quedaron afuera por un destino que no parece una ciudad (con lo cargado y link a Editar). Cancelar el viaje deja sus pedidos pendientes y reservas sin cargar cancelados («Se canceló el viaje»).
 - **Deudas aceptadas:** sin contador de intentos del token (los límites son por pedido guardado); la reserva es por viaje, no por tramo; Editar viaje no marca solo el pedido como cargado (lo hace el consumo por cliente); el cliente no cancela ni edita su pedido (va por WhatsApp); `/pedidos` muestra hasta 200 sin paginar. El control de capacidad al cambiar la unidad es un trigger diferido: corre al confirmar la transacción; el de los autos corre también al pasar un auto de viaje o de cliente. Como `version_viaje()` usa toda la fila, sumar la columna `publicar_salida` cambió la versión de todos los viajes una vez (un formulario de edición abierto durante la migración pide recargar), y cada toque del interruptor también la cambia.
 
+## Asistente con IA (etapa 1: solo consultas)
+
+El 💬 responde con los datos de la empresa usando Claude Haiku (API de Anthropic) con herramientas de solo lectura (`lib/ia/`): quién debe, vencidos, cobros, próximos viajes, lugares libres, buscar un auto, resultados, ganancia y gastos. Cada herramienta reusa la consulta de la pantalla con la sesión de quien pregunta (RLS); la IA nunca calcula: copia montos ya formateados y un verificador descarta cualquier número que no esté en los datos. Cada respuesta trae el link al detalle. El chofer no lo tiene; la oficina sin permiso de ganancia no ve esa herramienta.
+
+Para prenderlo (una vez):
+
+1. En la [consola de Anthropic](https://console.anthropic.com): crear una clave y **poner un límite de gasto mensual** (es lo que de verdad frena la plata).
+2. En Netlify → Site configuration → Environment variables: `ANTHROPIC_API_KEY`, marcada como secreta, con alcance **Functions** y solo para el contexto **Production** (las vistas previas de cada PR corren código sin revisar: sin la clave quedan en beta). Nunca `NEXT_PUBLIC_`. Volver a publicar.
+3. En `/plataforma` → Asistente: prender «Asistente beta» para la empresa y después «Responder con IA». Tope por empresa (50 por día por defecto) y tope general (200), con Face ID reciente; queda en la auditoría.
+
+Si la API falla, no hay crédito, se llega al tope o el modelo no responde, contesta como la beta. Costo estimado: US$ 0,002 por consulta. `consultas_ia` guarda herramientas, resultado, tokens, costo y tiempo (sin el texto); el texto queda en `preguntas_asistente` y vence a los 90 días. En las pruebas, `ANTHROPIC_SIMULADO=1` reemplaza la API; en Netlify se ignora siempre.
+
+Antes de prenderlo para una empresa real: aceptar los términos de datos (DPA) de Anthropic y nombrar a Anthropic como subencargado en la política de privacidad y en el contrato con la transportista (a la API van nombres de clientes y choferes con montos; nunca DNI, teléfonos ni mails). Deuda aceptada: el costo y el resultado de cada consulta los informa el servidor con la sesión del usuario, así que sirven para medir, no para facturar. Que la suma de los topes por empresa no pase el tope general (en `/plataforma` aparece un aviso).
+
 ## Notificaciones en el celular
 
 Más → **Notificaciones** (dueño y administrativo; se apaga por empresa desde el backoffice). Web Push, gratis, sin servicios pagos:

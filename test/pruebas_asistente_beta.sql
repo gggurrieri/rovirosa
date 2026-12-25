@@ -68,7 +68,7 @@ do $$ begin
   raise notice 'OK 2: solo soporte con Face ID prende la beta, y queda en la auditoría';
 end $$;
 
--- 3. Solo el dueño la ve y guarda; el administrativo y otra empresa no
+-- 3. El dueño y el administrativo la ven y guardan; otra empresa no (desde 20270124: también la oficina)
 set role authenticated;
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
 do $$ begin
@@ -80,8 +80,7 @@ do $$ begin
 end $$;
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000002"}';
 do $$ begin
-  if public.asistente_beta_activo() then raise exception 'FALLA 3: el administrativo la ve'; end if;
-  if public.guardar_pregunta_asistente('hola', 'noSe', 'escrito', '/') then raise exception 'FALLA 3: el administrativo guardó'; end if;
+  if not public.asistente_beta_activo() then raise exception 'FALLA 3: el administrativo no la ve'; end if;
 end $$;
 set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000003"}';
 do $$ begin
@@ -95,7 +94,7 @@ do $$ begin
                  and empresa_id = '00000000-0000-4000-8000-000000000001' and quien = 'aaaaaaaa-0000-4000-8000-000000000001') then
     raise exception 'FALLA 3: no quedó con la empresa y la persona de la sesión (o sin recortar)';
   end if;
-  raise notice 'OK 3: solo el dueño de la empresa con beta guarda, con su empresa';
+  raise notice 'OK 3: dueño y administrativo de la empresa con beta la ven, y se guarda con su empresa';
 end $$;
 
 -- 4. Valida lo que llega

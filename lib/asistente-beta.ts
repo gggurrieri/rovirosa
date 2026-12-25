@@ -13,6 +13,11 @@ export const SALUDO_BETA = "¡Hola! Estoy aprendiendo qué necesitás. Preguntam
 export const AVISO_BETA =
   "Guardamos lo que escribís: lo lee solo el equipo de TrakRoad, para mejorarla, y se borra a los 90 días. Si querés que lo borremos antes, avisanos. Si dictás, la voz la procesa tu celular.";
 
+/** Con IA: la pregunta y los datos que hacen falta viajan a Anthropic para responder (Ley 25.326: se avisa). */
+export const SALUDO_IA = "¡Hola! Preguntame por tus cobros, viajes, gastos o resultados. Te respondo con tus datos.";
+export const AVISO_IA =
+  "Para responderte, tu pregunta y los datos que hacen falta se procesan con Claude, de Anthropic (Estados Unidos). Además guardamos lo que escribís: lo lee solo el equipo de TrakRoad, para mejorarlo, y se borra a los 90 días. Si dictás, la voz la procesa tu celular.";
+
 type Atajo = { texto: string; href: string };
 
 /** Cada tipo de pregunta que ya reconocemos, a la pantalla real donde se ve. */
