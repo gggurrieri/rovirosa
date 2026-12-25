@@ -12,6 +12,7 @@ export type ResultadoAccion = { error: string | null; reautenticar?: boolean; ok
 /** Mensajes 22023 que escribe nuestra base (Postgres usa el mismo código para errores propios en inglés). */
 const MENSAJES_BASE = [
   "Modo o tope del asistente inválido",
+  "Primero prendé el «Asistente beta»",
   "Contá el motivo (5 letras o más)",
   "Funcionalidad inválida",
   "El motivo es muy largo",

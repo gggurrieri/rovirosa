@@ -146,8 +146,8 @@ export default async function Plataforma({ searchParams }: PageProps<"/plataform
           {elegida && (
             <>
               <SelectorEmpresa empresas={empresas} elegida={elegida.id} vista="asistente" />
-              {asistenteIA && <AsistenteIA a={asistenteIA} elegida={{ id: elegida.id, nombre: elegida.nombre }} />}
-              {preguntas && <AsistenteBeta empresa={elegida.id} nombre={elegida.nombre} p={preguntas} />}
+              {asistenteIA && <AsistenteIA key={elegida.id} a={asistenteIA} elegida={{ id: elegida.id, nombre: elegida.nombre }} />}
+              {preguntas && <AsistenteBeta key={elegida.id} empresa={elegida.id} nombre={elegida.nombre} p={preguntas} />}
             </>
           )}
         </>
@@ -347,17 +347,17 @@ function Detalle({ e, hoy, semanas }: { e: EmpresaResumida; hoy: string; semanas
 
 function Dato({ titulo, nota, destacado, children }: { titulo: string; nota?: string; destacado?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`flex min-w-0 flex-col gap-1 rounded-tarjeta p-4 shadow-tarjeta ${destacado ? "bg-primario text-white" : "bg-superficie"}`}>
-      <p className={`text-sm font-medium ${destacado ? "text-white/90" : "text-tinta-2"}`}>{titulo}</p>
+    <div className={`flex min-w-0 flex-col gap-1 rounded-tarjeta p-4 shadow-tarjeta ${destacado ? "bg-primario text-sobre-color" : "bg-superficie"}`}>
+      <p className={`text-sm font-medium ${destacado ? "text-sobre-color/90" : "text-tinta-2"}`}>{titulo}</p>
       <div className="text-xl font-bold break-words tabular-nums">{children}</div>
-      {nota && <p className={`text-sm ${destacado ? "text-white/90" : "text-tinta-3"}`}>{nota}</p>}
+      {nota && <p className={`text-sm ${destacado ? "text-sobre-color/90" : "text-tinta-3"}`}>{nota}</p>}
     </div>
   );
 }
 
 /** Una celdita por semana: más oscura cuantos más días entró (0 a 7). */
 function Semanas({ valores, nombres }: { valores: number[]; nombres: string[] }) {
-  const tono = (n: number) => (n === 0 ? "bg-slate-200" : n <= 2 ? "bg-primario/40" : n <= 4 ? "bg-primario/70" : "bg-primario");
+  const tono = (n: number) => (n === 0 ? "bg-apagado" : n <= 2 ? "bg-primario/40" : n <= 4 ? "bg-primario/70" : "bg-primario");
   return (
     <div className="flex flex-col gap-1">
       <ol className="flex gap-1" aria-label="Días de uso por semana">

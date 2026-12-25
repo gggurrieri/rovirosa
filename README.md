@@ -348,7 +348,7 @@ El 💬 responde con los datos de la empresa usando Claude Haiku (API de Anthrop
 Para prenderlo (una vez):
 
 1. En la [consola de Anthropic](https://console.anthropic.com): crear una clave y **poner un límite de gasto mensual** (es lo que de verdad frena la plata).
-2. En Netlify → Site configuration → Environment variables: `ANTHROPIC_API_KEY`, marcada como secreta, con alcance **Functions** y solo para el contexto **Production** (las vistas previas de cada PR corren código sin revisar: sin la clave quedan en beta). Nunca `NEXT_PUBLIC_`. Volver a publicar.
+2. En Netlify → Site configuration → Environment variables: `ANTHROPIC_API_KEY`, con **Contains secret values** marcado y **Different value for each deploy context**, con la clave solo en **Production** (las vistas previas de cada PR corren código sin revisar: sin la clave quedan en beta). En el plan gratis «Specific scopes» está bloqueado: no hace falta, porque marcarla como secreta ya la limita a Builds, Functions y Runtime (sin Post processing). Nunca `NEXT_PUBLIC_`. Volver a publicar (Deploys → Trigger deploy).
 3. En `/plataforma` → Asistente: prender «Asistente beta» para la empresa y después «Responder con IA». Tope por empresa (50 por día por defecto) y tope general (200), con Face ID reciente; queda en la auditoría.
 
 Si la API falla, no hay crédito, se llega al tope o el modelo no responde, contesta como la beta. Costo estimado: US$ 0,002 por consulta. `consultas_ia` guarda herramientas, resultado, tokens, costo y tiempo (sin el texto); el texto queda en `preguntas_asistente` y vence a los 90 días. En las pruebas, `ANTHROPIC_SIMULADO=1` reemplaza la API; en Netlify se ignora siempre.
@@ -373,7 +373,7 @@ Configuración (una vez, sin pegar las claves en ningún chat):
 3. En Supabase, el mismo secreto en el Vault: `select vault.create_secret('<secreto>', 'notificaciones_secreto');`
 4. Volver a publicar. Sin estas variables la app funciona igual y no manda nada.
 
-Cuidados: en Netlify, `VAPID_PRIVATE_KEY` y `NOTIFICACIONES_SECRETO` van solo en el contexto **Production** (y el secreto, solo para **Functions**): así no llegan a los deploy previews de los pull requests. El secreto da acceso a los avisos de todas las empresas: para rotarlo, cambiarlo a la vez en el Vault (`select vault.update_secret(id, '<nuevo>') from vault.secrets where name = 'notificaciones_secreto';`) y en Netlify.
+Cuidados: en Netlify, `VAPID_PRIVATE_KEY` y `NOTIFICACIONES_SECRETO` van solo en el contexto **Production** (marcadas como secretas: en el plan gratis no se puede elegir solo Functions, pero secreta ya las limita a Builds, Functions y Runtime): así no llegan a los deploy previews de los pull requests. El secreto da acceso a los avisos de todas las empresas: para rotarlo, cambiarlo a la vez en el Vault (`select vault.update_secret(id, '<nuevo>') from vault.secrets where name = 'notificaciones_secreto';`) y en Netlify.
 
 Avisos de lo que pasa (migración `20270106000000_mas_notificaciones.sql`):
 

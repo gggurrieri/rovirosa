@@ -29,7 +29,6 @@ const ultimaConsulta = () => c.sql(`select resultado || '|' || array_to_string(h
   c.sql(`insert into public.admins_plataforma (user_id) values ('${GABI}')`);
   c.sql(`insert into auth.users values ('${ADMIN}', 'oficina@demo.com')`);
   c.sql(`insert into public.perfiles values ('${ADMIN}', '${EMPRESA}', 'Oficina demo', 'administrativo', now())`);
-  c.sql(`insert into public.funciones_empresa (empresa_id, funcion, activa, cambiado_por) values ('${EMPRESA}', 'asistente_beta', true, '${GABI}')`);
   const navegador = await c.abrirNavegador();
 
   // 1. Soporte (Face ID) pasa Rovirosa demo a «Responder con IA»
@@ -40,8 +39,23 @@ const ultimaConsulta = () => c.sql(`select resultado || '|' || array_to_string(h
   let bloque = soporte.getByRole("region", { name: "Asistente con IA" });
   let t = (await bloque.innerText()).replace(/\s+/g, " ");
   c.ok(t.includes("En beta") && !t.includes("Falta la clave"), `Backoffice: en beta y con la API configurada (${t.slice(0, 160)})`);
-  await bloque.getByRole("switch", { name: /Responder con IA en/ }).click();
+  // Con el «Asistente beta» apagado, la IA no se puede prender (y dice por qué)
+  const perillaIA = bloque.getByRole("switch", { name: /Responder con IA en/ });
+  c.ok((await perillaIA.getAttribute("aria-disabled")) === "true" && t.includes("primero prendé abajo el «Asistente beta»") && (await perillaIA.getAttribute("aria-describedby")) !== null, "Sin el beta, la IA está bloqueada y lo explica");
+  await bloque.screenshot({ path: `${c.CAPTURAS}/64-ia-bloqueada-1280.png` });
+  const beta = soporte.getByRole("region", { name: "Asistente beta" });
+  await beta.getByRole("switch", { name: /Asistente beta de/ }).click();
+  await beta.getByText("Guardado.").waitFor();
+  c.ok((await beta.getByRole("switch", { name: /Asistente beta de/ }).getAttribute("aria-disabled")) === "true", "Recién cambiado, el interruptor queda quieto (no se deshace con un segundo toque)");
+  await perillaIA.click();
   await bloque.getByText("0 de 50").waitFor();
+  await bloque.getByText("Listo: responde con IA.").waitFor();
+  c.ok((await perillaIA.getAttribute("aria-disabled")) === "true", "La perilla de IA también queda quieta un momento");
+  await perillaIA.click({ force: true }); // un segundo toque apurado no hace nada
+  await soporte.waitForTimeout(600);
+  c.ok(c.sql(`select modo from public.asistente_empresa where empresa_id = '${EMPRESA}'`) === "ia", "El segundo toque durante la pausa no la vuelve a la beta");
+  await soporte.waitForTimeout(2000);
+  c.ok((await perillaIA.getAttribute("aria-disabled")) === null, "Después de la pausa se puede volver a tocar");
   c.ok(c.sql(`select modo || '|' || tope_diario from public.asistente_empresa where empresa_id = '${EMPRESA}'`) === "ia|50", "Queda en modo IA con tope 50");
   c.ok(c.sql(`select count(*) from public.auditoria where tabla = 'asistente_empresa'`) === "1", "El cambio queda en la auditoría");
 

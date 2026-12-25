@@ -31,6 +31,7 @@ export function AsistenteBeta({ empresa, nombre, p }: { empresa: string; nombre:
             texto="Asistente beta"
             etiqueta={`Asistente beta de ${nombre}`}
             interruptor={p.activo}
+            exito="Guardado."
             volver={`/plataforma?vista=asistente&empresa=${empresa}`}
             className="flex max-w-52 flex-col items-end gap-1 text-right"
           />

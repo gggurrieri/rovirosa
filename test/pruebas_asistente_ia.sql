@@ -84,6 +84,9 @@ do $$ begin
   exception when sqlstate '22023' then null; end;
   begin perform public.cambiar_tope_ia_global(10, ''); raise exception 'FALLA 2: tope global sin motivo';
   exception when sqlstate '22023' then null; end;
+  begin perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'ia', 2); raise exception 'FALLA 2: prendió la IA con el beta apagado';
+  exception when sqlstate '22023' then null; end;
+  perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'beta', 7); -- en beta se puede tocar el tope igual
   perform public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', true);
   perform public.cambiar_funcion('00000000-0000-4000-8000-000000000002', 'asistente_beta', true);
   perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'ia', 2);
@@ -264,5 +267,20 @@ begin
   end if;
   if jsonb_array_length(p -> 'cambios') < 3 then raise exception 'FALLA 8: faltan cambios'; end if;
   raise notice 'OK 8: el resumen de /plataforma cuenta bien por empresa y herramienta';
+end $$;
+reset role;
+
+-- 9. Con la IA prendida, apagar el beta no la traba: se puede cambiar el tope y apagarla, pero no volver a prenderla
+set role authenticated;
+set request.jwt.claims = :'soporte_llave';
+do $$ begin
+  perform public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', false);
+  perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'ia', 4);
+  perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'beta', 4);
+  begin perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'ia', 4); raise exception 'FALLA 9: volvió a prender la IA sin beta';
+  exception when sqlstate '22023' then null; end;
+  perform public.cambiar_funcion('00000000-0000-4000-8000-000000000001', 'asistente_beta', true);
+  perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'ia', 4);
+  raise notice 'OK 9: la IA exige el beta para prenderse, no para apagarse ni cambiar el tope';
 end $$;
 reset role;

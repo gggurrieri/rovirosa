@@ -31,6 +31,8 @@ export function AsistenteIA({ a, elegida }: { a: AsistenteIAPlataforma; elegida:
   const volver = `/plataforma?vista=asistente&empresa=${elegida.id}`;
   const e: EmpresaIA | undefined = a.empresas.find((x) => x.id === elegida.id);
   const modo = e?.modo ?? "beta";
+  // Sin el «Asistente beta» nadie ve el 💬: la IA no se puede prender (la base tampoco lo deja), pero sí apagar.
+  const betaPrendido = e?.funcion_activa ?? false;
   const tope = e?.tope ?? 50;
   const costoMes = a.empresas.reduce((t, x) => t + x.mes_costo_micro_usd, 0);
   const sumaTopes = a.empresas.filter((x) => x.modo === "ia").reduce((t, x) => t + x.tope, 0);
@@ -70,7 +72,13 @@ export function AsistenteIA({ a, elegida }: { a: AsistenteIAPlataforma; elegida:
 
         <div className="flex flex-col gap-3 border-t border-borde pt-3">
           <h4 className="text-base font-semibold">{elegida.nombre}</h4>
-          {e && !e.funcion_activa && <Aviso tono="info">El asistente está apagado en esta empresa: prendelo abajo («Asistente beta») para que lo vean.</Aviso>}
+          {!betaPrendido && (
+            <Aviso tono="info">
+              {modo === "ia"
+                ? "Está con IA, pero el «Asistente beta» está apagado (abajo): nadie de la empresa ve el 💬."
+                : "Para responder con IA, primero prendé abajo el «Asistente beta» de esta empresa."}
+            </Aviso>
+          )}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
             <div className="flex items-center gap-3">
               <FormularioAccion
@@ -79,6 +87,8 @@ export function AsistenteIA({ a, elegida }: { a: AsistenteIAPlataforma; elegida:
                 texto="Responder con IA"
                 etiqueta={`Responder con IA en ${elegida.nombre}`}
                 interruptor={modo === "ia"}
+                bloqueado={modo !== "ia" && !betaPrendido ? "Primero prendé el «Asistente beta»." : undefined}
+                exito={modo === "ia" ? "Listo: responde con IA." : "Listo: volvió a la beta."}
                 volver={volver}
                 className="flex flex-col gap-1"
               />
