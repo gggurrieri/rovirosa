@@ -10,7 +10,7 @@ export function SelectorEmpresa({ empresas, elegida, vista }: { empresas: { id: 
           href={`/plataforma?vista=${vista}&empresa=${e.id}`}
           aria-current={e.id === elegida ? "true" : undefined}
           className={`flex min-h-toque items-center rounded-control border px-3 text-base font-medium ${
-            e.id === elegida ? "border-primario bg-primario text-white" : "border-borde-campo bg-superficie text-tinta-2"
+            e.id === elegida ? "border-primario bg-primario text-sobre-color" : "border-borde-campo bg-superficie text-tinta-2"
           }`}
         >
           {e.nombre}
