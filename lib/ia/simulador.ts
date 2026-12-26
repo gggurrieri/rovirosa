@@ -9,7 +9,14 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 
-const ELEGIR: [RegExp, string, Record<string, unknown>][] = [
+type Entrada = Record<string, unknown> | ((pregunta: string) => Record<string, unknown>);
+/** «Arrancó el V-0012» → estado_viaje con el código (o el destino) y el estado que se dijo. */
+const entradaEstado = (p: string) => ({
+  viaje: /V-\d{4}/i.exec(p)?.[0] ?? /(?:a|de)\s+([A-ZÁÉÍÓÚ][a-záéíóúñ]+)/.exec(p.split("<pregunta>").pop() ?? "")?.[1] ?? "Mendoza",
+  estado: /entregu/i.test(p) ? "entregado" : /retir/i.test(p) ? "en_retiro" : "en_viaje",
+});
+const ELEGIR: [RegExp, string, Entrada][] = [
+  [/arranc|sali[oó]|empez[oó]|retirando|entregu/i, "estado_viaje", entradaEstado],
   [/vencid/i, "cobros_vencidos", {}],
   [/deb|deud/i, "deudas_clientes", {}],
   [/cobr[eéa]|pag(os|aron)/i, "cobros_recibidos", { periodo: "este_mes" }],
@@ -62,7 +69,8 @@ export async function llamarSimulado(p: Anthropic.MessageCreateParamsNonStreamin
     const elegida = ELEGIR.find(([re, nombre]) => re.test(pregunta) && disponibles.has(nombre));
     if (!elegida) return mensaje([texto("Eso todavía no lo sé responder.")], "end_turn");
     const [, nombre, entrada] = elegida;
-    const pedido = { type: "tool_use", id: `toolu_sim_${p.messages.length}`, name: nombre, input: entrada } as Anthropic.ContentBlock;
+    const input = typeof entrada === "function" ? entrada(pregunta) : entrada;
+    const pedido = { type: "tool_use", id: `toolu_sim_${p.messages.length}`, name: nombre, input } as Anthropic.ContentBlock;
     return mensaje([pedido], "tool_use");
   }
   // Volvieron los resultados de las herramientas: se responde con lo que trajeron.

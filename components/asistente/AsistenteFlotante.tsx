@@ -216,7 +216,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
               Preguntale a TrakRoad
             </h2>
             {modo === "ia" ? (
-              <p className="truncate text-sm text-tinta-2">Con tus datos · solo consultas</p>
+              <p className="truncate text-sm text-tinta-2">Con tus datos</p>
             ) : modo === "beta" ? (
               <p className="truncate text-sm text-tinta-2">Beta · estoy aprendiendo</p>
             ) : (

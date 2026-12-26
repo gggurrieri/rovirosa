@@ -23,11 +23,12 @@ import { obtenerResultados } from "../datos-hoy";
 import { avisosDeMantenimiento } from "../datos-mantenimiento";
 import { lugaresDeViaje, pedidosDeLugar, salidasVistaCliente } from "../datos-pedidos";
 import { buscarViajesPorCodigo } from "../datos-buscar";
-import { hoyEnArgentina } from "../formato";
+import { hoyEnArgentina, sumarDias } from "../formato";
 import type { Funcion } from "../funciones";
 import { formatearMargen, gananciaPorMes, textoMotivos } from "../ganancia";
 import { nombreMes } from "../metricas";
 import { PERIODOS, type Periodo, rangoDe } from "./periodos";
+import { armarPropuesta, candidatosPorLugar, ESTADOS_PEDIDOS, type ViajeCandidato } from "./propuestas";
 import {
   type Resultado,
   resumirAutos,
@@ -277,6 +278,35 @@ const HERRAMIENTAS = [
     puede: () => true,
     async correr({ cliente }) {
       return resumirClientes(await obtenerClientesResumen(), cliente ? cliente : null);
+    },
+  }),
+  definir({
+    nombre: "estado_viaje",
+    descripcion:
+      "Cuando la persona avisa que un viaje cambió (está retirando los autos, arrancó o salió, o entregó): arma una PROPUESTA de cambio de estado que la persona confirma con un botón. No cambia nada por sí sola. «viaje»: el código (por ejemplo «V-0012») o, si no lo dice, el destino o el origen.",
+    propiedades: {
+      viaje: { type: "string", description: "Código del viaje («V-0012») o, si no lo dijo, el destino u origen («Mendoza»)." },
+      estado: { type: "string", enum: [...ESTADOS_PEDIDOS], description: "en_retiro: está retirando los autos. en_viaje: arrancó o salió. entregado: entregó." },
+    },
+    requeridas: ["viaje", "estado"],
+    entrada: z.strictObject({ viaje: z.string().trim().min(1).max(60), estado: z.enum(ESTADOS_PEDIDOS as [string, ...string[]]) }),
+    puede: () => true,
+    async correr({ viaje, estado }, c) {
+      const hacia = estado as (typeof ESTADOS_PEDIDOS)[number];
+      const porCodigo = await buscarViajesPorCodigo(viaje);
+      let candidatos: ViajeCandidato[];
+      if (porCodigo) {
+        if (!porCodigo.ok) throw new Error(porCodigo.error);
+        // Primero el que tiene ese número hoy (el que lo tenía antes, solo si no hay otro).
+        const actual = porCodigo.viajes.filter((v) => v.antes === null);
+        candidatos = (actual.length ? actual : porCodigo.viajes).slice(0, 1);
+      } else {
+        // Sin código: los vivos de las últimas cuatro semanas y el mes que viene, por destino u origen.
+        const hoy = hoyEnArgentina(c.ahora);
+        const a = await obtenerAgenda(sumarDias(hoy, -28), sumarDias(hoy, 30));
+        candidatos = candidatosPorLugar(a.viajes, viaje, hacia);
+      }
+      return armarPropuesta(candidatos, hacia, viaje);
     },
   }),
 ];

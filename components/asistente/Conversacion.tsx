@@ -10,6 +10,7 @@ import type { Via } from "@/lib/asistente-medicion";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
 import { ZONA_HORARIA } from "@/lib/formato";
 import { IconoAsistente } from "./IconoAsistente";
+import { TarjetaPropuesta } from "./TarjetaPropuesta";
 import { TEXTO_DICTADO, useDictado } from "./useDictado";
 
 const ESPERA_MS = 1200; // simula lo que tardaría la versión real en buscar
@@ -329,6 +330,8 @@ function RespuestaVista({
           </p>
         ))}
       </div>
+
+      {r.propuesta && <TarjetaPropuesta p={r.propuesta} />}
 
       {r.filas && (
         <ul className="flex flex-col divide-y divide-borde">

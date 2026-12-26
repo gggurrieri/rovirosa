@@ -1,12 +1,14 @@
 "use server";
 import { exigirAppAccion } from "@/lib/guardia";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { MAX_PREGUNTA, responderBeta } from "@/lib/asistente-beta";
 import { pantallaSinIds } from "@/lib/asistente-medicion";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { Respuesta } from "@/lib/asistente-prototipo";
 import { obtenerSesion, puedeVerOperacion } from "@/lib/datos";
+import { mensajeDeBase } from "@/lib/errores";
 import { misFunciones } from "@/lib/datos-funciones";
 import { veoGanancia } from "@/lib/datos-ganancia";
 import { miAsistente } from "@/lib/datos-plataforma";
@@ -71,7 +73,7 @@ export async function guardarPregunta(datos: { texto: string; via: string; ruta:
 }
 
 /**
- * Asistente con IA (etapa 1, solo consultas). El servidor decide todo: si la empresa tiene IA, si
+ * Asistente con IA (consultas y propuestas de cambio de estado). El servidor decide todo: si la empresa tiene IA, si
  * queda cupo, qué herramientas puede usar quien pregunta (rol, interruptor de ganancia, funciones
  * prendidas) y qué links se muestran. Las herramientas corren con la sesión de quien pregunta (RLS).
  * Si algo falla, responde como la beta. Siempre guarda la pregunta como la beta (90 días) y la
@@ -130,7 +132,29 @@ export async function preguntarAsistente(datos: { texto: string; via: string; ru
     if (ia.tipo === "datos") {
       resultado = ia.verificada ? "respondida" : "fallback_verificador";
       const [primero, ...resto] = ia.enlaces;
-      return { clave: beta.clave, resumen: ia.lineas, enlace: primero, enlaces: resto, pie: `Datos de hoy a las ${horaArgentina()}.` };
+      const respuesta: Respuesta = { clave: beta.clave, resumen: ia.lineas, enlace: primero, enlaces: resto, pie: `Datos de hoy a las ${horaArgentina()}.` };
+      if (ia.propuesta) {
+        // La base la registra (y vuelve a controlar viaje, empresa y cambio). Si no, queda el link al viaje.
+        const p = ia.propuesta;
+        const { data, error } = await supabase.rpc("registrar_propuesta_ia", { p_consulta: r.id, p_viaje: p.viaje_id, p_hacia: p.hacia });
+        // bigint: PostgREST lo manda como número; algunos clientes, como texto.
+        const id = Number(data);
+        if (!error && Number.isSafeInteger(id) && id > 0) {
+          const href = `/viajes/${p.viaje_id}`;
+          return {
+            ...respuesta,
+            enlace: undefined,
+            enlaces: undefined,
+            pie: undefined,
+            propuesta: { id, codigo: p.codigo, ruta: p.ruta, salida: p.salida, desde: p.desde, hacia: p.hacia, deshacible: p.deshacible, href },
+          };
+        }
+        return {
+          ...respuesta,
+          resumen: [error?.code === "42501" ? "Con tu usuario no se pueden cambiar viajes desde acá." : `No pude preparar el cambio del ${p.codigo}. Hacelo desde el viaje.`],
+        };
+      }
+      return ia.opciones ? { ...respuesta, opciones: ia.opciones } : respuesta;
     }
     if (ia.tipo === "sin_herramienta") {
       resultado = "sin_herramienta";
@@ -160,4 +184,47 @@ export async function preguntarAsistente(datos: { texto: string; via: string; ru
 const FORMATO_HORA = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA_HORARIA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 function horaArgentina(): string {
   return FORMATO_HORA.format(new Date());
+}
+
+/**
+ * Propuestas del asistente: la persona confirma, deshace o descarta con un toque. La base hace todo
+ * (confirmar_propuesta_ia y deshacer_propuesta_ia corren cambiar_estado_viaje con la sesión de quien
+ * toca, en una sola transacción). Acá solo se valida el id y se traduce el error.
+ */
+export type ResultadoPropuesta = { ok: true } | { ok: false; error: string };
+const idPropuesta = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
+export async function confirmarPropuesta(id: number): Promise<ResultadoPropuesta> {
+  await exigirAppAccion();
+  if (!idPropuesta.safeParse(id).success) return { ok: false, error: "No pudimos leer la propuesta. Recargá la página." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("confirmar_propuesta_ia", { p_id: id });
+  if (error) {
+    // Rechazo de la base (viaje cambiado, vencida): queda medida como error. Un corte de red o un
+    // bloqueo no la cierra: se puede reintentar (el doble toque devuelve «ya»).
+    if (error.code === "P0001" || error.code === "22023") {
+      await supabase.rpc("cerrar_propuesta_ia", { p_id: id, p_resultado: "error" }).then(undefined, () => {});
+    }
+    // En el chat, recargar borra la conversación.
+    return { ok: false, error: mensajeDeBase(error).replace(/Recarg[aá] la página\.?/, "Fijate en el viaje.") };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function deshacerPropuesta(id: number): Promise<ResultadoPropuesta> {
+  await exigirAppAccion();
+  if (!idPropuesta.safeParse(id).success) return { ok: false, error: "No pudimos leer la propuesta. Recargá la página." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("deshacer_propuesta_ia", { p_id: id });
+  if (error) return { ok: false, error: mensajeDeBase(error) };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function descartarPropuesta(id: number): Promise<void> {
+  await exigirAppAccion();
+  if (!idPropuesta.safeParse(id).success) return;
+  const supabase = await crearClienteServidor();
+  await supabase.rpc("cerrar_propuesta_ia", { p_id: id, p_resultado: "descartada" }).then(undefined, () => {});
 }
