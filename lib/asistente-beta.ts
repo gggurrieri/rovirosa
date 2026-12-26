@@ -10,11 +10,14 @@ import { normalizar, responder, type Respuesta } from "./asistente-prototipo";
 export const MAX_PREGUNTA = 300;
 
 export const SALUDO_BETA = "¡Hola! Estoy aprendiendo qué necesitás. Preguntame lo que quieras de tus viajes, cobros o gastos.";
+/** Lo esencial del aviso, siempre visible; el detalle queda a un toque (Ley 25.326, art. 6). */
+export const AVISO_CORTO_BETA = "Guardamos lo que escribís 90 días para mejorar TrakRoad.";
 export const AVISO_BETA =
   "Guardamos lo que escribís: lo lee solo el equipo de TrakRoad, para mejorarla, y se borra a los 90 días. Si querés que lo borremos antes, avisanos. Si dictás, la voz la procesa tu celular.";
 
 /** Con IA: la pregunta y los datos que hacen falta viajan a Anthropic para responder (Ley 25.326: se avisa). */
-export const SALUDO_IA = "¡Hola! Preguntame por tus cobros, viajes, gastos o resultados. Te respondo con tus datos.";
+export const SALUDO_IA = "¡Hola! Preguntame por tus cobros, viajes, gastos, resultados, clientes o unidades. Te respondo con tus datos.";
+export const AVISO_CORTO_IA = "Tu pregunta se procesa con IA de Anthropic (Estados Unidos) y se guarda 90 días.";
 export const AVISO_IA =
   "Para responderte, tu pregunta y los datos que hacen falta se procesan con Claude, de Anthropic (Estados Unidos). Además guardamos lo que escribís: lo lee solo el equipo de TrakRoad, para mejorarlo, y se borra a los 90 días. Si dictás, la voz la procesa tu celular.";
 

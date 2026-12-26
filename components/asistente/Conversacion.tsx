@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { guardarPregunta, preguntarAsistente, registrarConsulta, votarConsulta } from "@/app/(app)/diseno/asistente/acciones";
 import { Aviso, Boton, Chip } from "@/components/ui";
 import { guardarPedido } from "@/lib/asistente-pedidos";
-import { AVISO_BETA, AVISO_IA, MAX_PREGUNTA, SALUDO_BETA, SALUDO_IA, responderBeta } from "@/lib/asistente-beta";
+import { AVISO_BETA, AVISO_CORTO_BETA, AVISO_CORTO_IA, AVISO_IA, MAX_PREGUNTA, SALUDO_BETA, SALUDO_IA, responderBeta } from "@/lib/asistente-beta";
 import type { Via } from "@/lib/asistente-medicion";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
 import { ZONA_HORARIA } from "@/lib/formato";
@@ -137,7 +137,13 @@ export function Conversacion({
           {beta ? (
             <div className="flex flex-col gap-1">
               <p className="text-base text-tinta">{ia ? SALUDO_IA : SALUDO_BETA}</p>
-              <p className="text-sm text-tinta-3">{ia ? AVISO_IA : AVISO_BETA}</p>
+              {/* Aviso de privacidad (Ley 25.326): lo esencial siempre a la vista, el detalle a un toque. */}
+              <details className="text-sm text-tinta-3">
+                <summary className="min-h-toque cursor-pointer rounded py-2.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario">
+                  {ia ? AVISO_CORTO_IA : AVISO_CORTO_BETA} <span className="font-medium text-primario underline underline-offset-2">Más detalles</span>
+                </summary>
+                <p>{ia ? AVISO_IA : AVISO_BETA}</p>
+              </details>
             </div>
           ) : (
             <p className="text-base text-tinta">¡Hola! Preguntame por tus viajes, cobros y gastos, o pedime que agende un viaje.</p>
@@ -148,7 +154,7 @@ export function Conversacion({
           m.de === "yo" ? (
             // Lo tuyo: globo lleno a la derecha (se distingue sin leer), con la hora abajo.
             <div key={m.id} className="flex flex-col items-end gap-1">
-              <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primario px-4 py-2.5 text-base break-words text-white">{m.texto}</p>
+              <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primario px-4 py-2.5 text-base break-words text-sobre-color">{m.texto}</p>
               <time className="px-1 text-sm text-tinta-3">{m.hora}</time>
             </div>
           ) : (
@@ -247,7 +253,7 @@ export function Conversacion({
                 aria-pressed={escuchando}
                 disabled={buscando}
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${
-                  escuchando ? "animate-pulse bg-peligro text-white" : "text-tinta-2 active:bg-fondo"
+                  escuchando ? "animate-pulse bg-peligro text-sobre-color" : "text-tinta-2 active:bg-fondo"
                 }`}
               >
                 {escuchando ? <IconoParar /> : <IconoMicrofono />}
@@ -257,7 +263,7 @@ export function Conversacion({
               type="submit"
               aria-label="Enviar"
               disabled={buscando || !hayTexto}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tinta text-white active:bg-tinta-2 disabled:bg-borde disabled:text-superficie"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tinta text-sobre-color active:bg-tinta-2 disabled:bg-borde disabled:text-superficie"
             >
               <IconoEnviar />
             </button>
@@ -440,7 +446,7 @@ function RespuestaVista({
 
 function Avatar() {
   return (
-    <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tinta text-white">
+    <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tinta text-sobre-color">
       <IconoAsistente tamano={16} chispa="var(--color-acento)" />
     </span>
   );

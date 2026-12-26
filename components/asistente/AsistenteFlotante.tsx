@@ -173,13 +173,13 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
           aria-label="Preguntale a TrakRoad"
           aria-expanded={false}
           aria-controls="panel-asistente"
-          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-14 w-14 items-center justify-center rounded-full bg-tinta text-white shadow-[0_4px_14px_rgb(15_23_42/0.35)] ring-2 ring-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario active:bg-tinta-2 lg:right-6 lg:bottom-6"
+          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-14 w-14 items-center justify-center rounded-full bg-tinta text-sobre-color shadow-[0_4px_14px_rgb(15_23_42/0.35)] ring-2 ring-superficie focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario active:bg-tinta-2 lg:right-6 lg:bottom-6"
         >
           <IconoAsistente chispa="var(--color-acento)" />
         </button>
       )}
 
-      {abierto && !computadora && <div aria-hidden="true" onClick={cerrar} className="fixed inset-0 z-30 bg-slate-900/50" />}
+      {abierto && !computadora && <div aria-hidden="true" onClick={cerrar} className="fixed inset-0 z-30 bg-tinta/50" />}
 
       <div
         ref={panel}
@@ -208,7 +208,7 @@ export function AsistenteFlotante({ modo = "prototipo" }: { modo?: ModoAsistente
         }`}
       >
         <div className="flex items-center gap-2 border-b border-borde bg-superficie px-4 py-2 lg:py-3">
-          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tinta text-white">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tinta text-sobre-color">
             <IconoAsistente tamano={22} chispa="var(--color-acento)" />
           </span>
           <div className="min-w-0 flex-1">
