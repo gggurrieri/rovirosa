@@ -41,10 +41,10 @@ async function respuesta(donde) {
   const panel = duenio.getByRole("dialog", { name: "Preguntale a TrakRoad" });
   await panel.waitFor();
   t = await panel.innerText();
-  c.ok(t.includes("Beta") && t.includes("Cómo uso tus datos") && !t.includes("Guardamos lo que escribís"), "El aviso de privacidad queda plegado bajo «Cómo uso tus datos»");
-  await panel.getByText("Cómo uso tus datos").click();
+  c.ok(t.includes("Beta") && t.includes("Guardamos lo que escribís 90 días") && !t.includes("Si querés que lo borremos antes"), "Lo esencial del aviso está a la vista; el detalle, plegado");
+  await panel.getByText("Más detalles").click();
   t = await panel.innerText();
-  c.ok(t.includes("Guardamos lo que escribís"), "Al tocarlo dice que se guarda lo que escribe");
+  c.ok(t.includes("Si querés que lo borremos antes"), "Al tocar «Más detalles» se ve el aviso completo");
   c.ok(!t.includes("datos de ejemplo"), "Sin datos de ejemplo");
   c.ok((await panel.locator("[aria-label='Preguntas sugeridas'] button").count()) === 0, "Sin sugerencias: queremos sus palabras");
   await panel.getByLabel("¿Qué querés saber?").fill("¿Quién me debe más plata?");

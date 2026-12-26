@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { guardarPregunta, preguntarAsistente, registrarConsulta, votarConsulta } from "@/app/(app)/diseno/asistente/acciones";
 import { Aviso, Boton, Chip } from "@/components/ui";
 import { guardarPedido } from "@/lib/asistente-pedidos";
-import { AVISO_BETA, AVISO_IA, MAX_PREGUNTA, SALUDO_BETA, SALUDO_IA, responderBeta } from "@/lib/asistente-beta";
+import { AVISO_BETA, AVISO_CORTO_BETA, AVISO_CORTO_IA, AVISO_IA, MAX_PREGUNTA, SALUDO_BETA, SALUDO_IA, responderBeta } from "@/lib/asistente-beta";
 import type { Via } from "@/lib/asistente-medicion";
 import { responder, type Respuesta } from "@/lib/asistente-prototipo";
 import { ZONA_HORARIA } from "@/lib/formato";
@@ -137,10 +137,10 @@ export function Conversacion({
           {beta ? (
             <div className="flex flex-col gap-1">
               <p className="text-base text-tinta">{ia ? SALUDO_IA : SALUDO_BETA}</p>
-              {/* El aviso de privacidad (Ley 25.326) queda a un toque, sin ocupar la pantalla. */}
-              <details className="group text-sm text-tinta-3">
-                <summary className="inline-flex min-h-toque cursor-pointer items-center font-medium text-primario underline-offset-2 hover:underline">
-                  Cómo uso tus datos
+              {/* Aviso de privacidad (Ley 25.326): lo esencial siempre a la vista, el detalle a un toque. */}
+              <details className="text-sm text-tinta-3">
+                <summary className="min-h-toque cursor-pointer rounded py-2.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primario">
+                  {ia ? AVISO_CORTO_IA : AVISO_CORTO_BETA} <span className="font-medium text-primario underline underline-offset-2">Más detalles</span>
                 </summary>
                 <p>{ia ? AVISO_IA : AVISO_BETA}</p>
               </details>

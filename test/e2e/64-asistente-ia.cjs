@@ -61,9 +61,10 @@ const ultimaConsulta = () => c.sql(`select resultado || '|' || array_to_string(h
 
   // 2. El dueño pregunta y recibe datos reales con el link al detalle
   let panel = await abrirPanel(soporte);
-  await panel.getByText("Cómo uso tus datos").click();
   t = await panel.innerText();
-  c.ok(t.includes("Con tus datos") && t.includes("Anthropic (Estados Unidos)"), "El panel avisa que responde con datos y, a un toque, que la pregunta va a Anthropic");
+  c.ok(t.includes("Con tus datos") && t.includes("Anthropic (Estados Unidos) y se guarda 90 días"), "Sin tocar nada, el panel avisa que la pregunta va a Anthropic (Estados Unidos)");
+  await panel.getByText("Más detalles").click();
+  c.ok((await panel.innerText()).includes("lo lee solo el equipo de TrakRoad"), "El detalle se abre a un toque");
   t = await preguntar(panel, "¿Quién me debe?");
   c.ok(/\$ [\d.]+/.test(t) && t.includes("Datos de hoy a las"), `Responde con un monto y de cuándo son los datos (${t})`);
   c.ok(ultimaConsulta() === "respondida|deudas_clientes", `Medida sin texto: respondida con deudas_clientes (${ultimaConsulta()})`);
