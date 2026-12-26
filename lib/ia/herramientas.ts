@@ -10,7 +10,9 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { costosDelMes } from "../costos-fijos";
+import { obtenerClientesResumen } from "../datos-clientes";
 import { obtenerCobranza } from "../datos-cobranza";
+import { obtenerChoferesConfig, obtenerUnidadesConfig } from "../datos-configuracion";
 import { buscarPagos, obtenerSaldosClientes } from "../datos-cobros";
 import { buscarAutos } from "../datos-buscar";
 import { obtenerAgenda } from "../datos-calendario";
@@ -18,8 +20,10 @@ import { leerCostosFijos } from "../datos-costos-fijos";
 import { ajustesGanancia, gananciaDeViajes, mantenimientosDelPeriodo } from "../datos-ganancia";
 import { leerGastos } from "../datos-gastos";
 import { obtenerResultados } from "../datos-hoy";
+import { avisosDeMantenimiento } from "../datos-mantenimiento";
 import { lugaresDeViaje, pedidosDeLugar, salidasVistaCliente } from "../datos-pedidos";
 import { buscarViajesPorCodigo } from "../datos-buscar";
+import { hoyEnArgentina } from "../formato";
 import type { Funcion } from "../funciones";
 import { formatearMargen, gananciaPorMes, textoMotivos } from "../ganancia";
 import { nombreMes } from "../metricas";
@@ -27,6 +31,8 @@ import { PERIODOS, type Periodo, rangoDe } from "./periodos";
 import {
   type Resultado,
   resumirAutos,
+  resumirChoferes,
+  resumirClientes,
   resumirCobros,
   resumirDeudas,
   resumirGananciaMes,
@@ -34,6 +40,7 @@ import {
   resumirGastos,
   resumirLugares,
   resumirResultados,
+  resumirUnidades,
   resumirVencidos,
   resumirViajes,
 } from "./resumenes";
@@ -225,6 +232,51 @@ const HERRAMIENTAS = [
         gastos.filter((g) => g.anulado_en === null),
         rango,
       );
+    },
+  }),
+  definir({
+    nombre: "choferes",
+    descripcion:
+      "Los choferes de la empresa: cuántos hay activos y, de cada uno, sus próximos viajes. Opcional: parte del nombre para ver solo ese. No trae teléfonos.",
+    propiedades: { chofer: { type: "string", description: "Parte del nombre del chofer, por ejemplo «Juan». Vacío para todos." } },
+    requeridas: [],
+    entrada: z.strictObject({ chofer: z.string().trim().max(60).optional() }),
+    puede: () => true,
+    async correr({ chofer }, c) {
+      // La configuración es del dueño: a la oficina se la manda al calendario, que sí puede ver.
+      const enlace = c.rol === "dueno" ? { texto: "Ver choferes", href: "/configuracion/choferes" } : { texto: "Ver calendario", href: "/calendario" };
+      return resumirChoferes(await obtenerChoferesConfig(), chofer ? chofer : null, enlace);
+    },
+  }),
+  definir({
+    nombre: "unidades",
+    descripcion:
+      "Las unidades (camiones y camionetas): tipo, cuántos autos lleva, chofer habitual, próximos viajes y, si la empresa lleva el mantenimiento, los controles vencidos o por vencer. Opcional: parte del nombre para ver solo esa.",
+    propiedades: { unidad: { type: "string", description: "Parte del nombre de la unidad, por ejemplo «Mosquito 1». Vacío para todas." } },
+    requeridas: [],
+    entrada: z.strictObject({ unidad: z.string().trim().max(60).optional() }),
+    puede: () => true,
+    async correr({ unidad }, c) {
+      const conMantenimiento = c.funciones.has("mantenimiento");
+      const [unidades, avisos] = await Promise.all([obtenerUnidadesConfig(), conMantenimiento ? avisosDeMantenimiento(hoyEnArgentina(c.ahora)) : null]);
+      const enlace = conMantenimiento
+        ? { texto: "Ver mantenimiento", href: "/mantenimiento" }
+        : c.rol === "dueno"
+          ? { texto: "Ver unidades", href: "/configuracion/unidades" }
+          : { texto: "Ver calendario", href: "/calendario" };
+      return resumirUnidades(unidades, avisos, unidad ? unidad : null, enlace);
+    },
+  }),
+  definir({
+    nombre: "clientes",
+    descripcion:
+      "Los clientes de la empresa: cuántos hay (por tipo) y, de cada uno, cuántos viajes tiene (incluye los programados), la fecha de la última salida (puede ser futura) y cuánto debe y tiene vencido. Opcional: parte del nombre para ver solo ese. No trae teléfonos, mails ni notas.",
+    propiedades: { cliente: { type: "string", description: "Parte del nombre del cliente, por ejemplo «Pérez». Vacío para todos." } },
+    requeridas: [],
+    entrada: z.strictObject({ cliente: z.string().trim().max(60).optional() }),
+    puede: () => true,
+    async correr({ cliente }) {
+      return resumirClientes(await obtenerClientesResumen(), cliente ? cliente : null);
     },
   }),
 ];

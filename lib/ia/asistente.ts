@@ -196,7 +196,7 @@ export async function responderConIA(pregunta: string, d: Dependencias): Promise
 }
 
 /** Herramientas de plata: su primera línea (armada por código) va siempre arriba de lo que redacte el modelo. */
-const PLATA = new Set(["deudas_clientes", "cobros_vencidos", "cobros_recibidos"]);
+const PLATA = new Set(["deudas_clientes", "cobros_vencidos", "cobros_recibidos", "clientes"]);
 
 /** Costo estimado en millonésimas de dólar (Haiku 5.5: US$ 0,10 por millón de entrada y 0,50 de salida). */
 export function costoMicroUsd(u: Uso): number {

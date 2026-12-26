@@ -89,6 +89,13 @@ const ultimaConsulta = () => c.sql(`select resultado || '|' || array_to_string(h
   c.ok(ultimaConsulta() === "sin_herramienta|", `Medida sin herramientas (${ultimaConsulta()})`);
   t = await preguntar(panel, "¿Qué viajes salen la semana que viene?");
   c.ok(ultimaConsulta() === "respondida|proximos_viajes" && (await panel.getByRole("link", { name: "Ver calendario" }).count()) > 0, `Viajes con link al calendario (${t})`);
+  // Choferes: responde con la cantidad, sin teléfonos, y a la oficina la manda al calendario (Configuración es del dueño)
+  t = await preguntar(panel, "¿Cuántos choferes tengo?");
+  const activos = c.sql(`select count(*) from public.choferes where empresa_id = '${EMPRESA}' and activo`);
+  const telefonos = c.sql(`select coalesce(string_agg(regexp_replace(telefono, '\\D', '', 'g'), ','), '') from public.choferes where empresa_id = '${EMPRESA}' and telefono is not null`).split(",").filter(Boolean);
+  c.ok(ultimaConsulta() === "respondida|choferes" && t.includes(`cantidad choferes activos: ${activos}`), `Choferes: responde con la cantidad (${t})`);
+  c.ok(telefonos.every((n) => !t.replace(/\d{2}\/\d{2}\/\d{4}|V-\d{4}/g, " ").replace(/\D/g, "").includes(n.slice(-8))), "La respuesta no trae teléfonos");
+  c.ok((await panel.getByRole("link", { name: "Ver calendario" }).count()) >= 2, "A la oficina la manda al calendario");
   await c.sinScrollHorizontal(oficina);
   await oficina.screenshot({ path: `${c.CAPTURAS}/64-ia-oficina-375.png` });
 
@@ -109,7 +116,7 @@ const ultimaConsulta = () => c.sql(`select resultado || '|' || array_to_string(h
   c.ok(!/\$/.test(t) && c.sql(`select count(*) from public.consultas_ia`) === antes, `En beta no consulta datos ni gasta cupo (${t})`);
 
   // 8. Con el tope lleno vuelve a la beta y lo avisa
-  c.sql(`update public.asistente_empresa set tope_diario = 5 where empresa_id = '${EMPRESA}'`);
+  c.sql(`update public.asistente_empresa set tope_diario = 6 where empresa_id = '${EMPRESA}'`);
   panel = await abrirPanel(oficina);
   t = await preguntar(panel, "¿Quién me debe?");
   c.ok(t.includes("Hoy ya se usaron todas las consultas") && !/\$/.test(t), `Tope lleno: lo avisa y responde la beta (${t})`);
@@ -119,9 +126,9 @@ const ultimaConsulta = () => c.sql(`select resultado || '|' || array_to_string(h
   await soporte.goto(`${c.APP}/plataforma?vista=asistente&empresa=${EMPRESA}`);
   bloque = soporte.getByRole("region", { name: "Asistente con IA" });
   t = (await bloque.innerText()).replace(/\s+/g, " ");
-  // Las métricas no cuentan a soporte (Gabi): solo lo de la oficina (sin herramienta, viajes y el tope)
-  c.ok(t.includes("5 de 5") && t.includes("US$"), `Backoffice con el uso de hoy y el costo (${t.slice(0, 300)})`);
-  c.ok(t.includes("Respondió con datos") && t.includes("proximos_viajes") && t.includes("No sabía responder") && !t.includes("deudas_clientes"), `Resultados y herramientas del mes, sin soporte (${t})`);
+  // Las métricas no cuentan a soporte (Gabi): solo lo de la oficina (sin herramienta, viajes, choferes y el tope)
+  c.ok(t.includes("6 de 6") && t.includes("US$"), `Backoffice con el uso de hoy y el costo (${t.slice(0, 300)})`);
+  c.ok(t.includes("Respondió con datos") && t.includes("proximos_viajes") && t.includes("choferes") && t.includes("No sabía responder") && !t.includes("deudas_clientes"), `Resultados y herramientas del mes, sin soporte (${t})`);
   await soporte.screenshot({ path: `${c.CAPTURAS}/64-plataforma-ia-1280.png`, fullPage: true });
   const backoffice375 = await c.nuevaPagina(navegador);
   await c.entrar(backoffice375, "dueno@demo.com");
