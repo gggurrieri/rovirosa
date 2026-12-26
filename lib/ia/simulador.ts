@@ -18,6 +18,9 @@ const ELEGIR: [RegExp, string, Record<string, unknown>][] = [
   [/ganancia|gané/i, "ganancia", { periodo: "este_mes" }],
   [/gast/i, "gastos_periodo", { periodo: "este_mes" }],
   [/factur/i, "resultados_mes", { periodo: "este_mes" }],
+  [/chofer/i, "choferes", {}],
+  [/unidad|cami[oó]n|camiones|service/i, "unidades", {}],
+  [/cliente/i, "clientes", {}],
   [/viaje|salida|semana/i, "proximos_viajes", { periodo: "semana_que_viene" }],
 ];
 

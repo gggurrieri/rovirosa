@@ -343,7 +343,7 @@ El cliente pide lugar desde su link de seguimiento y Rodrigo lo aprueba con un t
 
 ## Asistente con IA (etapa 1: solo consultas)
 
-El 💬 responde con los datos de la empresa usando Claude Haiku (API de Anthropic) con herramientas de solo lectura (`lib/ia/`): quién debe, vencidos, cobros, próximos viajes, lugares libres, buscar un auto, resultados, ganancia y gastos. Cada herramienta reusa la consulta de la pantalla con la sesión de quien pregunta (RLS); la IA nunca calcula: copia montos ya formateados y un verificador descarta cualquier número que no esté en los datos. Cada respuesta trae el link al detalle. El chofer no lo tiene; la oficina sin permiso de ganancia no ve esa herramienta.
+El 💬 responde con los datos de la empresa usando Claude Haiku (API de Anthropic) con herramientas de solo lectura (`lib/ia/`): quién debe, vencidos, cobros, próximos viajes, lugares libres, buscar un auto, resultados, ganancia, gastos, choferes, unidades (con el mantenimiento vencido o por vencer, si la empresa lo lleva) y clientes. A Anthropic nunca se le pasan teléfonos, WhatsApp, mails, DNI ni notas. Cada herramienta reusa la consulta de la pantalla con la sesión de quien pregunta (RLS); la IA nunca calcula: copia montos ya formateados y un verificador descarta cualquier número que no esté en los datos. Cada respuesta trae el link al detalle. El chofer no lo tiene; la oficina sin permiso de ganancia no ve esa herramienta.
 
 Para prenderlo (una vez):
 
