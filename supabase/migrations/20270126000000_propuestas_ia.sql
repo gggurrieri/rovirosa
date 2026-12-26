@@ -115,13 +115,17 @@ grant  execute on function public.registrar_propuesta_ia(bigint, uuid, text) to 
 -- -----------------------------------------------------------------------------
 -- Bloquea la propuesta propia (for update) y la devuelve. Ajena o inexistente: sin filas.
 create or replace function public.tomar_propuesta_ia(p_id bigint)
-returns table (viaje_id uuid, desde text, hacia text, resultado text, cerrada_en timestamptz)
+returns table (viaje_id uuid, desde text, hacia text, resultado text, cerrada_en timestamptz, vigente boolean)
 language sql
 volatile
 security definer
 set search_path = ''
 as $$
-  select p.viaje_id, p.desde, p.hacia, p.resultado, p.cerrada_en
+  -- vigente: de menos de 15 minutos y con el asistente con IA todavía prendido en la empresa.
+  select p.viaje_id, p.desde, p.hacia, p.resultado, p.cerrada_en,
+         p.creada_en > now() - interval '15 minutes'
+         and public.funcion_activa_en(p.empresa_id, 'asistente_beta')
+         and coalesce((select a.modo from public.asistente_empresa a where a.empresa_id = p.empresa_id), 'beta') = 'ia'
   from public.propuestas_ia p
   where p.id = p_id and p.quien = auth.uid() and p.empresa_id = public.mi_empresa()
   for update
@@ -130,7 +134,7 @@ revoke execute on function public.tomar_propuesta_ia(bigint) from public, anon;
 grant  execute on function public.tomar_propuesta_ia(bigint) to authenticated;
 
 -- true si quedó en ese resultado (también si ya estaba). «confirmada» y «deshecha» solo si el viaje
--- está de verdad en el estado que corresponde: llamarla directo no infla las métricas.
+-- está de verdad en el estado que corresponde y el cambio pasó en la misma transacción (ver abajo).
 create or replace function public.cerrar_propuesta_ia(p_id bigint, p_resultado text)
 returns boolean
 language plpgsql
@@ -155,8 +159,18 @@ begin
     return false;
   end if;
   if p_resultado in ('confirmada', 'deshecha') then
+    -- Solo cuenta un cambio hecho en ESTA transacción por quien llama (confirmar/deshacer_propuesta_ia):
+    -- llamada directa después de cambiar el viaje a mano, no infla las métricas. now() es fijo en la
+    -- transacción, así que la fila de auditoría del cambio tiene exactamente este en.
+    if p_resultado = 'deshecha' and p.cerrada_en < now() - interval '15 minutes' then
+      return false;
+    end if;
     select v.estado into v_estado from public.viajes v where v.id = p.viaje_id and v.empresa_id = p.empresa_id;
-    if v_estado is distinct from (case when p_resultado = 'confirmada' then p.hacia else p.desde end) then
+    if v_estado is distinct from (case when p_resultado = 'confirmada' then p.hacia else p.desde end)
+       or not exists (select 1 from public.auditoria a
+                      where a.tabla = 'viajes' and a.registro_id = p.viaje_id and a.en = now()
+                        and a.usuario = auth.uid()
+                        and a.despues ->> 'estado' = (case when p_resultado = 'confirmada' then p.hacia else p.desde end)) then
       return false;
     end if;
   end if;
@@ -193,6 +207,9 @@ begin
   if p.resultado = 'confirmada' then return 'ya'; end if;
   if p.resultado <> 'propuesta' then
     raise exception 'Esta propuesta ya no se puede confirmar' using errcode = '22023';
+  end if;
+  if not p.vigente then
+    raise exception 'Esta propuesta venció: volvé a preguntar' using errcode = '22023';
   end if;
   perform public.cambiar_estado_viaje(p.viaje_id, p.desde, p.hacia, null);
   if not public.cerrar_propuesta_ia(p_id, 'confirmada') then

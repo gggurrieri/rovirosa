@@ -301,10 +301,10 @@ const HERRAMIENTAS = [
         const actual = porCodigo.viajes.filter((v) => v.antes === null);
         candidatos = (actual.length ? actual : porCodigo.viajes).slice(0, 1);
       } else {
-        // Sin código: los vivos de las últimas cuatro semanas y la que viene, por destino u origen.
+        // Sin código: los vivos de las últimas cuatro semanas y el mes que viene, por destino u origen.
         const hoy = hoyEnArgentina(c.ahora);
-        const a = await obtenerAgenda(sumarDias(hoy, -28), sumarDias(hoy, 7));
-        candidatos = candidatosPorLugar(a.viajes, viaje);
+        const a = await obtenerAgenda(sumarDias(hoy, -28), sumarDias(hoy, 30));
+        candidatos = candidatosPorLugar(a.viajes, viaje, hacia);
       }
       return armarPropuesta(candidatos, hacia, viaje);
     },

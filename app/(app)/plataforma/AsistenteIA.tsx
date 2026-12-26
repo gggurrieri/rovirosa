@@ -125,7 +125,7 @@ export function AsistenteIA({ a, elegida }: { a: AsistenteIAPlataforma; elegida:
               {e.hoy_rechazos_tope > 0 && ` · hoy ${e.hoy_rechazos_tope} sin cupo`}
               {e.abandonadas > 0 && ` · ${e.abandonadas} sin cerrar`}
               {e.mes_propuestas > 0 &&
-                ` · ${numero.format(e.mes_propuestas)} ${e.mes_propuestas === 1 ? "cambio propuesto" : "cambios propuestos"}, ${numero.format(e.mes_confirmadas)} confirmados${e.mes_deshechas > 0 ? ` (${numero.format(e.mes_deshechas)} deshechos)` : ""}`}
+                ` · ${numero.format(e.mes_propuestas)} ${e.mes_propuestas === 1 ? "cambio propuesto" : "cambios propuestos"}, ${numero.format(e.mes_confirmadas)} ${e.mes_confirmadas === 1 ? "confirmado" : "confirmados"}${e.mes_deshechas > 0 ? ` (${numero.format(e.mes_deshechas)} ${e.mes_deshechas === 1 ? "deshecho" : "deshechos"})` : ""}`}
             </p>
           )}
         </div>

@@ -149,9 +149,12 @@ export async function preguntarAsistente(datos: { texto: string; via: string; ru
             propuesta: { id, codigo: p.codigo, ruta: p.ruta, salida: p.salida, desde: p.desde, hacia: p.hacia, deshacible: p.deshacible, href },
           };
         }
-        return { ...respuesta, resumen: [`No pude preparar el cambio del ${p.codigo}. Hacelo desde el viaje.`] };
+        return {
+          ...respuesta,
+          resumen: [error?.code === "42501" ? "Con tu usuario no se pueden cambiar viajes desde acá." : `No pude preparar el cambio del ${p.codigo}. Hacelo desde el viaje.`],
+        };
       }
-      return respuesta;
+      return ia.opciones ? { ...respuesta, opciones: ia.opciones } : respuesta;
     }
     if (ia.tipo === "sin_herramienta") {
       resultado = "sin_herramienta";
@@ -197,9 +200,13 @@ export async function confirmarPropuesta(id: number): Promise<ResultadoPropuesta
   const supabase = await crearClienteServidor();
   const { error } = await supabase.rpc("confirmar_propuesta_ia", { p_id: id });
   if (error) {
-    // No cambió nada: queda medida como error (si falla, no se avisa).
-    await supabase.rpc("cerrar_propuesta_ia", { p_id: id, p_resultado: "error" }).then(undefined, () => {});
-    return { ok: false, error: mensajeDeBase(error) };
+    // Rechazo de la base (viaje cambiado, vencida): queda medida como error. Un corte de red o un
+    // bloqueo no la cierra: se puede reintentar (el doble toque devuelve «ya»).
+    if (error.code === "P0001" || error.code === "22023") {
+      await supabase.rpc("cerrar_propuesta_ia", { p_id: id, p_resultado: "error" }).then(undefined, () => {});
+    }
+    // En el chat, recargar borra la conversación.
+    return { ok: false, error: mensajeDeBase(error).replace(/Recarg[aá] la página\.?/, "Fijate en el viaje.") };
   }
   revalidatePath("/", "layout");
   return { ok: true };

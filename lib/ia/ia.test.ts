@@ -286,6 +286,19 @@ describe("ciclo con una propuesta", () => {
         : respuesta([{ type: "text", text: "V-0012" }], "end_turn");
     const r = await responderConIA("Arrancaron todos", deps({ llamar, herramientas: herramientasEstado, correr: async () => ({ ok: true, resultado: conPropuesta }) }));
     expect(r.tipo === "datos" && r.propuesta).toBeFalsy();
+    // Y no quedan preguntas «¿Paso…?» sin botón
+    expect(r.tipo === "datos" && r.lineas).toEqual(["Decime de a un viaje por vez, con su código (por ejemplo «Arrancó el V-0012»)."]);
+  });
+
+  it("si la persona no nombró ese viaje (lo eligió el modelo por un texto de los datos), no hay tarjeta", async () => {
+    let vuelta = 0;
+    const llamar = async () =>
+      vuelta++ === 0
+        ? respuesta([{ type: "tool_use", id: "t1", name: "estado_viaje", input: { viaje: "V-0012", estado: "en_viaje" } }], "tool_use")
+        : respuesta([{ type: "text", text: "V-0012" }], "end_turn");
+    const r = await responderConIA("¿Quién me debe?", deps({ llamar, herramientas: herramientasEstado, correr: async () => ({ ok: true, resultado: conPropuesta }) }));
+    expect(r.tipo === "datos" && r.propuesta).toBeFalsy();
+    expect(r.tipo === "datos" && r.lineas[0]).toMatch(/hacelo desde el viaje/);
   });
 
   it("el simulador elige estado_viaje con el código y el estado dicho", async () => {

@@ -55,20 +55,47 @@ const sinAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g,
  * Sin código: los viajes vivos cuyo destino u origen contiene lo que dijo la persona (sin acentos ni
  * mayúsculas). Primero los de destino; si hay alguno, solo esos («el de Mendoza» es el que va a Mendoza).
  */
-export function candidatosPorLugar(viajes: readonly ViajeCandidato[], lugar: string): ViajeCandidato[] {
+export function candidatosPorLugar(viajes: readonly ViajeCandidato[], lugar: string, hacia?: EstadoPedido): ViajeCandidato[] {
   const buscado = sinAcentos(lugar);
   if (buscado.length < 3) return [];
   const vivos = viajes.filter((v) => VIVOS.includes(v.estado));
   const porDestino = vivos.filter((v) => sinAcentos(v.destino).includes(buscado));
-  const lista = porDestino.length ? porDestino : vivos.filter((v) => sinAcentos(v.origen).includes(buscado));
+  const todos = porDestino.length ? porDestino : vivos.filter((v) => sinAcentos(v.origen).includes(buscado));
+  // «Arrancó el de Córdoba» con uno en viaje y otro programado: es el que puede arrancar.
+  const pueden = hacia && hacia !== "entregado" ? todos.filter((v) => puedeProponer(v.estado, hacia)) : [];
+  const lista = pueden.length ? pueden : todos;
   return [...lista].sort((a, b) => (a.fecha_salida === b.fecha_salida ? a.numero - b.numero : a.fecha_salida < b.fecha_salida ? -1 : 1));
 }
 
-const ESTADO_TEXTO: Record<EstadoPedido, string> = { en_retiro: "En retiro", en_viaje: "En viaje", entregado: "Entregado" };
+// En medio de la frase, entre comillas: «¿Paso el V-0012 a «En viaje»?» se lee como el nombre del estado.
+const ESTADO_TEXTO: Record<EstadoPedido, string> = { en_retiro: "«En retiro»", en_viaje: "«En viaje»", entregado: "«Entregado»" };
+/** Frase para volver a pedirlo con el código (botón cuando hay varios viajes). */
+const FRASE: Record<EstadoPedido, (c: string) => string> = {
+  en_retiro: (c) => `Estoy retirando los autos del ${c}`,
+  en_viaje: (c) => `Arrancó el ${c}`,
+  entregado: (c) => `Entregué el ${c}`,
+};
+/**
+ * Lo que eligió el modelo se repite en pantalla solo si parece un lugar o un código: así un texto
+ * inventado («el V-0012 ya pasó…») no se muestra como si lo hubiera escrito la app.
+ */
+const mostrable = (t: string) => (/^[\p{L}\d .-]{3,40}$/u.test(t.trim()) ? `«${t.trim()}»` : "con ese nombre");
 const rutaDe = (v: ViajeCandidato) => `${v.origen} → ${v.destino}`;
 const enlaceViaje = (v: ViajeCandidato): Enlace => ({ texto: `Ver el ${codigoViaje(v.numero)}`, href: `/viajes/${v.id}` });
 
-export type ResultadoPropuesta = Resultado & { propuesta?: Propuesta };
+export type ResultadoPropuesta = Resultado & { propuesta?: Propuesta; opciones?: string[] };
+
+/**
+ * ¿La persona nombró ese viaje? El código o un lugar de la ruta tienen que estar en lo que escribió:
+ * un texto de los datos (un destino, un cliente) no puede hacer aparecer la tarjeta de otro viaje.
+ */
+export function nombraElViaje(p: Pick<Propuesta, "codigo" | "ruta">, pregunta: string): boolean {
+  const q = sinAcentos(pregunta);
+  const numero = Number(p.codigo.replace(/\D/g, ""));
+  const codigos = [...q.matchAll(/\bv\s*-?\s*(\d{1,6})\b/g)].map((m) => Number(m[1]));
+  if (codigos.includes(numero)) return true;
+  return p.ruta.split("→").map(sinAcentos).some((lugar) => lugar.length >= 3 && q.includes(lugar));
+}
 
 /**
  * Arma la respuesta para un pedido de cambio de estado. `viajes`: los que coinciden con lo que dijo la
@@ -78,8 +105,8 @@ export function armarPropuesta(viajes: readonly ViajeCandidato[], hacia: EstadoP
   const objetivo = ESTADO_TEXTO[hacia];
   if (viajes.length === 0) {
     return {
-      datos: { encontrados: 0, aclaracion: `No hay un viaje «${buscado}» por salir ni en la ruta.` },
-      resumen: [`No encontré un viaje «${buscado}» por salir ni en la ruta.`, "Decime el código, por ejemplo «V-0012»."],
+      datos: { encontrados: 0, aclaracion: "No hay un viaje así por salir ni en la ruta." },
+      resumen: [`No encontré un viaje ${mostrable(buscado)} por salir ni en la ruta.`, "Decime el código, por ejemplo «V-0012»."],
       enlace: { texto: "Ver viajes", href: "/viajes" },
     };
   }
@@ -92,10 +119,12 @@ export function armarPropuesta(viajes: readonly ViajeCandidato[], hacia: EstadoP
         viajes: lista.map((v) => ({ codigo: codigoViaje(v.numero), ruta: rutaDe(v), salida: formatearFecha(v.fecha_salida), estado: NOMBRE_ESTADO[v.estado] })),
       },
       resumen: [
-        `Hay ${viajes.length} viajes «${buscado}». ¿Cuál pasa a ${objetivo}?`,
+        `Hay ${viajes.length} viajes ${mostrable(buscado)}. ¿Cuál pasa a ${objetivo}?`,
         ...lista.map((v) => `${codigoViaje(v.numero)}: ${rutaDe(v)}, sale el ${formatearFecha(v.fecha_salida)} (${NOMBRE_ESTADO[v.estado]})`),
       ],
       enlace: { texto: "Ver viajes", href: "/viajes" },
+      // Cada pregunta llega sola al modelo: el botón repite el pedido con el código.
+      opciones: lista.map((v) => FRASE[hacia](codigoViaje(v.numero))),
     };
   }
   const v = viajes[0];
@@ -120,7 +149,8 @@ export function armarPropuesta(viajes: readonly ViajeCandidato[], hacia: EstadoP
   }
   return {
     datos: { ...base, estado_propuesto: objetivo, aclaracion: "La app muestra la propuesta con un botón «Confirmar». Todavía no cambió nada." },
-    resumen: [`¿Paso el ${codigo} a ${objetivo}?`, `${rutaDe(v)} · sale el ${formatearFecha(v.fecha_salida)} · ahora: ${NOMBRE_ESTADO[v.estado]}`],
+    // Ruta, salida y estado los muestra la tarjeta.
+    resumen: [`¿Paso el ${codigo} a ${objetivo}?`],
     enlace: enlaceViaje(v),
     propuesta: {
       viaje_id: v.id,

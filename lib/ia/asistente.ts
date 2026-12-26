@@ -11,7 +11,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatearFecha, hoyEnArgentina } from "../formato";
 import { INSTRUCCIONES, MODELO } from "./instrucciones";
-import type { Propuesta, ResultadoPropuesta } from "./propuestas";
+import { nombraElViaje, type Propuesta, type ResultadoPropuesta } from "./propuestas";
 import type { Enlace, Resultado } from "./resumenes";
 import { codigosDe, verificarNumeros } from "./verificar-numeros";
 
@@ -51,6 +51,8 @@ export type RespuestaIA =
       uso: Uso;
       /** Cambio de estado para confirmar con un botón: armado por código, nunca por el modelo. */
       propuesta?: Propuesta;
+      /** Botones con la pregunta completa (por ejemplo, cuál de varios viajes). */
+      opciones?: string[];
     }
   | { tipo: "sin_herramienta"; lineas: string[]; herramientas: string[]; uso: Uso }
   | { tipo: "fallback"; motivo: MotivoFallback; herramientas: string[]; uso: Uso };
@@ -187,17 +189,28 @@ export async function responderConIA(pregunta: string, d: Dependencias): Promise
     // Con una propuesta, también lo dice el código: el modelo no puede afirmar «ya lo cambié».
     const soloCodigo = nombres.includes("ganancia") || nombres.includes("estado_viaje");
     // Una sola propuesta por respuesta: si el modelo armó varias, ninguna (que la persona diga cuál).
-    const propuestas = resultados.flatMap((x) => ((x as ResultadoPropuesta).propuesta ? [(x as ResultadoPropuesta).propuesta!] : []));
-    const propuesta = propuestas.length === 1 ? propuestas[0] : undefined;
+    const conPropuesta = resultados.filter((x) => (x as ResultadoPropuesta).propuesta) as ResultadoPropuesta[];
+    const opciones = resultados.flatMap((x) => (x as ResultadoPropuesta).opciones ?? []).slice(0, 5);
+    let propuesta: Propuesta | undefined;
+    let lineasCodigo = resumenCodigo;
+    if (conPropuesta.length > 1) {
+      lineasCodigo = ["Decime de a un viaje por vez, con su código (por ejemplo «Arrancó el V-0012»)."];
+    } else if (conPropuesta.length === 1) {
+      const p = conPropuesta[0].propuesta!;
+      // La persona tiene que haber nombrado ese viaje (código o lugar): un texto de los datos no elige por ella.
+      if (nombraElViaje(p, pregunta)) propuesta = p;
+      else lineasCodigo = [`Para cambiar el ${p.codigo}, hacelo desde el viaje o decime su código.`];
+    }
     const titulares = resultados.filter((_, i) => PLATA.has(nombres[i])).map((x) => x.resumen[0]).filter(Boolean);
     return {
       tipo: "datos",
-      lineas: !verificada || soloCodigo ? resumenCodigo : [...titulares, ...lineas.filter((l) => !titulares.includes(l))],
+      lineas: !verificada || soloCodigo ? lineasCodigo : [...titulares, ...lineas.filter((l) => !titulares.includes(l))],
       enlaces,
       herramientas: usadas,
       verificada,
       uso,
       ...(propuesta ? { propuesta } : {}),
+      ...(opciones.length ? { opciones } : {}),
     };
   }
   return fallback("vueltas");

@@ -272,3 +272,50 @@ begin
   raise notice 'OK 7: el backoffice cuenta las propuestas por empresa y resultado, sin las de soporte';
 end $$;
 reset role;
+
+-- 8. Ataques de QA y Seguridad: cerrar directo después de cambiar el viaje a mano no cuenta como
+--    confirmada ni deshecha; una propuesta vieja o con la IA apagada no se confirma
+set role authenticated;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
+select (public.reservar_consulta_ia() ->> 'id')::bigint as c_ataque \gset
+select public.registrar_propuesta_ia(:c_ataque, 'cccccccc-0000-4000-8000-000000000001', 'en_viaje') as p8 \gset
+select set_config('prueba.p8', :'p8', false);
+select public.cambiar_estado_viaje('cccccccc-0000-4000-8000-000000000001', 'programado', 'en_viaje', null);
+do $$ begin
+  if public.cerrar_propuesta_ia(current_setting('prueba.p8')::bigint, 'confirmada') then
+    raise exception 'FALLA 8: un cambio hecho a mano contó como confirmado';
+  end if;
+end $$;
+select public.cambiar_estado_viaje('cccccccc-0000-4000-8000-000000000001', 'en_viaje', 'programado', null);
+-- vieja: hace 20 minutos
+select public.registrar_propuesta_ia(:c_ataque, 'cccccccc-0000-4000-8000-000000000001', 'en_retiro') as p9 \gset
+select set_config('prueba.p9', :'p9', false);
+reset role;
+alter table public.propuestas_ia disable trigger trg_blindar_propuesta_ia;
+update public.propuestas_ia set creada_en = now() - interval '20 minutes' where id = current_setting('prueba.p9')::bigint;
+alter table public.propuestas_ia enable trigger trg_blindar_propuesta_ia;
+set role authenticated;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
+do $$ begin
+  begin perform public.confirmar_propuesta_ia(current_setting('prueba.p9')::bigint); raise exception 'FALLA 8: confirmó una propuesta de hace 20 minutos';
+  exception when sqlstate '22023' then null; end;
+end $$;
+-- con la IA apagada después de proponer
+select public.registrar_propuesta_ia(:c_ataque, 'cccccccc-0000-4000-8000-000000000001', 'en_viaje') as p10 \gset
+select set_config('prueba.p10', :'p10', false);
+set request.jwt.claims = :'soporte_llave';
+do $$ begin perform public.cambiar_asistente_empresa('00000000-0000-4000-8000-000000000001', 'beta', 50); end $$;
+set request.jwt.claims = '{"sub": "aaaaaaaa-0000-4000-8000-000000000001"}';
+do $$ begin
+  begin perform public.confirmar_propuesta_ia(current_setting('prueba.p10')::bigint); raise exception 'FALLA 8: confirmó con la IA apagada';
+  exception when sqlstate '22023' then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select estado from public.viajes where id = 'cccccccc-0000-4000-8000-000000000001') <> 'programado' then raise exception 'FALLA 8: el viaje cambió'; end if;
+  if exists (select 1 from public.propuestas_ia where id in (current_setting('prueba.p8')::bigint, current_setting('prueba.p9')::bigint, current_setting('prueba.p10')::bigint)
+             and resultado <> 'propuesta') then
+    raise exception 'FALLA 8: alguna quedó cerrada';
+  end if;
+  raise notice 'OK 8: cerrar directo tras un cambio a mano no cuenta; vieja o con la IA apagada no se confirma';
+end $$;

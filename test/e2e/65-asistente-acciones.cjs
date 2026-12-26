@@ -47,15 +47,15 @@ const codigo = (id) => `V-${c.sql(`select lpad(numero::text, 4, '0') from public
   await c.entrar(oficina, "oficina@demo.com");
   let panel = await abrirPanel(oficina);
   let { r, t } = await preguntar(panel, `Arrancó el ${cod1}`);
-  c.ok(t.includes(`¿Paso el ${cod1} a En viaje?`) && t.includes("Pilar → Bariloche") && t.includes("Programado a En viaje"), `Propone el cambio con el viaje y los estados (${t})`);
+  c.ok(t.includes(`¿Paso el ${cod1} a «En viaje»?`) && t.includes("Pilar → Bariloche") && t.includes("Programado a En viaje"), `Propone el cambio con el viaje y los estados (${t})`);
   c.ok(estado(V1) === "programado" && ultimaPropuesta() === "propuesta|programado|en_viaje", "Hasta el toque no cambia nada; la propuesta queda registrada");
-  c.ok((await r.getByRole("button", { name: "Confirmar" }).boundingBox()).height >= 44, "«Confirmar» es grande (44 px o más)");
+  c.ok((await r.getByRole("button", { name: "Confirmar" }).boundingBox()).height >= 52, "«Confirmar» es el botón grande de acción");
   await c.sinScrollHorizontal(oficina);
   await oficina.screenshot({ path: `${c.CAPTURAS}/65-propuesta-375.png` });
 
   // 2. Confirmar: cambia el viaje (con auditoría) y ofrece Deshacer
   await r.getByRole("button", { name: "Confirmar" }).click();
-  await r.getByText(`Listo: el ${cod1} pasó a En viaje.`).waitFor();
+  await r.getByText(`Listo: el ${cod1} pasó a En viaje. Podés deshacerlo durante 15 minutos.`).waitFor();
   c.ok(estado(V1) === "en_viaje" && ultimaPropuesta().startsWith("confirmada|"), "Confirmado: el viaje pasó a en viaje y la propuesta quedó confirmada");
   c.ok(c.sql(`select count(*) from public.auditoria where tabla = 'viajes' and registro_id = '${V1}' and despues ->> 'estado' = 'en_viaje'`) === "1", "El cambio queda en la auditoría");
   c.ok((await r.getByRole("link", { name: `Ver el ${cod1}` }).count()) === 1, "Trae el link al viaje");
@@ -78,6 +78,8 @@ const codigo = (id) => `V-${c.sql(`select lpad(numero::text, 4, '0') from public
   await r.getByRole("button", { name: "Confirmar" }).click();
   await r.getByText("El viaje cambió mientras lo mirabas").waitFor();
   c.ok(estado(V1) === "en_retiro" && ultimaPropuesta().startsWith("error|"), "Con el viaje cambiado no se pisa nada y queda medido como error");
+  t = (await r.innerText()).replace(/\s+/g, " ");
+  c.ok(!t.includes("Recargá") && (await r.getByRole("alert").count()) === 1, `El error se anuncia y no pide recargar (que borraría el chat) (${t})`);
 
   // 6. «Entregué»: no se confirma desde el chat, lleva al viaje
   c.sql(`update public.viajes set estado = 'en_viaje' where id = '${V1}'`);
@@ -89,6 +91,11 @@ const codigo = (id) => `V-${c.sql(`select lpad(numero::text, 4, '0') from public
   ({ r, t } = await preguntar(panel, "Arrancó el viaje a Ushuaia"));
   c.ok(t.includes("Hay 2 viajes «Ushuaia»") && t.includes(codigo(V2)) && t.includes(codigo(V3)) && (await r.getByRole("button", { name: "Confirmar" }).count()) === 0, `Dos viajes: pregunta cuál, sin propuesta (${t})`);
   c.ok(estado(V2) === "programado" && estado(V3) === "programado", "No tocó ninguno");
+  // Un botón por viaje repite el pedido con el código
+  await r.getByRole("button", { name: `Arrancó el ${codigo(V3)}` }).click();
+  await panel.getByText("Buscando en tus viajes y cobros").waitFor({ state: "detached", timeout: 15000 });
+  t = (await panel.getByRole("region", { name: "Respuesta" }).last().innerText()).replace(/\s+/g, " ");
+  c.ok(t.includes(`¿Paso el ${codigo(V3)} a «En viaje»?`), `El botón trae la tarjeta del viaje elegido (${t})`);
 
   // 8. El dueño en la computadora (es soporte: no cuenta en las métricas)
   const dueno = await c.nuevaPagina(navegador, { ancho: 1280 });
@@ -106,7 +113,7 @@ const codigo = (id) => `V-${c.sql(`select lpad(numero::text, 4, '0') from public
   const bloque = dueno.getByRole("region", { name: "Asistente con IA" });
   t = (await bloque.innerText()).replace(/\s+/g, " ");
   c.ok(t.includes("Cambios de estado propuestos") && t.includes("Confirmadas y deshechas") && t.includes("Descartadas") && t.includes("Fallaron al confirmar"), `Backoffice con las propuestas por resultado (${t.slice(0, 400)})`);
-  c.ok(t.includes("3 cambios propuestos, 1 confirmados (1 deshechos)"), `Por empresa, sin las del dueño-soporte (${t.slice(0, 400)})`);
+  c.ok(t.includes("4 cambios propuestos, 1 confirmado (1 deshecho)"), `Por empresa, sin las del dueño-soporte (${t.slice(0, 400)})`);
   c.ok(c.sql(`select count(*) from information_schema.columns where table_name = 'propuestas_ia' and column_name ~ 'texto|pregunta'`) === "0", "propuestas_ia no guarda texto");
 
   await navegador.close();
