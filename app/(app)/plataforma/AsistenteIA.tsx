@@ -23,6 +23,15 @@ const RESULTADO: Record<string, string> = {
   reservada: "En curso o abandonada",
 };
 
+const PROPUESTA: Record<string, string> = {
+  confirmada: "Confirmadas",
+  deshecha: "Confirmadas y deshechas",
+  descartada: "Descartadas («No»)",
+  sin_respuesta: "Sin respuesta",
+  error: "Fallaron al confirmar",
+  propuesta: "Esperando respuesta",
+};
+
 /**
  * Asistente con IA: el tope general y, para la empresa elegida, el modo (beta o con IA) y su tope
  * diario. Solo soporte con Face ID (la base no lo devuelve a nadie más); cambiar pide Face ID reciente.
@@ -37,13 +46,14 @@ export function AsistenteIA({ a, elegida }: { a: AsistenteIAPlataforma; elegida:
   const costoMes = a.empresas.reduce((t, x) => t + x.mes_costo_micro_usd, 0);
   const sumaTopes = a.empresas.filter((x) => x.modo === "ia").reduce((t, x) => t + x.tope, 0);
   const resultados = Object.entries(a.por_resultado).sort((x, y) => y[1] - x[1]);
+  const propuestas = Object.entries(a.propuestas_por_resultado ?? {}).sort((x, y) => y[1] - x[1]);
   return (
     <Tarjeta relleno="amplio">
       <section aria-label="Asistente con IA" className="flex flex-col gap-4">
         <div>
           <h3 className="text-lg font-semibold">Asistente con IA</h3>
           <p className="text-sm text-tinta-3">
-            Responde con los datos de la empresa (solo consultas). Si falla o se llega al tope, responde como la beta. El gasto real lo frena el límite de la
+            Responde con los datos de la empresa y propone cambios de estado de viajes que la persona confirma. Si falla o se llega al tope, responde como la beta. El gasto real lo frena el límite de la
             consola de Anthropic.
           </p>
         </div>
@@ -114,11 +124,13 @@ export function AsistenteIA({ a, elegida }: { a: AsistenteIAPlataforma; elegida:
               Este mes: {numero.format(e.mes_consultas)} {e.mes_consultas === 1 ? "consulta" : "consultas"} · {costo(e.mes_costo_micro_usd)}
               {e.hoy_rechazos_tope > 0 && ` · hoy ${e.hoy_rechazos_tope} sin cupo`}
               {e.abandonadas > 0 && ` · ${e.abandonadas} sin cerrar`}
+              {e.mes_propuestas > 0 &&
+                ` · ${numero.format(e.mes_propuestas)} ${e.mes_propuestas === 1 ? "cambio propuesto" : "cambios propuestos"}, ${numero.format(e.mes_confirmadas)} confirmados${e.mes_deshechas > 0 ? ` (${numero.format(e.mes_deshechas)} deshechos)` : ""}`}
             </p>
           )}
         </div>
 
-        {(resultados.length > 0 || a.por_herramienta.length > 0) && (
+        {(resultados.length > 0 || propuestas.length > 0 || a.por_herramienta.length > 0) && (
           <div className="grid gap-4 border-t border-borde pt-3 lg:grid-cols-2">
             {resultados.length > 0 && (
               <div>
@@ -127,6 +139,19 @@ export function AsistenteIA({ a, elegida }: { a: AsistenteIAPlataforma; elegida:
                   {resultados.map(([r, n]) => (
                     <li key={r} className="flex justify-between gap-3 py-1.5 text-sm">
                       <span className="text-tinta-2">{RESULTADO[r] ?? r}</span>
+                      <span className="font-semibold tabular-nums">{numero.format(n)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {propuestas.length > 0 && (
+              <div>
+                <h4 className="mb-1 text-base font-semibold">Cambios de estado propuestos (mes, todas)</h4>
+                <ul className="flex flex-col divide-y divide-borde">
+                  {propuestas.map(([r, n]) => (
+                    <li key={r} className="flex justify-between gap-3 py-1.5 text-sm">
+                      <span className="text-tinta-2">{PROPUESTA[r] ?? r}</span>
                       <span className="font-semibold tabular-nums">{numero.format(n)}</span>
                     </li>
                   ))}

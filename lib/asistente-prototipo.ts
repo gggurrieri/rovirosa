@@ -29,6 +29,11 @@ export type Respuesta = {
   enlaces?: { texto: string; href: string }[];
   /** Asistente con IA: de cuándo son los datos, o por qué respondió como la beta. */
   pie?: string;
+  /**
+   * Asistente con IA: cambio de estado de un viaje para confirmar con un toque. Lo arma el código con
+   * datos de la base (nunca el texto del modelo) y la base lo registró: `id` es la propuesta.
+   */
+  propuesta?: { id: number; codigo: string; ruta: string; salida: string; desde: string; hacia: string; deshacible: boolean; href: string };
   /** Pregunta de vuelta con opciones, cuando la pregunta es ambigua. */
   opciones?: string[];
   /**

@@ -85,6 +85,7 @@ describe("herramientas del asistente", () => {
       "choferes",
       "unidades",
       "clientes",
+      "estado_viaje",
     ]);
   });
 
@@ -137,7 +138,7 @@ describe("herramientas del asistente", () => {
     const fuente = readFileSync(new URL("./herramientas.ts", import.meta.url), "utf8");
     expect(fuente).not.toMatch(/\.rpc\(|\.from\(|\.insert\(|\.update\(|\.delete\(|crearCliente|servicio/);
     const modulos = [...fuente.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
-    const permitidos = /^(server-only|zod|@anthropic-ai\/sdk|\.\.\/(datos-(cobros|cobranza|buscar|calendario|clientes|configuracion|costos-fijos|ganancia|gastos|hoy|mantenimiento|pedidos)|costos-fijos|formato|funciones|ganancia|metricas)|\.\/(periodos|resumenes))$/;
+    const permitidos = /^(server-only|zod|@anthropic-ai\/sdk|\.\.\/(datos-(cobros|cobranza|buscar|calendario|clientes|configuracion|costos-fijos|ganancia|gastos|hoy|mantenimiento|pedidos)|costos-fijos|formato|funciones|ganancia|metricas)|\.\/(periodos|propuestas|resumenes))$/;
     expect(modulos.filter((m) => !permitidos.test(m))).toEqual([]);
   });
 
@@ -177,5 +178,39 @@ describe("herramientas del asistente", () => {
     expect((await correrHerramienta("choferes", { chofer: "x".repeat(61) }, ctx())).ok).toBe(false);
     expect((await correrHerramienta("clientes", { cliente: "a", telefono: true }, ctx())).ok).toBe(false);
     expect(llamadas).toEqual([]);
+  });
+});
+
+describe("estado_viaje: solo arma la propuesta", () => {
+  it("con código busca ese viaje y propone; nunca escribe", async () => {
+    const buscar = await import("../datos-buscar");
+    vi.spyOn(buscar, "buscarViajesPorCodigo").mockResolvedValueOnce({
+      ok: true,
+      viajes: [{ id: "v12", numero: 12, fecha_salida: "2026-12-23", origen: "Pilar", destino: "Mendoza", estado: "programado", antes: null }],
+    });
+    const r = await correrHerramienta("estado_viaje", { viaje: "V-0012", estado: "en_viaje" }, ctx({ rol: "administrativo" }));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.resultado).toMatchObject({ propuesta: { viaje_id: "v12", codigo: "V-0012", desde: "programado", hacia: "en_viaje", deshacible: true } });
+      expect(JSON.stringify(r.resultado.datos)).not.toContain("v12"); // el modelo no ve ids
+    }
+  });
+
+  it("sin código busca por destino en la agenda", async () => {
+    const buscar = await import("../datos-buscar");
+    vi.spyOn(buscar, "buscarViajesPorCodigo").mockResolvedValueOnce(null); // «cordoba» no es un código
+    const cal = await import("../datos-calendario");
+    vi.spyOn(cal, "obtenerAgenda").mockResolvedValueOnce({
+      unidades: [], choferes: [], bloqueos: [],
+      viajes: [{ id: "v3", numero: 3, fecha_salida: "2026-12-23", fecha_llegada: null, origen: "Pilar", destino: "Córdoba", estado: "en_retiro", unidad_id: null, chofer_id: null, autos: 5 }],
+    } as never);
+    const r = await correrHerramienta("estado_viaje", { viaje: "cordoba", estado: "en_viaje" }, ctx());
+    expect(r.ok && r.resultado).toMatchObject({ propuesta: { viaje_id: "v3", desde: "en_retiro" } });
+  });
+
+  it("rechaza estados que no se proponen y textos largos", async () => {
+    expect((await correrHerramienta("estado_viaje", { viaje: "V-1", estado: "cancelado" }, ctx())).ok).toBe(false);
+    expect((await correrHerramienta("estado_viaje", { viaje: "x".repeat(61), estado: "en_viaje" }, ctx())).ok).toBe(false);
+    expect((await correrHerramienta("estado_viaje", { viaje: "V-1", estado: "en_viaje", viaje_id: "otro" }, ctx())).ok).toBe(false);
   });
 });

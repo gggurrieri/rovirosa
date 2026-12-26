@@ -11,6 +11,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { formatearFecha, hoyEnArgentina } from "../formato";
 import { INSTRUCCIONES, MODELO } from "./instrucciones";
+import type { Propuesta, ResultadoPropuesta } from "./propuestas";
 import type { Enlace, Resultado } from "./resumenes";
 import { codigosDe, verificarNumeros } from "./verificar-numeros";
 
@@ -48,6 +49,8 @@ export type RespuestaIA =
       /** false: la redacción del modelo traía un número que no estaba en los datos; se muestra el resumen armado por código. */
       verificada: boolean;
       uso: Uso;
+      /** Cambio de estado para confirmar con un botón: armado por código, nunca por el modelo. */
+      propuesta?: Propuesta;
     }
   | { tipo: "sin_herramienta"; lineas: string[]; herramientas: string[]; uso: Uso }
   | { tipo: "fallback"; motivo: MotivoFallback; herramientas: string[]; uso: Uso };
@@ -181,7 +184,11 @@ export async function responderConIA(pregunta: string, d: Dependencias): Promise
     // La plata la dice el código: la ganancia siempre con su resumen (pérdida incluida) y las deudas con
     // su primera línea arriba. Así un nombre de cliente con instrucciones no puede cambiar lo que se ve.
     const resumenCodigo = resultados.flatMap((x) => x.resumen);
-    const soloCodigo = nombres.includes("ganancia");
+    // Con una propuesta, también lo dice el código: el modelo no puede afirmar «ya lo cambié».
+    const soloCodigo = nombres.includes("ganancia") || nombres.includes("estado_viaje");
+    // Una sola propuesta por respuesta: si el modelo armó varias, ninguna (que la persona diga cuál).
+    const propuestas = resultados.flatMap((x) => ((x as ResultadoPropuesta).propuesta ? [(x as ResultadoPropuesta).propuesta!] : []));
+    const propuesta = propuestas.length === 1 ? propuestas[0] : undefined;
     const titulares = resultados.filter((_, i) => PLATA.has(nombres[i])).map((x) => x.resumen[0]).filter(Boolean);
     return {
       tipo: "datos",
@@ -190,6 +197,7 @@ export async function responderConIA(pregunta: string, d: Dependencias): Promise
       herramientas: usadas,
       verificada,
       uso,
+      ...(propuesta ? { propuesta } : {}),
     };
   }
   return fallback("vueltas");

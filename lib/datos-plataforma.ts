@@ -180,6 +180,10 @@ export type EmpresaIA = {
   mes_consultas: number;
   mes_costo_micro_usd: number;
   pct_respondidas: number | null;
+  /** Propuestas de cambio de estado del mes (sin soporte); confirmadas incluye las que después se deshicieron. */
+  mes_propuestas: number;
+  mes_confirmadas: number;
+  mes_deshechas: number;
 };
 export type AsistenteIAPlataforma = {
   hoy: string;
@@ -188,6 +192,8 @@ export type AsistenteIAPlataforma = {
   empresas: EmpresaIA[];
   por_herramienta: { herramienta: string; n: number; pct_respondidas: number }[];
   por_resultado: Record<string, number>;
+  /** propuesta (abierta), sin_respuesta (abierta hace más de 15 min), confirmada, descartada, deshecha, error. */
+  propuestas_por_resultado: Record<string, number>;
   cambios: { en: string; empresa: string | null; antes: Record<string, unknown> | null; despues: Record<string, unknown> | null }[];
   /** ¿Está cargada la clave de la API en el servidor? (sin ella, todas responden como la beta) */
   clave_cargada: boolean;
